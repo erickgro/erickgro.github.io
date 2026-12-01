@@ -58,7 +58,21 @@ RR.HINTS = {
   reply: 'Escribe tu respuesta',                                            // reply sheet
   edit: 'Escribe tu comentario',                                            // edit sheet, if the text is cleared
 };
-RR.SAVE_LABEL = 'Enviar cambio';   // the composer's send button (comments reach the team right away; they stay editable until the week's cutoff)
+RR.SAVE_LABEL = 'Enviar cambio';
+/* NEW: short line above the element chips in "Pedir cambios" (was "Toca un elemento para comentar o cambiarlo:") */
+RR.CHIPS_LABEL = '¿Qué quieres cambiar?';
+
+/* NEW: wording for "Rehacer desde cero" (this used to be "Descartar"): the team makes the reel again entirely */
+RR.REDO = {
+  title: '¿Rehacer este video desde cero?',
+  body: 'El equipo lo hará de nuevo por completo. Puedes deshacerlo mientras no envíes tu revisión.',
+  reasonLabel: '¿Por qué? (opcional)',
+  reasonHint: 'Ej.: no es el producto correcto',
+  confirm: 'Rehacer video',              // dialog button (also the label read aloud for the main-screen button)
+  status: 'Se rehará desde cero',        // bottom bar after confirming
+  statusSent: 'Se rehace desde cero',    // bottom bar once the week was sent to the team
+  summary: 'Se rehacen desde cero',      // row in the summary sheet
+};   // the composer's send button (comments reach the team right away; they stay editable until the week's cutoff)
 
 /* Sentence shown (gray, italic) on a comment card that has a replacement but no written comment, e.g.
    "Cambiar la voz por Valeria y la música por Ritmo Urbano". Edit the words between the backticks/quotes. */
@@ -148,3 +162,35 @@ RR.SEED = {
   'w47-5': { approved: true, seen: true },
   'w47-6': { approved: true, seen: true },
 };
+
+/* NEW: LONG-NAME TEST MODE. Add #largos to the end of the address (e.g. .../index.html#largos) to replace every
+   name the client chooses (tracks, voices, characters, descriptions and the client's own name) with very long ones,
+   to see how the screens cope. Remove #largos to go back to normal. Your real names above are not changed. */
+RR.LONG_NAMES = /largos/.test(window.location.hash);
+if (RR.LONG_NAMES) {
+  RR.USER_NAME = 'Marco Antonio Hernández de la Garza';
+  const MUSIC_L = [
+    ['Guitarra acústica tranquila para mañanas de domingo (versión extendida 2)', 'Acústica, relajada, ideal para recetas y contenido de estilo de vida'],
+    ['Ritmo urbano con bajo profundo y aplausos para promociones de fin de semana', 'Hip hop suave con toques de R&B y ritmo constante para mostrar productos'],
+    ['Cumbia', 'Alegre'],
+    ['PianoInspiradorEmotivoVersionFinalDefinitiva_2026_master', 'Emotiva, lenta, con cuerdas que entran a la mitad y un final abierto'],
+    ['Pop brillante y energético con sintetizadores ochenteros y coros', 'Energética'],
+  ];
+  RR.MUSIC.forEach((m, i) => { m.name = MUSIC_L[i][0]; m.meta = MUSIC_L[i][1]; });
+  const VOICE_L = [
+    ['María Fernanda de los Ángeles Villaseñor', 'Cálida, cercana y con acento norteño, perfecta para promociones'],
+    ['Andrés', 'Firme y profesional'],
+    ['Valeria Guadalupe Castañeda Montemayor', 'Juvenil, enérgica y muy expresiva, para lanzamientos y ofertas especiales'],
+    ['Ramiro Alejandro', 'Grave y pausada'],
+    ['Locutora institucional oficial de la marca', 'Neutra y clara'],
+  ];
+  RR.VOICES.forEach((v, i) => { v.name = VOICE_L[i][0]; v.meta = VOICE_L[i][1]; });
+  const CHAR_L = ['Sofía la repostera de Monterrey', 'Toño', 'Mariana Elizabeth', 'Don Diego el panadero del barrio', 'Valentina Guadalupe', 'Mateo',
+    'Camila (versión navideña)', 'Santiago Emiliano', 'Lupita', 'EmilianoElChefDeLaCasaOficial', 'Ximena', 'Rodrigo el repartidor en bicicleta'];
+  RR.CHARACTERS.forEach((c, i) => { c.name = CHAR_L[i]; });
+  // Extra sample comment (no written text) so the "Cambiar ... por ..." sentence shows long names too
+  RR.SEED['w48-1'].comments.push({ id: 'c9', text: '', time: 6, tags: [{ kind: 'swap', cat: 'musica', assetId: 'm2' }, { kind: 'swap', cat: 'voz', assetId: 'v3' }], minutesAgo: 1 });
+}
+window.addEventListener('hashchange', () => {
+  if (/largos/.test(window.location.hash) !== RR.LONG_NAMES) window.location.reload();
+});

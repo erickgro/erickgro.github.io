@@ -4,7 +4,8 @@
    Progress is saved in the browser so a refresh doesn't lose drafts.
    ===================================================================== */
 (function () {
-  const STORAGE_KEY = 'rr-prototype-v1';
+  // CHANGED: the long-name test mode (#largos) keeps its own saved progress, so it never mixes with the normal one
+  const STORAGE_KEY = RR.LONG_NAMES ? 'rr-prototype-v1-largos' : 'rr-prototype-v1';
   const newId = (p) => p + Math.random().toString(36).slice(2, 9);
 
   RR.videoKey = (weekId, day) => `${weekId}-${day}`;
@@ -105,8 +106,9 @@
       case 'MARK_SEEN': return state.videos[a.key].seen ? state : patchVideo(state, a.key, (v) => ({ ...v, seen: true }));
       case 'APPROVE': return patchVideo(state, a.key, (v) => ({ ...v, approved: true }));
       case 'UNAPPROVE': return patchVideo(state, a.key, (v) => ({ ...v, approved: false }));
-      case 'DISCARD': return patchVideo(state, a.key, (v) => ({ ...v, discarded: true }));
-      case 'RESTORE': return patchVideo(state, a.key, (v) => ({ ...v, discarded: false }));
+      // "discarded" = the team redoes the reel from scratch. NEW: keeps the optional reason (redoReason).
+      case 'DISCARD': return patchVideo(state, a.key, (v) => ({ ...v, discarded: true, redoReason: a.reason || '' }));
+      case 'RESTORE': return patchVideo(state, a.key, (v) => ({ ...v, discarded: false, redoReason: '' }));
       case 'ADD_COMMENT':
         return patchVideo(state, a.key, (v) => ({ ...v, comments: [...v.comments, { id: a.id || newId('c'), text: a.text, time: a.time, tags: a.tags, createdAt: Date.now(), replies: [] }] }));
       case 'UPDATE_COMMENT':

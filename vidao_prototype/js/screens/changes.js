@@ -137,8 +137,11 @@
     // down to a minimum size) and while the keyboard is open. With a library or the script editor open it is the small fixed player.
     const flexZone = hideWorkspace || (!libVisible && !scriptEdit);
     const MIN_ZONE1 = 'calc(clamp(130px, 20vh, 160px) + 60px)';   // smallest size of Zone 1 in list mode
-    // Round comments button above the timeline: shown with the keyboard open OR while a library is open (replaces the old "Ver comentarios" bar)
+    // CHANGED: the comments button now lives in the chip row (pinned on the left), not on the video.
+    // Shown only when there are comments AND the list is hidden (keyboard open or a library open).
     const showCommentsBtn = (hideWorkspace || libVisible) && comments.length > 0;
+    const chipRowRef = useRef(null);
+    RR.useChipPeek(chipRowRef);
 
 
     /* Inside a frame (shared artifact link) the phone keyboard does not shrink the frame: it covers the bottom
@@ -275,7 +278,6 @@
     };
     const holdKeyboard = (e) => { if (kbOpen) { e.preventDefault(); markKeep(); } };  // mouse-down: don't move focus
     // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
-    const hideKeyboard = () => { keepKb.current = false; setKbOpen(false); if (inputRef.current) inputRef.current.blur(); };
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
     const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
     // Playing here also counts toward the 3 seconds that clear the "new" dot
@@ -504,31 +506,44 @@
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
         </div>
         ${!playing && html`<button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label="Reproducir"
-          class=${cx('absolute left-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white', flexZone ? 'top-1/2' : 'top-[calc(50%+4px)]')}><${Icon} name="play" class="ml-0.5" /></button>`}
+          style=${{ top: flexZone ? '50%' : 'calc(50% + 4px)' }}
+          class="absolute left-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white"><${Icon} name="play" class="ml-0.5" /></button>`}
       </div>
       <div class=${cx('flex shrink-0 items-center gap-2 px-4', hideWorkspace ? 'h-9' : 'h-11')}>
         <span onClick=${tapDebug} class="w-9 shrink-0 font-mono text-[12px] text-white">${RR.formatTime(t)}</span>
         <div class="min-w-0 flex-1">${scrubber}</div>
         <span class="w-9 shrink-0 text-right font-mono text-[12px] text-white/45">${RR.formatTime(dur)}</span>
       </div>
-      ${showCommentsBtn && html`<button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
-        class=${cx('absolute left-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white', hideWorkspace ? 'bottom-[40px]' : 'bottom-[48px]')}>
-        <${Icon} name="comment" variant="regular" class="text-[17px]" />
-        <span class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-semibold text-black">${comments.length}</span>
-      </button>`}
     </div>`;
 
-    /* Zone 3 — element chips */
+    /* Zone 3 — element chips
+       CHANGED:
+       - The label above the chips comes from RR.CHIPS_LABEL (data.js).
+       - The selected chip no longer shows an "x": it is only highlighted. Tapping it again still closes it.
+       - NEW: when the comments list is hidden (a library or the keyboard is open) and there is at least one comment,
+         a "comments" button sits pinned on the left of the row, followed by a thin divider; the chips scroll behind it.
+         It replaces the round comments button that used to sit on the video.
+       - The chips are sized by RR.useChipPeek (ui.js) so the last visible chip is always cut in the middle
+         (it "peeks"), or every chip is fully visible when there is room. */
     const chips = (position) => html`<div class=${cx('bg-background px-4', position === 'top' ? 'border-b border-border py-2' : 'sticky bottom-0 z-[5] pb-3 pt-3', position === 'bottom' && !fillMode && 'border-t border-border', hideWorkspace && 'pb-2 pt-2')}>
-      ${position === 'bottom' && !hideWorkspace && html`<p class="mb-2 text-[14px] text-muted">Toca un elemento para comentar o cambiarlo:</p>`}
-      <div class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-        ${RR.CATEGORIES.map((c) => {
-          const active = libCat === c.id;
-          return html`<button key=${c.id} type="button" aria-pressed=${active}
-            onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
-            class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
-            <${Icon} name=${c.icon} class="text-[13px]" />${c.label}${active && html`<${Icon} name="xmark" class="-mr-0.5 text-[12px] opacity-70" />`}</button>`;
-        })}
+      ${position === 'bottom' && !hideWorkspace && html`<p class="mb-2 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>`}
+      <div class="flex items-center">
+        ${showCommentsBtn && html`
+          <button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
+            class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-[14px] font-medium text-foreground hover:bg-surface-2">
+            <${Icon} name="comment" variant="regular" class="text-[15px]" />
+            <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold text-background">${comments.length}</span>
+          </button>
+          <span aria-hidden="true" class="chip-divider shrink-0"></span>`}
+        <div ref=${chipRowRef} class=${cx('chip-scroller no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto', showCommentsBtn && 'has-pinned')}>
+          ${RR.CATEGORIES.map((c) => {
+            const active = libCat === c.id;
+            return html`<button key=${c.id} type="button" aria-pressed=${active}
+              onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
+              class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
+              <${Icon} name=${c.icon} class="text-[13px]" />${c.label}</button>`;
+          })}
+        </div>
       </div>
     </div>`;
 
@@ -646,9 +661,6 @@
                 En <span class="font-mono">${RR.formatTime(t)}</span>
               </button>
               <div class="flex items-center gap-1">
-                ${hideWorkspace && html`<button type="button" onMouseDown=${(e) => e.preventDefault()} onClick=${hideKeyboard} aria-label="Ocultar teclado"
-                  class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground">
-                  <${Icon} name="chevron-down" class="text-[16px]" /></button>`}
                 <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
                   class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">
                   ${RR.SAVE_LABEL}

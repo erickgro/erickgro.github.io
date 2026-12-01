@@ -11,7 +11,7 @@
     const rows = [
       { label: 'Aprobados', icon: 'check', days: stats.approved },
       { label: 'Con cambios', icon: 'pen', days: stats.changes },
-      { label: 'Descartados', icon: 'trash-can', iconVariant: 'regular', days: stats.discarded },
+      { label: RR.REDO.summary, icon: 'rotate-right', days: stats.discarded },   // CHANGED: was "Descartados" with a trash can
     ];
     if (stats.pending.length) rows.push({ label: 'Por revisar', icon: 'circle', iconVariant: 'regular', days: stats.pending });
 

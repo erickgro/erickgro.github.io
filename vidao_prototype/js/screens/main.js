@@ -62,12 +62,19 @@
   const BG = 'rgb(var(--background))';
   const WHITE = '#ffffff';
   const GREEN = 'rgb(var(--success))';   // approved
-  const GRAY = 'rgb(var(--muted))';      // discarded (trash can)
+  const GRAY = 'rgb(var(--muted))';      // "rehacer desde cero" (redo arrow)
   const HALO = 6;
   const GLYPHS = {
     approved: [
       { t: 'circle', a: { cx: 12, cy: 12, r: 10 }, m: 'fill', c: GREEN },
-      { t: 'path', a: { d: 'm7.5 12.5 3 3 6-6.5' }, m: 'stroke', c: WHITE, w: 2.6, halo: false },
+      // CHANGED: the check is now drawn in the border colour (BG), so it looks cut out of the green circle
+      { t: 'path', a: { d: 'm7.5 12.5 3 3 6-6.5' }, m: 'cut', c: BG, w: 2.6, halo: false },
+    ],
+    /* NEW: "Rehacer desde cero": a gray circle with a circular arrow cut out of it (replaces the trash can) */
+    redo: [
+      { t: 'circle', a: { cx: 12, cy: 12, r: 10 }, m: 'fill', c: GRAY },
+      { t: 'path', a: { d: 'M16.8 12a4.8 4.8 0 1 1-1.4-3.4l1.4 1.4' }, m: 'cut', c: BG, w: 2.4, halo: false },
+      { t: 'path', a: { d: 'M16.8 6.9v3.1h-3.1' }, m: 'cut', c: BG, w: 2.4, halo: false },
     ],
     changes: [
       { t: 'path', a: { d: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }, m: 'fill', c: WHITE },
@@ -87,7 +94,7 @@
   const STATUS_ICON = {
     approved: { glyph: 'approved' },
     changes: { glyph: 'changes' },
-    discarded: { glyph: 'discarded' },
+    discarded: { glyph: 'redo' },   // CHANGED: was the trash can ('discarded' shapes above are no longer used)
     locked: { glyph: 'locked' },
   };
   function StatusGlyph({ glyph }) {
@@ -291,14 +298,22 @@
     // State E: week already sent to the team (read-only)
     if (video.locked) {
       if (video.status === 'approved') return calm('check', 'Aprobado y enviado al equipo');
-      if (video.status === 'discarded') return calm('trash-can', 'Descartado de este lote');
+      if (video.status === 'discarded') return calm('rotate-right', RR.REDO.statusSent);   // CHANGED wording + icon (see RR.REDO in data.js)
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}>Ver cambios enviados (${n})<//>`}`);
     }
-    // State D: discarded
+    // State D: "rehacer desde cero" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
     if (video.status === 'discarded') {
-      return calm('trash-can', 'Video descartado', html`<${Button} variant="secondary" onClick=${onRestore}><${Icon} name="rotate-left" />Restaurar<//>`);
+      return wrap(html`
+        <div class="flex min-w-0 flex-1 items-center gap-2">
+          <${Icon} name="rotate-right" class="shrink-0 text-muted" />
+          <div class="min-w-0">
+            <p class="text-[15px] font-medium leading-tight">${RR.REDO.status}</p>
+            ${video.redoReason && html`<p class="truncate text-[13px] text-muted">${video.redoReason}</p>`}
+          </div>
+        </div>
+        <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
     }
     // State C: approved
     if (video.status === 'approved' && !approving) {
@@ -310,7 +325,8 @@
         <button type="button" onClick=${onOpenChanges}
           class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
           <${Icon} name="comment" variant="regular" /><span class="flex-1 truncate">Ver cambios</span>
-          <span class="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-surface-2 px-1.5 text-xs font-semibold text-foreground">${n}</span>
+          ${/* CHANGED: count badge filled with the accent colour (same as the main buttons), number in the background colour */''}
+          <span class="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-background">${n}</span>
         </button>
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
@@ -323,9 +339,9 @@
       <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
         <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}
       <//>
-      <button type="button" onClick=${onDiscard} aria-label="Descartar video"
+      <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
-        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
+        <${Icon} name="rotate-right" class="text-[17px]" />
       </button>`);
   }
 
@@ -333,6 +349,7 @@
   RR.MainScreen = function MainScreen({ state, dispatch, showToast, openChanges, changesOpen, openSummary, openMenu, videoRef }) {
     const [approving, setApproving] = useState(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
+    const [redoReason, setRedoReason] = useState('');   // NEW: optional "¿Por qué?" in the redo dialog
     const stateRef = useRef(state);
     stateRef.current = state;
 
@@ -424,7 +441,7 @@
         <${BottomBar} video=${video} approving=${approving}
           onApprove=${approve}
           onUndoApprove=${() => dispatch({ type: 'UNAPPROVE', key: video.key })}
-          onDiscard=${() => setConfirmDiscard(true)}
+          onDiscard=${() => { setRedoReason(''); setConfirmDiscard(true); }}
           onRestore=${() => dispatch({ type: 'RESTORE', key: video.key })}
           onOpenChanges=${() => openChanges(video)}
           onNext=${onNext} />`;
@@ -438,13 +455,19 @@
       <div class="relative flex min-h-0 flex-1 overflow-hidden">
         <div key=${state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', state.view === 'semana' && slideRef.current.slide)}>${body}</div>
       </div>
+      ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
       ${confirmDiscard && html`<${RR.Dialog}
-        title="¿Descartar este video?"
-        body="Lo sacaremos del lote de esta semana y el equipo no trabajará en él. Puedes restaurarlo mientras no envíes tu revisión."
+        title=${RR.REDO.title}
+        body=${RR.REDO.body}
+        extra=${html`<div class="mt-4">
+          <label for="redo-reason" class="mb-1.5 block text-[14px] font-medium">${RR.REDO.reasonLabel}</label>
+          <textarea id="redo-reason" rows="3" value=${redoReason} onChange=${(e) => setRedoReason(e.target.value)} placeholder=${RR.REDO.reasonHint}
+            class="block w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
+        </div>`}
         onClose=${() => setConfirmDiscard(false)}
         actions=${[
           { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmDiscard(false) },
-          { label: 'Descartar video', variant: 'danger', onClick: () => { setConfirmDiscard(false); dispatch({ type: 'DISCARD', key: video.key }); } },
+          { label: RR.REDO.confirm, variant: 'primary', onClick: () => { setConfirmDiscard(false); dispatch({ type: 'DISCARD', key: video.key, reason: redoReason.trim() }); } },
         ]} />`}
     </div>`;
   };

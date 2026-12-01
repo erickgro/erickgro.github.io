@@ -65,9 +65,20 @@ html, body {
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-/* Chips are sized so 3.5 fit on screen: the 4th always peeks out,
-   hinting that the row scrolls sideways. */
-.peek-chip { flex: 0 0 auto; min-width: calc((min(100vw, 480px) - 32px - 24px) / 3.5); }
+/* CHANGED: chip widths are now set by RR.useChipPeek (js/ui.js), which measures the row so the last visible
+   chip is always cut in the middle (it "peeks"), or all chips are fully visible when they fit. */
+.peek-chip { flex: 0 0 auto; }
+/* NEW: the chip scroller runs edge to edge; with the pinned comments button it starts right after the divider,
+   so the chips scroll behind it. */
+.chip-scroller { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
+.chip-scroller.has-pinned { margin-left: 0; padding-left: 8px; }
+.chip-divider { width: 1px; height: 24px; margin-left: 8px; background: rgb(var(--border)); }
+
+/* NEW: text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
+.clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+/* NEW: capitalised badges ("ACTUAL", "ELEGIDO") */
+.badge-caps { text-transform: uppercase; letter-spacing: 0.04em; }
 
 /* Video scrubber */
 .scrubber { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }

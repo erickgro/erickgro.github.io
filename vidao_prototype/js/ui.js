@@ -118,14 +118,16 @@
     </button>`;
   };
 
-  /* Tag badge (with optional ✕ to remove, or tappable) */
+  /* Tag badge (with optional ✕ to remove, or tappable)
+     CHANGED (long names): small badges (comment cards) may now use the full width of the card before the name is cut
+     with "…"; badges in the composer may grow to 240px (was 160px for both). */
   RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false }) {
     const cat = RR.category(tag.cat);
     const content = html`
       <${Icon} name=${cat.icon} class="text-[11px] opacity-80" />
       ${tag.kind === 'swap' && html`<${Icon} name="arrow-right" class="text-[10px] opacity-60" />`}
-      <span class="truncate max-w-[160px]">${RR.tagLabel(tag)}</span>`;
-    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg bg-surface-2 text-foreground shrink-0', size === 'sm' ? 'h-6 px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop');
+      <span class="min-w-0 truncate" style=${size === 'sm' ? null : { maxWidth: 240 }}>${RR.tagLabel(tag)}</span>`;
+    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg bg-surface-2 text-foreground shrink-0', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop');
     if (onClick) return html`<button type="button" class=${RR.cx(base, 'hover:bg-surface-2/70')} onClick=${onClick}>${content}</button>`;
     return html`<span class=${base}>
       ${content}
@@ -182,6 +184,45 @@
         ${toast.action ? html`<button type="button" onClick=${onAction} class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>` : html`<span class="w-2"></span>`}
       </div>
     </div>`;
+  };
+
+  /* NEW: sizes the element chips so the row never ends in an empty gap while a chip is hidden off-screen.
+     If every chip fits, nothing changes. Otherwise all chips get the same small extra width until the screen edge
+     cuts one chip roughly in the middle (at least PEEK_MIN px of it visible and PEEK_HIDDEN px hidden).
+     Runs after every render and whenever the row changes size (rotation, the pinned comments button appearing). */
+  const PEEK_MIN = 32, PEEK_HIDDEN = 24;
+  RR.useChipPeek = (ref) => {
+    React.useLayoutEffect(() => {
+      const row = ref.current;
+      if (!row) return undefined;
+      const fit = () => {
+        const chips = Array.from(row.querySelectorAll('.peek-chip'));
+        chips.forEach((c) => { c.style.minWidth = ''; });
+        if (chips.length < 2) return;
+        const cs = getComputedStyle(row);
+        const padL = parseFloat(cs.paddingLeft) || 0;
+        const padR = parseFloat(cs.paddingRight) || 0;
+        const gap = parseFloat(cs.columnGap) || 8;
+        const view = row.clientWidth;
+        const w = chips.map((c) => c.getBoundingClientRect().width);
+        const total = padL + w.reduce((a, b) => a + b, 0) + gap * (chips.length - 1);
+        if (total <= view - padR) return;                       // everything is fully visible
+        for (let extra = 0; extra <= 120; extra++) {
+          let x = padL; let ok = false;
+          for (let i = 0; i < chips.length; i++) {
+            const end = x + w[i] + extra;
+            if (x < view && end > view) { ok = view - x >= PEEK_MIN && end - view >= PEEK_HIDDEN; break; }
+            if (x >= view) break;                               // the edge fell in a gap
+            x = end + gap;
+          }
+          if (ok) { if (extra) chips.forEach((c, i) => { c.style.minWidth = (w[i] + extra) + 'px'; }); return; }
+        }
+      };
+      fit();
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+      if (ro) ro.observe(row);
+      return () => { if (ro) ro.disconnect(); };
+    });
   };
 
   /* Text area that grows with its content up to maxPx, then scrolls */

@@ -7,8 +7,9 @@
   const { useState, useRef, useEffect } = React;
   const { html, cx, Icon, Button } = RR;
 
-  const ActualBadge = () => html`<span class="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Actual</span>`;
-  const SentBadge = () => html`<span class="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">Elegido</span>`;
+  /* CHANGED: badges are now in capitals with a little letter spacing (class "badge-caps" in css/theme.css) */
+  const ActualBadge = () => html`<span class="badge-caps shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Actual</span>`;
+  const SentBadge = () => html`<span class="badge-caps shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">Elegido</span>`;
 
   /* Radio indicator: filled when selected */
   const Radio = ({ on, class: className = '' }) => html`<span aria-hidden="true"
@@ -31,8 +32,9 @@
             <${Icon} name=${playing ? 'pause' : 'play'} class=${playing ? '' : 'ml-0.5'} />
           </button>
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <p class="truncate text-[15px] font-medium">${a.name}</p>
+            ${/* CHANGED (long names): the name may use 2 lines before it is cut with "…" (was 1) */''}
+            <div class="flex items-start gap-2">
+              <p class="clamp-2 wrap-any text-[15px] font-medium leading-snug">${a.name}</p>
               ${i === 0 && html`<${ActualBadge} />`}
               ${loggedId === a.id && i !== 0 && html`<${SentBadge} />`}
             </div>
@@ -56,16 +58,15 @@
               <img src=${RR.src(c.file)} alt="" loading="lazy" draggable="false" class="h-full w-full object-cover" />
             </button>
             <${Radio} on=${selected} class="pointer-events-none absolute right-2 top-2" />
+            ${/* CHANGED: the ACTUAL / ELEGIDO badge now sits on the photo (top-left), so the name below gets the full width */''}
+            ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<span class="badge-caps pointer-events-none absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white">${i === 0 ? 'Actual' : 'Elegido'}</span>`}
             <button type="button" aria-label=${`Ver a ${c.name} en grande`} onClick=${() => onZoom(i)}
               class="absolute bottom-0 right-0 inline-flex h-11 w-11 items-center justify-center">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white"><${Icon} name="magnifying-glass-plus" class="text-[13px]" /></span>
             </button>
           </div>
-          <div class="mt-1.5 flex items-center justify-between gap-1">
-            <p class=${cx('truncate text-[14px]', selected ? 'font-semibold' : '')}>${c.name}</p>
-            ${i === 0 && html`<${ActualBadge} />`}
-            ${loggedId === c.id && i !== 0 && html`<${SentBadge} />`}
-          </div>
+          ${/* CHANGED (long names): the name may use 2 lines before it is cut with "…" */''}
+          <p class=${cx('clamp-2 wrap-any mt-1.5 text-[14px] leading-snug', selected ? 'font-semibold' : '')}>${c.name}</p>
         </div>`;
       })}
     </div>`;
@@ -123,7 +124,7 @@
     const isSelected = selectedId ? selectedId === item.id : isCurrent;
     return html`<div class="absolute inset-0 z-50 flex flex-col bg-black fade-in" role="dialog" aria-modal="true" aria-label=${item.name}>
       <div class="flex items-center justify-between px-4 py-2">
-        <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="ml-2 text-[13px] font-normal text-white/60">Actual</span>`}</p>
+        <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="badge-caps ml-2 text-[12px] font-medium text-white/60">Actual</span>`}</p>
         <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} class="text-white hover:bg-white/10" />
       </div>
       <div class="flex min-h-0 flex-1 items-center justify-center px-4">
