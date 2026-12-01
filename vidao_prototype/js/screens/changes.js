@@ -95,7 +95,7 @@
     /* ----- Derived ----- */
     const logged = {};
     comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap') logged[tg.cat] = tg.assetId; }));
-    const latestScript = stagedScript != null ? stagedScript : (video.script != null ? video.script : RR.SCRIPT);
+    const latestScript = stagedScript ?? video.script ?? RR.SCRIPT;
     const dirty = text.trim().length > 0 || staged.length > 0;
     // Saving needs text or a real replacement; category tags alone aren't enough
     const canSend = text.trim().length > 0 || staged.some((p) => p.kind === 'swap' || p.kind === 'script');
@@ -139,8 +139,6 @@
     const MIN_ZONE1 = 'calc(clamp(130px, 20vh, 160px) + 60px)';   // smallest size of Zone 1 in list mode
     // Round comments button above the timeline: shown with the keyboard open OR while a library is open (replaces the old "Ver comentarios" bar)
     const showCommentsBtn = (hideWorkspace || libVisible) && comments.length > 0;
-    // Expand button: shown on every screen where the player is shrunk (keyboard open or a library open)
-    const showExpandBtn = hideWorkspace || libVisible;
 
 
     /* Inside a frame (shared artifact link) the phone keyboard does not shrink the frame: it covers the bottom
@@ -225,13 +223,13 @@
         musicPreview.current = false;
       }
     }), []);
-    // Warn before leaving the page with unsent changes
+    // Warn before leaving the page with unsent changes (a lone category tag with nothing to send doesn't count)
     useEffect(() => {
-      if (!dirty) return;
+      if (!canSend) return;
       const h = (e) => { e.preventDefault(); e.returnValue = ''; };
       window.addEventListener('beforeunload', h);
       return () => window.removeEventListener('beforeunload', h);
-    }, [dirty]);
+    }, [canSend]);
     // Put the comments list back exactly where the user left it after the keyboard closes
     useLayoutEffect(() => {
       const sc = scrollRef.current;
@@ -276,8 +274,8 @@
       setTimeout(() => { keepKb.current = false; }, 400);
     };
     const holdKeyboard = (e) => { if (kbOpen) { e.preventDefault(); markKeep(); } };  // mouse-down: don't move focus
-    // "Expand" button: the only way (besides the keyboard's own button) to make the video big again
-    const expandVideo = () => { keepKb.current = false; setLibCat(null); setKbOpen(false); if (inputRef.current) inputRef.current.blur(); };
+    // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
+    const hideKeyboard = () => { keepKb.current = false; setKbOpen(false); if (inputRef.current) inputRef.current.blur(); };
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
     const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
     // Playing here also counts toward the 3 seconds that clear the "new" dot
@@ -345,12 +343,20 @@
         return comment ? { pill, comment } : null;
       }).filter(Boolean);
       if (conflicts.length && !opts.replace) {
+        // Names the thing being changed ("la música") and, for a single music/voice/character, the old and new choice
+        const first = conflicts[0];
+        const oldTag = first.comment.tags.find((tg) => tg.cat === first.pill.cat && isAssetPill(tg));
+        const named = conflicts.length === 1 && first.pill.kind === 'swap' && oldTag && oldTag.kind === 'swap';
         setDialog({
-          title: 'Ya habías seleccionado otra opción en esta categoría.',
-          body: '¿Reemplazar? Se actualizará el cambio anterior y se conservarán sus notas.',
+          title: `Ya habías cambiado ${RR.joinList(conflicts.map((c) => RR.category(c.pill.cat).about))}`,
+          body: named
+            ? `Si continúas, «${RR.tagLabel(oldTag)}» se reemplaza por «${RR.tagLabel(first.pill)}». El comentario anterior se conserva.`
+            : conflicts.length === 1
+              ? 'Si continúas, la versión anterior se reemplaza por esta. El comentario anterior se conserva.'
+              : 'Si continúas, los cambios anteriores se reemplazan por estos. Los comentarios anteriores se conservan.',
           actions: [
-            { label: 'No', variant: 'secondary', onClick: () => setDialog(null) },
-            { label: 'Sí, reemplazar', variant: 'primary', onClick: () => { setDialog(null); send({ replace: true }); } },
+            { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
+            { label: 'Reemplazar', variant: 'primary', onClick: () => { setDialog(null); send({ ...opts, replace: true }); } },
           ],
         });
         return;
@@ -372,19 +378,30 @@
       setLibCat(null);
       if (inputRef.current) inputRef.current.blur();
       setFlashId(flash);
+      if (opts.thenClose) close();   // "Enviar y salir": leave only once the change has really been sent
     };
 
     /* ----- Leaving ----- */
     const close = () => { RR.audio.stop(); onClose(vRef.current ? vRef.current.currentTime : 0); };
     const tryClose = () => {
       if (scriptEdit) { setScriptEdit(null); return; }
-      if (dirty && !readOnly) {
+      // Inside a library the arrow means "back to the comments" (the pick stays in the composer)
+      if (libCat) { showComments(); return; }
+      // Only warn when there is something to send (a lone category tag is not worth a warning)
+      if (canSend && !readOnly) {
+        // Shows what is pending: the draft text and its tags
+        const pending = html`<div class="mt-3 flex flex-col gap-2 rounded-xl bg-background p-3">
+          ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" />`)}</div>`}
+          ${text.trim() && html`<p class="wrap-any text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
+        </div>`;
         setDialog({
-          title: 'Tienes un cambio sin guardar.',
-          body: '¿Guardar antes de salir?',
+          title: '¿Salir sin enviar tu cambio?',
+          body: 'Aún no se lo has enviado al equipo:',
+          extra: pending,
           actions: [
-            { label: 'No guardar', variant: 'secondary', onClick: () => { setDialog(null); close(); } },
-            { label: 'Guardar', variant: 'primary', onClick: () => { setDialog(null); if (canSend) send({ replace: true }); close(); } },
+            { label: 'Enviar y salir', variant: 'primary', onClick: () => { setDialog(null); send({ thenClose: true }); } },
+            { label: 'Seguir editando', variant: 'secondary', onClick: () => setDialog(null) },
+            { label: 'Salir sin enviar', variant: 'dangerGhost', onClick: () => { setDialog(null); close(); } },
           ],
         });
         return;
@@ -472,9 +489,9 @@
        No play/pause button in the controls row: tap the video. */
     const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', flexZone ? 'min-h-0 flex-1' : 'shrink-0')}
       style=${flexZone && !hideWorkspace ? { minHeight: MIN_ZONE1 } : null}>
-      <button type="button" onClick=${tryClose} aria-label="Volver"
+      <button type="button" onClick=${tryClose} aria-label=${libCat || scriptEdit ? 'Volver' : 'Cerrar'}
         class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10">
-        <${Icon} name="arrow-left" class="text-[18px]" />
+        <${Icon} name=${libCat || scriptEdit ? 'arrow-left' : 'xmark'} class="text-[18px]" />
       </button>
       <div class=${cx('relative flex', flexZone ? cx('min-h-0 flex-1 items-center justify-center px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
         <div onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep}
@@ -499,10 +516,6 @@
         <${Icon} name="comment" variant="regular" class="text-[17px]" />
         <span class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-semibold text-black">${comments.length}</span>
       </button>`}
-      ${showExpandBtn && html`<button type="button" onClick=${expandVideo} onMouseDown=${(e) => e.preventDefault()} aria-label="Expandir video"
-        class=${cx('absolute right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white', hideWorkspace ? 'bottom-[40px]' : 'bottom-[48px]')}>
-        <${Icon} name="expand" class="text-[16px]" />
-      </button>`}
     </div>`;
 
     /* Zone 3 — element chips */
@@ -514,7 +527,7 @@
           return html`<button key=${c.id} type="button" aria-pressed=${active}
             onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
             class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
-            <${Icon} name=${c.icon} class="text-[13px]" />${c.label}</button>`;
+            <${Icon} name=${c.icon} class="text-[13px]" />${c.label}${active && html`<${Icon} name="xmark" class="-mr-0.5 text-[12px] opacity-70" />`}</button>`;
         })}
       </div>
     </div>`;
@@ -612,7 +625,7 @@
         </div>`
       : html`<div ref=${composerRef} class="shrink-0 bg-background px-4 pb-3 pt-1">
           <div class="overflow-y-auto rounded-2xl border border-border bg-surface focus-within:border-foreground/50"
-            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100vh) * 0.35))' }}>
+            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
             </div>`}
@@ -632,10 +645,15 @@
                   ${tsOn && html`<${Icon} name="check" class="text-[9px]" />`}</span>
                 En <span class="font-mono">${RR.formatTime(t)}</span>
               </button>
-              <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
-                class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">
-                ${RR.SAVE_LABEL}
-              </button>
+              <div class="flex items-center gap-1">
+                ${hideWorkspace && html`<button type="button" onMouseDown=${(e) => e.preventDefault()} onClick=${hideKeyboard} aria-label="Ocultar teclado"
+                  class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-surface-2 hover:text-foreground">
+                  <${Icon} name="chevron-down" class="text-[16px]" /></button>`}
+                <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
+                  class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">
+                  ${RR.SAVE_LABEL}
+                </button>
+              </div>
             </div>
           </div>
         </div>`;

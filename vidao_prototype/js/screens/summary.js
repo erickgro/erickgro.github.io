@@ -21,8 +21,8 @@
         <p class="mt-1 text-[15px] text-muted">${submitted
           ? `El equipo ya está trabajando en los reels de la semana del ${week.label}.`
           : stats.pending.length
-            ? `Te ${stats.pending.length === 1 ? 'falta 1 reel' : `faltan ${stats.pending.length} reels`} por revisar antes de enviar.`
-            : 'Listo, revisaste todos los reels. Al enviarla, el equipo empezará a trabajar en tus cambios muy pronto.'}</p>
+            ? `Te ${stats.pending.length === 1 ? 'falta 1 reel' : `faltan ${stats.pending.length} reels`} por revisar. Lo que ya revisaste ya está con el equipo.`
+            : `Listo, revisaste todos los reels. El equipo ya recibió tus cambios y empezará a trabajar ${week.cutoff || 'cuando cierre la revisión'}. Hasta entonces puedes cambiarlos.`}</p>
       </div>
       <div class="overflow-y-auto px-5">
         ${rows.map((r) => html`<div key=${r.label} class="flex items-start gap-3 border-b border-border py-3 last:border-0">
@@ -41,7 +41,8 @@
           ? html`<${Button} variant="secondary" class="w-full" onClick=${onClose}>Cerrar<//>`
           : stats.pending.length > 0
             ? html`<${Button} variant="secondary" class="w-full" onClick=${onClose}>Cerrar<//>`
-            : html`<${Button} class="w-full" onClick=${onSubmit}>Enviar revisión <${Icon} name="check" /><//>`}
+            : html`<${Button} class="w-full" onClick=${onClose}>Entendido<//>
+                <${Button} variant="ghost" class="w-full" onClick=${onSubmit}>Ya terminé, avisar al equipo<//>`}
       </div>
     <//>`;
   };

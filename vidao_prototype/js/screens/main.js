@@ -52,29 +52,56 @@
     </div>`;
   }
 
-  /* ---------- Day thumbnails with status icons ---------- */
-  /* Thin white line icons, filled with the page-background colour so they stay readable over the picture.
-     Drawn as small SVGs (24x24 grid): "fill" paints the inside with the background colour, "stroke" is the white line.
-     To change the line thickness, edit strokeWidth below. To change the colour of one icon, edit its "cls". */
+  /* ---------- Day thumbnails with status icons ----------
+     Solid icons drawn as small SVGs (24x24 grid, shown at 16px). Each icon is a list of shapes:
+       t = shape type, a = its geometry, m = "fill" (solid) | "stroke" (thick line) | "cut" (a detail drawn in the background colour),
+       c = colour, w = line width, halo:false = no border around this shape (inner details only).
+     Every shape except the inner details also gets a 2px border in the page-background colour, drawn outside it,
+     so the icon stays readable over any picture. To change a colour, edit WHITE / GREEN / GRAY just below.
+     To change the border thickness, edit HALO (in 24-grid units: 3 = 2px at 16px, drawn on both sides of the edge, so 6). */
+  const BG = 'rgb(var(--background))';
+  const WHITE = '#ffffff';
+  const GREEN = 'rgb(var(--success))';   // approved
+  const GRAY = 'rgb(var(--muted))';      // discarded (trash can)
+  const HALO = 6;
   const GLYPHS = {
-    approved: [html`<circle cx="12" cy="12" r="10" />`, html`<path d="m8.5 12.5 2.5 2.5 4.5-5" style=${{ fill: 'none' }} />`],
-    changes: [html`<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />`],
-    discarded: [html`<path d="M5 6h14v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />`, html`<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" style=${{ fill: 'none' }} />`],
-    locked: [html`<path d="M7 11V7a5 5 0 0 1 10 0v4" style=${{ fill: 'none' }} />`, html`<rect x="3" y="11" width="18" height="11" rx="2" />`],
+    approved: [
+      { t: 'circle', a: { cx: 12, cy: 12, r: 10 }, m: 'fill', c: GREEN },
+      { t: 'path', a: { d: 'm7.5 12.5 3 3 6-6.5' }, m: 'stroke', c: WHITE, w: 2.6, halo: false },
+    ],
+    changes: [
+      { t: 'path', a: { d: 'M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }, m: 'fill', c: WHITE },
+    ],
+    discarded: [
+      { t: 'path', a: { d: 'M5 6h14v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z' }, m: 'fill', c: GRAY },
+      { t: 'path', a: { d: 'M3 6h18' }, m: 'stroke', c: GRAY, w: 2.4 },
+      { t: 'path', a: { d: 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' }, m: 'stroke', c: GRAY, w: 2.4 },
+      { t: 'path', a: { d: 'M10 11v6M14 11v6' }, m: 'cut', c: BG, w: 2, halo: false },
+    ],
+    locked: [
+      { t: 'path', a: { d: 'M7 11V7a5 5 0 0 1 10 0v4' }, m: 'stroke', c: WHITE, w: 2.6 },
+      { t: 'rect', a: { x: 3, y: 11, width: 18, height: 11, rx: 2 }, m: 'fill', c: WHITE },
+      { t: 'path', a: { d: 'M12 15.5v3' }, m: 'cut', c: BG, w: 2.2, halo: false },
+    ],
   };
   const STATUS_ICON = {
-    approved: { glyph: 'approved', cls: 'text-foreground' },
-    changes: { glyph: 'changes', cls: 'text-foreground' },
-    discarded: { glyph: 'discarded', cls: 'text-foreground' },   // was red (text-danger); change back here if you prefer
-    locked: { glyph: 'locked', cls: 'text-foreground' },
+    approved: { glyph: 'approved' },
+    changes: { glyph: 'changes' },
+    discarded: { glyph: 'discarded' },
+    locked: { glyph: 'locked' },
   };
-  function StatusGlyph({ glyph, cls }) {
+  function StatusGlyph({ glyph }) {
+    const shapes = GLYPHS[glyph];
+    const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
+    // Pass 1: the background-colour border (outside every shape). Pass 2: the icon itself, on top.
+    const border = shapes.filter((s) => s.halo !== false).map((s, i) => React.createElement(s.t, {
+      key: 'b' + i, ...s.a, ...round, stroke: BG, strokeWidth: s.m === 'fill' ? HALO : s.w + HALO, fill: s.m === 'fill' ? BG : 'none' }));
+    const icon = shapes.map((s, i) => React.createElement(s.t, {
+      key: 'i' + i, ...s.a, ...round,
+      fill: s.m === 'fill' ? s.c : 'none', stroke: s.m === 'fill' ? 'none' : s.c, strokeWidth: s.w }));
     // Inside the thumbnail, top-right corner (4px from the top and right edges)
-    return html`<span class=${cx('pointer-events-none absolute right-1 top-1 h-4 w-4', cls)}>
-      <svg viewBox="0 0 24 24" class="h-4 w-4 overflow-visible" aria-hidden="true"
-        style=${{ fill: 'rgb(var(--background))', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
-        ${GLYPHS[glyph].map((g, i) => React.cloneElement(g, { key: i }))}
-      </svg>
+    return html`<span class="pointer-events-none absolute right-1 top-1 h-4 w-4">
+      <svg viewBox="0 0 24 24" class="h-4 w-4 overflow-visible" aria-hidden="true">${border}${icon}</svg>
     </span>`;
   }
   /* Thumbnail locked to a 3:4 box. Shows a placeholder when there's no video
@@ -129,7 +156,7 @@
     let ctrl = null;            // lets us cancel a download that is no longer the priority
     let failSafe = null;
     const run = async () => {
-      if (running || RR.isIOS) return;   // NEW: on iOS reels just stream from the server
+      if (running) return;
       running = true;
       while (!held && order.length) {
         const file = order[0];

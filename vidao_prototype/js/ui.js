@@ -40,8 +40,6 @@
     return d === 1 ? 'ayer' : `hace ${d} días`;
   };
 
-  /* NEW: true on iPhone, iPad and iPod (iPadOS 13+ pretends to be a Mac, so it is detected by its touch screen) */
-  RR.isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   RR.isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   RR.inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 
@@ -66,7 +64,7 @@
   RR.asset = (cat, id) => RR.libraryFor(cat).find((a) => a.id === id);
   /* A tag is { kind: 'cat' | 'swap' | 'script', cat, assetId?, text? } */
   RR.tagLabel = (t) => {
-    if (t.kind === 'swap') return (RR.asset(t.cat, t.assetId) || {}).name || '';
+    if (t.kind === 'swap') return RR.asset(t.cat, t.assetId)?.name || '';
     if (t.kind === 'script') return 'Guion editado';
     return RR.category(t.cat).label;
   };
@@ -101,6 +99,7 @@
     outline: 'border border-border bg-transparent text-foreground hover:bg-surface-2',
     ghost: 'bg-transparent text-foreground hover:bg-surface-2',
     danger: 'bg-danger text-white hover:bg-danger/90',
+    dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // NEW: red text, no fill (quiet destructive choice)
     success: 'bg-success text-white',
   };
   const SIZES = { md: 'h-12 px-4 text-[15px]', sm: 'h-9 px-3 text-sm', icon: 'h-12 w-12' };
@@ -155,14 +154,18 @@
 
   /* ---------- Confirmation dialog ----------
      actions: [{ label, variant, onClick }] */
-  RR.Dialog = function Dialog({ title, body, actions, onClose }) {
+  /* "extra" (optional) = anything to show between the text and the buttons (e.g. a preview of the pending draft).
+     With 3 or more actions the buttons stack vertically, the first one on top. */
+  RR.Dialog = function Dialog({ title, body, extra, actions, onClose }) {
+    const stacked = actions.length > 2;
     return html`<div class="absolute inset-0 z-50 flex items-center justify-center p-6">
       <div class="absolute inset-0 bg-black/70 fade-in" onClick=${onClose}></div>
       <div role="alertdialog" aria-modal="true" class="relative fade-in w-full max-w-sm rounded-2xl border border-border bg-surface p-5">
         <h2 class="text-[17px] font-semibold leading-snug">${title}</h2>
         ${body && html`<p class="mt-2 text-[15px] leading-relaxed text-muted">${body}</p>`}
-        <div class="mt-5 flex gap-2">
-          ${actions.map((a) => html`<${RR.Button} key=${a.label} variant=${a.variant || 'secondary'} class="flex-1" onClick=${a.onClick}>${a.label}<//>`)}
+        ${extra}
+        <div class=${RR.cx('mt-5 flex gap-2', stacked && 'flex-col')}>
+          ${actions.map((a) => html`<${RR.Button} key=${a.label} variant=${a.variant || 'secondary'} class=${stacked ? 'w-full' : 'flex-1'} onClick=${a.onClick}>${a.label}<//>`)}
         </div>
       </div>
     </div>`;

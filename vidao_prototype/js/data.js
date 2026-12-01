@@ -30,7 +30,8 @@ RR.VIDEOS = {
    "submitted: true" means the week was already sent to the team (read-only). */
 RR.WEEKS = [
   { id: 'w47', label: '16 a 22 nov', dates: [16, 17, 18, 19, 20, 21, 22], videos: [3, 4, 5, 6, 1, 2, 4], submitted: true },
-  { id: 'w48', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false },
+  /* "cutoff" (NEW) = until when the client can still change comments; shown on the summary sheet. Placeholder date: edit it. */
+  { id: 'w48', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false, cutoff: 'el jueves 26 a las 6:00 pm' },
   { id: 'w49', label: '30 nov a 6 dic', dates: [30, 1, 2, 3, 4, 5, 6], videos: [null, null, null, null, null, null, null], submitted: false },
 ];
 RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
@@ -57,7 +58,7 @@ RR.HINTS = {
   reply: 'Escribe tu respuesta',                                            // reply sheet
   edit: 'Escribe tu comentario',                                            // edit sheet, if the text is cleared
 };
-RR.SAVE_LABEL = 'Guardar cambio';   // the composer's save button
+RR.SAVE_LABEL = 'Enviar cambio';   // the composer's send button (comments reach the team right away; they stay editable until the week's cutoff)
 
 /* Sentence shown (gray, italic) on a comment card that has a replacement but no written comment, e.g.
    "Cambiar la voz por Valeria y la música por Ritmo Urbano". Edit the words between the backticks/quotes. */
