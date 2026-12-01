@@ -69,7 +69,8 @@
     locked: { glyph: 'locked', cls: 'text-foreground' },
   };
   function StatusGlyph({ glyph, cls }) {
-    return html`<span class=${cx('pointer-events-none absolute left-1/2 top-[-2px] h-4 w-4 -translate-x-1/2 -translate-y-1/2', cls)}>
+    // Inside the thumbnail, top-right corner (4px from the top and right edges)
+    return html`<span class=${cx('pointer-events-none absolute right-1 top-1 h-4 w-4', cls)}>
       <svg viewBox="0 0 24 24" class="h-4 w-4 overflow-visible" aria-hidden="true"
         style=${{ fill: 'rgb(var(--background))', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
         ${GLYPHS[glyph].map((g, i) => React.cloneElement(g, { key: i }))}
@@ -105,7 +106,8 @@
           <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background' : '')}>
             <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             ${icon && html`<${StatusGlyph} ...${icon} />`}
-            ${v.status === 'new' && html`<span class="absolute left-1/2 top-[-2px] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-danger ring-2 ring-background" aria-label="Nuevo"></span>`}
+            ${/* "new" dot: same column as the status icon (centre 12px from the right edge), half outside the top edge */''}
+            ${v.status === 'new' && html`<span class="absolute right-3 top-[-2px] h-2.5 w-2.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-danger ring-2 ring-background" aria-label="Nuevo"></span>`}
           </div>
           <span class=${cx('text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground' : 'text-muted')}>
             ${RR.DAY_SHORT[day]} ${week.dates[day]}</span>

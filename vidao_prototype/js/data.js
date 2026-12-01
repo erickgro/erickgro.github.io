@@ -37,21 +37,30 @@ RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
 
 /* Element categories, in the order the chips appear */
 RR.CATEGORIES = [
-  { id: 'personaje', label: 'Personaje', icon: 'user', placeholder: 'Comenta el personaje actual o elige otro', about: 'el personaje' },
-  { id: 'musica', label: 'Música', icon: 'music', placeholder: 'Comenta la música actual o elige otra', about: 'la música' },
-  { id: 'voz', label: 'Voz', icon: 'microphone', placeholder: 'Comenta la voz actual o elige otra', about: 'la voz' },
-  { id: 'guion', label: 'Guion', icon: 'file-lines', placeholder: 'Comenta el guion actual o edítalo', about: 'el guion' },
+/* placeholder = hint while that library is open; about = used in "Escribe tu comentario sobre {about}";
+   newAbout = used in "Comenta {newAbout} (opcional)" after picking a replacement (watch the gender: el nuevo / la nueva) */
+  { id: 'personaje', label: 'Personaje', icon: 'user', placeholder: 'Comenta el personaje actual o elige otro arriba', about: 'el personaje', newAbout: 'el nuevo personaje' },
+  { id: 'musica', label: 'Música', icon: 'music', placeholder: 'Comenta la música actual o elige otra arriba', about: 'la música', newAbout: 'la nueva música' },
+  { id: 'voz', label: 'Voz', icon: 'microphone', placeholder: 'Comenta la voz actual o elige otra arriba', about: 'la voz', newAbout: 'la nueva voz' },
+  { id: 'guion', label: 'Guion', icon: 'file-lines', placeholder: 'Comenta el guion actual o edítalo arriba', about: 'el guion', newAbout: 'el guion editado' },
 ];
 
-/* Text box hints (placeholders) in the "Pedir cambios" composer */
+/* Text box hints (placeholders) in the "Pedir cambios" composer.
+   Hints never end in "..." so they all read the same way. */
 RR.HINTS = {
-  default: 'Escribe un comentario sobre el video...',
-  swapReady: 'Cambio listo. Agrega una nota (opcional)',
-  scriptReady: 'Guion listo. Agrega una nota (opcional)',
-  manyReady: 'Cambios listos. Nota extra (opcional)',
-  noteAbout: (about) => `Escribe tu nota sobre ${about}...`,
-  noteAboutMany: 'Escribe tu nota sobre los elementos...',
+  default: 'Describe qué quieres cambiar del video',                        // nothing staged, no library open
+  noteAbout: (about) => `Escribe tu comentario sobre ${about}`,           // one topic tag, e.g. "...sobre la música"
+  noteAboutMany: (abouts) => `Escribe tu comentario sobre ${RR.joinList(abouts)}`,   // e.g. "...sobre la música y la voz"
+  swapReady: (newAbout) => `Comenta ${newAbout} (opcional)`,              // one replacement picked, e.g. "Comenta la nueva voz (opcional)"
+  scriptReady: 'Comenta el guion editado (opcional)',                       // edited script staged
+  manyReady: 'Comenta los cambios (opcional)',                              // two or more tags, at least one a replacement
+  reply: 'Escribe tu respuesta',                                            // reply sheet
+  edit: 'Escribe tu comentario',                                            // edit sheet, if the text is cleared
 };
+RR.SAVE_LABEL = 'Guardar cambio';   // the composer's save button
+
+/* ["la música", "la voz", "el guion"] -> "la música, la voz y el guion" */
+RR.joinList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}`);
 
 /* Music library. The first item is the track currently in the video ("Actual").
    Only 2 music files were provided, so they're reused across the 5 slots. */

@@ -35,7 +35,7 @@
         ${sheet.type === 'reply' && comment.text && html`
           <p class="wrap-any mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
         <textarea ref=${ref} value=${val} rows="2" onChange=${(e) => setVal(e.target.value)}
-          placeholder=${sheet.type === 'reply' ? 'Escribe tu respuesta...' : 'Escribe tu comentario...'}
+          placeholder=${sheet.type === 'reply' ? RR.HINTS.reply : RR.HINTS.edit}
           class="mt-3 w-full resize-none rounded-xl border border-border bg-background p-3 text-[15px] leading-relaxed outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
       </div>
     <//>`;
@@ -598,9 +598,9 @@
     const catPills = staged.filter((p) => p.kind === 'cat');
     let placeholder = RR.HINTS.default;
     if (!swaps.length && catPills.length === 1) placeholder = RR.HINTS.noteAbout(RR.category(catPills[0].cat).about);
-    else if (!swaps.length && catPills.length > 1) placeholder = RR.HINTS.noteAboutMany;
+    else if (!swaps.length && catPills.length > 1) placeholder = RR.HINTS.noteAboutMany(catPills.map((p) => RR.category(p.cat).about));
     else if (staged.length > 1) placeholder = RR.HINTS.manyReady;
-    else if (swaps.length === 1) placeholder = swaps[0].kind === 'script' ? RR.HINTS.scriptReady : RR.HINTS.swapReady;
+    else if (swaps.length === 1) placeholder = swaps[0].kind === 'script' ? RR.HINTS.scriptReady : RR.HINTS.swapReady(RR.category(swaps[0].cat).newAbout);
     else if (libCat) placeholder = RR.category(libCat).placeholder;
     const zone4 = readOnly ? null : scriptEdit
       ? html`<div class="flex gap-2 border-t border-border bg-background px-4 py-3">
@@ -631,7 +631,7 @@
               </button>
               <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
                 class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">
-                Guardar
+                ${RR.SAVE_LABEL}
               </button>
             </div>
           </div>

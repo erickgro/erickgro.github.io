@@ -101,12 +101,15 @@ html, body {
 .reel-from-left { animation: rr-from-left 300ms cubic-bezier(.2,.8,.2,1); }
 @keyframes rr-fade { from { opacity: 0; } to { opacity: 1; } }
 .fade-in { animation: rr-fade 160ms ease-out; }
+/* Toast: rises a little from below while fading in */
+@keyframes rr-toast { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.toast-in { animation: rr-toast 200ms cubic-bezier(.2,.8,.2,1); }
 /* Comments / library coming back after the keyboard closes: slide down from behind the video like a drawer */
 @keyframes rr-drawer { from { transform: translateY(-18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .drawer-in { animation: rr-drawer 220ms cubic-bezier(.2,.8,.2,1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .flash, .flash-pop, .pill-pop, .slide-up, .slide-right, .fade-in, .drawer-in, .reel-from-right, .reel-from-left { animation: none; }
+  .flash, .flash-pop, .pill-pop, .toast-in, .slide-up, .slide-right, .fade-in, .drawer-in, .reel-from-right, .reel-from-left { animation: none; }
 }
 
 /* Visible keyboard focus everywhere */
