@@ -253,7 +253,18 @@
     React.useLayoutEffect(() => {
       const row = ref.current;
       if (!row) return undefined;
+      /* FIX (chips jumping): to measure, this briefly puts every chip back to its natural width. That made the row
+         shorter for an instant, and the browser pulled the row's scroll position back to fit. When the extra width
+         came back the row stayed pulled back, so a chip at the end ("Guion") ended up half off-screen again.
+         This ran after every redraw (several times a second while the video plays). Now the scroll position is
+         remembered before measuring and put back after (if the row was scrolled to the very end, it stays at the end). */
       const fit = () => {
+        const keep = row.scrollLeft;
+        const atEnd = keep > 0 && keep >= row.scrollWidth - row.clientWidth - 2;
+        measure();
+        row.scrollLeft = atEnd ? row.scrollWidth : keep;
+      };
+      const measure = () => {
         const chips = Array.from(row.querySelectorAll('.peek-chip'));
         chips.forEach((c) => { c.style.minWidth = ''; });
         if (chips.length < 2) return;
@@ -278,7 +289,8 @@
       };
       fit();
       const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
-      if (ro) ro.observe(row);
+      // CHANGED: also re-measure when a chip itself changes size (e.g. its icon finishes drawing a moment later)
+      if (ro) { ro.observe(row); row.querySelectorAll('.peek-chip').forEach((c) => ro.observe(c)); }
       return () => { if (ro) ro.disconnect(); };
     });
   };

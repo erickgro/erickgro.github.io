@@ -171,7 +171,7 @@
        back to the start, pushing a chip the user had scrolled to out of view. Now:
          1. the last position the user scrolled to is remembered (chipScroll) and put back, and
          2. if the selected chip would still be cut off, the row moves just enough to show it whole. */
-    const chipScroll = useRef(0);
+    const chipScroll = useRef({ left: 0, atEnd: false });   // CHANGED: also remembers "scrolled all the way to the end"
     const chipRowSeen = useRef({ el: null, pinned: false, cat: null });
     useLayoutEffect(() => {
       const row = chipRowRef.current;
@@ -179,7 +179,8 @@
       if (!row) { seen.el = null; return; }
       if (seen.el === row && seen.pinned === showCommentsBtn && seen.cat === libCat) return;   // nothing changed
       chipRowSeen.current = { el: row, pinned: showCommentsBtn, cat: libCat };
-      row.scrollLeft = chipScroll.current;
+      // If the user left the row at its end, keep it at the end (the row may now be narrower, e.g. keyboard open)
+      row.scrollLeft = chipScroll.current.atEnd ? row.scrollWidth : chipScroll.current.left;
       const active = row.querySelector('[aria-pressed="true"]');
       if (active) {
         const r = row.getBoundingClientRect(); const a = active.getBoundingClientRect();
@@ -187,8 +188,10 @@
         if (a.right > r.right - pad) row.scrollLeft += a.right - (r.right - pad);
         else if (a.left < r.left + pad) row.scrollLeft -= (r.left + pad) - a.left;
       }
-      chipScroll.current = row.scrollLeft;
     });
+    const rememberChipScroll = (row) => {
+      chipScroll.current = { left: row.scrollLeft, atEnd: row.scrollLeft > 0 && row.scrollLeft >= row.scrollWidth - row.clientWidth - 2 };
+    };
 
     /* NEW: phone "Back" key. Each open layer closes in turn, from the top one down:
        "..." menu -> character preview -> (sheets & dialogs handle themselves) -> script editor -> library -> this screen.
@@ -580,24 +583,32 @@
          It replaces the round comments button that used to sit on the video.
        - The chips are sized by RR.useChipPeek (ui.js) so the last visible chip is always cut in the middle
          (it "peeks"), or every chip is fully visible when there is room. */
-    const chips = (position) => html`<div class=${cx('bg-background px-4', position === 'top' ? 'border-b border-border py-2' : 'sticky bottom-0 z-[5] pb-3 pt-3', position === 'bottom' && !fillMode && 'border-t border-border', hideWorkspace && 'pb-2 pt-2')}>
+    /* NEW: "dock" look. Chips + composer form ONE raised panel at the bottom (lighter surface colour, rounded top
+       corners, thin top line, soft shadow upwards), so they read as "where you act", separate from the comments
+       (which stay on the darkest background, as reading material). Inside the dock, chips and the text box use the
+       darkest colour so they stand out. The chips shown on top of an open library are not part of the dock. */
+    const DOCK_TOP = { borderTop: '1px solid rgb(var(--border))', boxShadow: '0 -10px 24px -6px rgba(0,0,0,0.6)' };
+    const chips = (position) => html`<div style=${position === 'bottom' ? DOCK_TOP : null}
+      class=${cx('px-4', position === 'top' ? 'bg-background border-b border-border py-2' : 'sticky bottom-0 z-[5] rounded-t-2xl bg-surface pb-2 pt-3', hideWorkspace && 'pb-2 pt-2')}>
       ${position === 'bottom' && !hideWorkspace && html`<p class="mb-2 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>`}
       <div class="flex items-center">
         ${showCommentsBtn && html`
           <button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
-            class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-[14px] font-medium text-foreground hover:bg-surface-2">
+            class=${cx('inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border px-3 text-[14px] font-medium text-foreground hover:bg-surface-2', position === 'bottom' ? 'bg-background' : 'bg-surface')}>
             ${/* CHANGED: gray bubble, same style as the icon next to the "Tus cambios" heading (was white) */''}
             <${RR.CommentCount} n=${comments.length} muted=${true} />
           </button>
           <span aria-hidden="true" class="chip-divider shrink-0"></span>`}
-        <div ref=${chipRowRef} onScroll=${(e) => { chipScroll.current = e.target.scrollLeft; }}
+        <div ref=${chipRowRef} onScroll=${(e) => rememberChipScroll(e.target)}
           class=${cx('chip-scroller no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto', showCommentsBtn && 'has-pinned')}>
           ${RR.CATEGORIES.map((c) => {
             const active = libCat === c.id;
             return html`<button key=${c.id} type="button" aria-pressed=${active}
               onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
-              class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
-              <${Icon} name=${c.icon} class="text-[13px]" />${c.label}</button>`;
+              class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : cx('border-border text-foreground hover:bg-surface-2', position === 'bottom' ? 'bg-background' : 'bg-surface'))}>
+              ${/* FIX: icon sits in a fixed 14px box, so the chip has its final width from the very first moment
+                   (the icon is drawn a moment later; before, the chip grew then and the row slid) */''}
+              <span class="inline-flex shrink-0 justify-center" style=${{ width: 14 }}><${Icon} name=${c.icon} class="text-[13px]" /></span>${c.label}</button>`;
           })}
         </div>
       </div>
@@ -699,8 +710,12 @@
           <${Button} variant="secondary" class="flex-1" onClick=${() => setScriptEdit(null)}>Cancelar<//>
           <${Button} class="flex-1" onClick=${finishScript}>Listo <${Icon} name="check" /><//>
         </div>`
-      : html`<div ref=${composerRef} class="shrink-0 bg-background px-4 pb-3 pt-1">
-          <div class="overflow-y-auto rounded-2xl border border-border bg-surface focus-within:border-foreground/50"
+      : html`<div ref=${composerRef} style=${libVisible ? DOCK_TOP : null}
+          class=${cx('relative z-[5] shrink-0 bg-surface px-4 pb-3', libVisible ? 'rounded-t-2xl pt-3' : 'pt-1')}>
+          ${/* CHANGED (dock): the composer is the lower half of the dock (lighter surface). With a library open the chips
+               sit at the top of the library instead, so the composer becomes the whole dock (rounded top + line + shadow).
+               The text box is now the darkest colour (was the lighter surface), so it stands out inside the dock. */''}
+          <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
