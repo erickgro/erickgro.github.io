@@ -1,0 +1,285 @@
+/* =====================================================================
+   SHARED UI BUILDING BLOCKS
+   Buttons, icons, sheets, dialogs and small helpers used by every screen.
+   Changing a style here changes it everywhere.
+   ===================================================================== */
+(function () {
+  const { useEffect, useRef, useState } = React;
+
+  /* Lets us write HTML-like templates with "class" (like plain HTML).
+     Only plain HTML tags are converted; our own components receive "class" as-is. */
+  const h = (type, props, ...children) => {
+    if (typeof type === 'string' && props && ('class' in props || 'for' in props)) {
+      const p = { ...props };
+      if ('class' in p) { p.className = p.class; delete p.class; }
+      if ('for' in p) { p.htmlFor = p.for; delete p.for; }
+      props = p;
+    }
+    return React.createElement(type, props, ...children);
+  };
+  const html = htm.bind(h);
+  RR.html = html;
+
+  /* Join class names, skipping empty ones */
+  RR.cx = (...a) => a.filter(Boolean).join(' ');
+
+  /* 8.4 -> "0:08" */
+  RR.formatTime = (s) => {
+    s = Math.max(0, Math.floor(s || 0));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  /* Relative time in Spanish */
+  RR.timeAgo = (ts) => {
+    const m = Math.round((Date.now() - ts) / 60000);
+    if (m < 1) return 'ahora';
+    if (m < 60) return `hace ${m} min`;
+    const hrs = Math.round(m / 60);
+    if (hrs < 24) return `hace ${hrs} h`;
+    const d = Math.round(hrs / 24);
+    return d === 1 ? 'ayer' : `hace ${d} días`;
+  };
+
+  RR.isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  RR.inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+
+  /* Remembers what the viewer last chose on the main player (manual pause / mute),
+     so the next reel starts the same way. Automatic pauses are never stored. */
+  RR.playerPrefs = { paused: false, muted: false };
+
+  /* Asks the browser not to add its own video buttons (fullscreen / pop-up player / download / cast).
+     Some browsers (e.g. Samsung Internet's "video assistant") may still show theirs; that's a browser setting. */
+  RR.lockVideo = (el) => {
+    if (!el) return;
+    el.disablePictureInPicture = true;
+    el.disableRemotePlayback = true;
+    el.setAttribute('controlsList', 'nodownload nofullscreen noremoteplayback noplaybackrate');
+    el.setAttribute('x-webkit-airplay', 'deny');
+    el.controls = false;
+  };
+
+  /* ---------- Libraries & tags ---------- */
+  RR.category = (id) => RR.CATEGORIES.find((c) => c.id === id);
+  RR.libraryFor = (cat) => (cat === 'musica' ? RR.MUSIC : cat === 'voz' ? RR.VOICES : cat === 'personaje' ? RR.CHARACTERS : []);
+  RR.asset = (cat, id) => RR.libraryFor(cat).find((a) => a.id === id);
+  /* A tag is { kind: 'cat' | 'swap' | 'script', cat, assetId?, text? } */
+  RR.tagLabel = (t) => {
+    if (t.kind === 'swap') return RR.asset(t.cat, t.assetId)?.name || '';
+    if (t.kind === 'script') return 'Guion editado';
+    return RR.category(t.cat).label;
+  };
+
+  /* ---------- Icon (Font Awesome) ----------
+     name: icon name from fontawesome.com without "fa-" (e.g. "music")
+     variant: "solid" or "regular" */
+  RR.Icon = function Icon({ name, variant = 'solid', class: className = '' }) {
+    return html`<i key=${variant + name} class=${RR.cx(`fa-${variant} fa-${name}`, className)} aria-hidden="true"></i>`;
+  };
+  const Icon = RR.Icon;
+
+  /* ---------- Button ----------
+     variant: primary | secondary | ghost | outline | danger | success
+     size: md | sm | icon */
+  const VARIANTS = {
+    primary: 'bg-primary text-primary-fg hover:bg-primary/90',
+    secondary: 'bg-surface-2 text-foreground hover:bg-surface-2/80',
+    outline: 'border border-border bg-transparent text-foreground hover:bg-surface-2',
+    ghost: 'bg-transparent text-foreground hover:bg-surface-2',
+    danger: 'bg-danger text-white hover:bg-danger/90',
+    success: 'bg-success text-white',
+  };
+  const SIZES = { md: 'h-12 px-4 text-[15px]', sm: 'h-9 px-3 text-sm', icon: 'h-12 w-12' };
+  RR.Button = function Button({ variant = 'primary', size = 'md', class: className = '', children, ...rest }) {
+    return html`<button type="button" ...${rest}
+      class=${RR.cx('inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none select-none', VARIANTS[variant], SIZES[size], className)}>
+      ${children}
+    </button>`;
+  };
+
+  /* Round icon-only button (44px touch target) */
+  RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', ...rest }) {
+    return html`<button type="button" aria-label=${label} ...${rest}
+      class=${RR.cx('inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>
+      <${Icon} name=${icon} variant=${variant} class="text-[17px]" />
+    </button>`;
+  };
+
+  /* Tag badge (with optional ✕ to remove, or tappable) */
+  RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false }) {
+    const cat = RR.category(tag.cat);
+    const content = html`
+      <${Icon} name=${cat.icon} class="text-[11px] opacity-80" />
+      ${tag.kind === 'swap' && html`<${Icon} name="arrow-right" class="text-[10px] opacity-60" />`}
+      <span class="truncate max-w-[160px]">${RR.tagLabel(tag)}</span>`;
+    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg bg-surface-2 text-foreground shrink-0', size === 'sm' ? 'h-6 px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop');
+    if (onClick) return html`<button type="button" class=${RR.cx(base, 'hover:bg-surface-2/70')} onClick=${onClick}>${content}</button>`;
+    return html`<span class=${base}>
+      ${content}
+      ${onRemove && html`<button type="button" aria-label="Quitar etiqueta" onClick=${onRemove}
+        class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>`}
+    </span>`;
+  };
+
+  /* Time badge, e.g. 0:04 (tappable to jump the video there) */
+  RR.TimeBadge = function TimeBadge({ time, onClick }) {
+    return html`<button type="button" onClick=${onClick}
+      class="inline-flex h-6 items-center rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70">${RR.formatTime(time)}</button>`;
+  };
+
+  /* ---------- Bottom sheet ---------- */
+  RR.Sheet = function Sheet({ onClose, children, class: className = '', z = 'z-40' }) {
+    return html`<div class=${RR.cx('absolute inset-0 flex flex-col justify-end', z)}>
+      <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
+      <div role="dialog" aria-modal="true"
+        class=${RR.cx('relative slide-up rounded-t-2xl border-t border-border bg-surface pb-2 max-h-[90%] flex flex-col', className)}>
+        <div class="mx-auto mt-2 mb-1 h-1 w-10 rounded-full bg-surface-2"></div>
+        ${children}
+      </div>
+    </div>`;
+  };
+
+  /* ---------- Confirmation dialog ----------
+     actions: [{ label, variant, onClick }] */
+  RR.Dialog = function Dialog({ title, body, actions, onClose }) {
+    return html`<div class="absolute inset-0 z-50 flex items-center justify-center p-6">
+      <div class="absolute inset-0 bg-black/70 fade-in" onClick=${onClose}></div>
+      <div role="alertdialog" aria-modal="true" class="relative fade-in w-full max-w-sm rounded-2xl border border-border bg-surface p-5">
+        <h2 class="text-[17px] font-semibold leading-snug">${title}</h2>
+        ${body && html`<p class="mt-2 text-[15px] leading-relaxed text-muted">${body}</p>`}
+        <div class="mt-5 flex gap-2">
+          ${actions.map((a) => html`<${RR.Button} key=${a.label} variant=${a.variant || 'secondary'} class="flex-1" onClick=${a.onClick}>${a.label}<//>`)}
+        </div>
+      </div>
+    </div>`;
+  };
+
+  /* ---------- Toast ---------- */
+  RR.Toast = function Toast({ toast, onAction }) {
+    if (!toast) return null;
+    return html`<div class="pointer-events-none absolute inset-x-0 top-1.5 z-30 px-3">
+      <div key=${toast.id} role="status" class="pointer-events-auto fade-in flex h-12 w-full items-center justify-between gap-2 rounded-2xl border border-border bg-surface pl-4 pr-1.5 shadow-lg shadow-black/40">
+        <p class="min-w-0 truncate text-[13px] font-medium">${toast.icon && html`<${Icon} name=${toast.icon} class="mr-1.5" />`}${toast.text}${toast.sub && html`<span class="font-normal text-muted"> · ${toast.sub}</span>`}</p>
+        ${toast.action ? html`<button type="button" onClick=${onAction} class="h-8 shrink-0 rounded-full bg-surface-2 px-3 text-[13px] font-semibold">${toast.action}</button>` : html`<span class="w-2"></span>`}
+      </div>
+    </div>`;
+  };
+
+  /* Text area that grows with its content up to maxPx, then scrolls */
+  RR.useAutosize = (ref, value, maxPx) => {
+    useEffect(() => {
+      const el = ref.current;
+      if (!el) return;
+      // When empty, measure the placeholder so long hints aren't cut off
+      const empty = !el.value && el.placeholder;
+      if (empty) el.value = el.placeholder;
+      el.style.height = 'auto';
+      const full = el.scrollHeight;
+      if (empty) el.value = '';
+      el.style.height = Math.min(full, maxPx) + 'px';
+      el.style.overflowY = full > maxPx ? 'auto' : 'hidden';
+    });
+  };
+
+  /* Counts real playback time (seeks are ignored). Call the returned function
+     from the video's onTimeUpdate; it runs onReached once, after `seconds` of
+     actual playing. Pass active=false to switch it off. */
+  RR.useWatchTimer = (active, onReached, seconds = 3) => {
+    const acc = useRef(0); const last = useRef(null); const fired = useRef(false);
+    return (video) => {
+      const now = video.currentTime;
+      const dt = last.current == null ? 0 : now - last.current;
+      last.current = now;
+      if (!active || fired.current || video.paused) return;
+      if (dt > 0 && dt < 1) acc.current += dt;   // a jump of 1s+ is a scrub, not playback
+      if (acc.current >= seconds) { fired.current = true; onReached(); }
+    };
+  };
+
+  /* How many pixels of the top of `ref` are cut off by the page that hosts us.
+     Needed when the app is embedded in a frame: opening the phone keyboard makes the
+     host page scroll, and the top of our screen slides out of view. Returns 0 when not in a frame. */
+  RR.useClippedTop = (ref, enabled) => {
+    const [clip, setClip] = useState(0);
+    useEffect(() => {
+      const el = ref.current;
+      if (!enabled || !el || !RR.inFrame || !('IntersectionObserver' in window)) { setClip(0); return undefined; }
+      const io = new IntersectionObserver((entries) => {
+        const e = entries[entries.length - 1];
+        setClip(e.intersectionRatio > 0 ? Math.max(0, Math.round(e.intersectionRect.top - e.boundingClientRect.top)) : 0);
+      }, { threshold: Array.from({ length: 101 }, (_, i) => i / 100) });
+      io.observe(el);
+      return () => { io.disconnect(); setClip(0); };
+    }, [enabled]);
+    return clip;
+  };
+
+  /* True while the visible screen is much shorter than it was (phone keyboard open).
+     Only meaningful when the app is the top-level page. */
+  RR.useViewportShrunk = () => {
+    const [shrunk, setShrunk] = useState(false);
+    useEffect(() => {
+      const vv = window.visualViewport;
+      if (!vv || RR.inFrame) return undefined;
+      let base = Math.max(vv.height, window.innerHeight);
+      let cur = false;
+      // flushSync: update the screen in the same frame the visible area changes, so the layout never lags a frame behind it
+      const check = () => {
+        base = Math.max(base, vv.height);
+        const v = vv.height < base - 120;
+        if (v !== cur) { cur = v; ReactDOM.flushSync(() => setShrunk(v)); }
+      };
+      vv.addEventListener('resize', check);
+      return () => vv.removeEventListener('resize', check);
+    }, []);
+    return shrunk;
+  };
+
+  /* Inside a frame: the frame's own height (it can change when the host resizes it) */
+  RR.useInnerHeight = () => {
+    const [h, setH] = useState(window.innerHeight);
+    useEffect(() => {
+      const f = () => setH(window.innerHeight);
+      window.addEventListener('resize', f);
+      return () => window.removeEventListener('resize', f);
+    }, []);
+    return h;
+  };
+
+  /* Inside a frame: height of the screen area the phone is really showing (the visual viewport), if the
+     browser tells the frame about it. Returns null when it gives nothing useful. */
+  RR.useFrameViewport = () => {
+    const [h, setH] = useState(null);
+    useEffect(() => {
+      const vv = window.visualViewport;
+      if (!vv || !RR.inFrame) return undefined;
+      const read = () => setH(vv.height > 100 ? Math.round(vv.height) : null);
+      read();
+      vv.addEventListener('resize', read); vv.addEventListener('scroll', read);
+      return () => { vv.removeEventListener('resize', read); vv.removeEventListener('scroll', read); };
+    }, []);
+    return h;
+  };
+
+  /* ---------- Audio preview manager ----------
+     Only one preview plays at a time across the whole app. */
+  RR.audio = (() => {
+    let el = null; let current = null; const subs = new Set();
+    const emit = () => subs.forEach((f) => f(current));
+    return {
+      play(id, src, { loop = false } = {}) {
+        if (!el) { el = new Audio(); el.addEventListener('ended', () => { current = null; emit(); }); }
+        el.pause(); el.src = src; el.loop = loop; el.currentTime = 0;
+        el.play().catch(() => { current = null; emit(); });
+        current = id; emit();
+      },
+      stop() { if (el) el.pause(); if (current) { current = null; emit(); } },
+      get current() { return current; },
+      subscribe(f) { subs.add(f); return () => subs.delete(f); },
+    };
+  })();
+  RR.useAudioCurrent = () => {
+    const [cur, setCur] = useState(RR.audio.current);
+    useEffect(() => RR.audio.subscribe(setCur), []);
+    return cur;
+  };
+})();

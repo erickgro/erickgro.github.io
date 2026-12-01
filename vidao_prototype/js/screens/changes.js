@@ -1,0 +1,663 @@
+/* =====================================================================
+   SCREEN 2 — "PEDIR CAMBIOS" WORKSPACE
+   Zone 1: mini video player (large when empty, slim bar when busy)
+   Zone 3: element chips (Personaje, Música, Voz, Guion)
+   Zone 2: comments list (Mode 2A) or element library (Mode 2B)
+   Zone 4: composer (pills + text + timestamp + send)
+   ===================================================================== */
+(function () {
+  const { useState, useRef, useEffect, useLayoutEffect } = React;
+  const { html, cx, Icon, Button, IconButton, TagBadge, TimeBadge } = RR;
+
+    const isAssetPill = (p) => p.kind === 'swap' || p.kind === 'script';
+  /* NEW: identity of a staged tag. A tag that changes (e.g. [Música] -> [Música → Ritmo Urbano]) gets a new id, so it "pops" again. */
+  const pillKey = (p) => p.cat + p.kind + (p.assetId || '');
+
+  /* ---------- Edit / Reply bottom sheet ---------- */
+  function EditSheet({ sheet, comment, onCancel, onSubmit }) {
+    const [val, setVal] = useState(sheet.text);
+    const ref = useRef(null);
+    RR.useAutosize(ref, val, 160);
+    useEffect(() => { ref.current && ref.current.focus(); }, []);
+    const [title, action] = { edit: ['Editando comentario', 'Guardar'], editReply: ['Editando respuesta', 'Guardar'], reply: ['Respondiendo', 'Enviar'] }[sheet.type];
+    const canSubmit = val.trim().length > 0 || (sheet.type === 'edit' && comment.tags.length > 0);
+    return html`<${RR.Sheet} onClose=${onCancel}>
+      <div class="flex items-center justify-between gap-2 px-4 pb-2">
+        <p class="text-[16px] font-semibold">${title}</p>
+        <div class="flex gap-1.5">
+          <${Button} variant="ghost" size="sm" onClick=${onCancel}>Cancelar <${Icon} name="xmark" /><//>
+          <${Button} size="sm" disabled=${!canSubmit} onClick=${() => onSubmit(val.trim())}>${action} <${Icon} name="check" /><//>
+        </div>
+      </div>
+      <div class="overflow-y-auto px-4 pb-3">
+        ${sheet.type !== 'editReply' && comment.tags.length > 0 && html`
+          <div class="flex flex-wrap gap-1.5">${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} size="sm" />`)}</div>`}
+        ${sheet.type === 'reply' && comment.text && html`
+          <p class="wrap-any mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
+        <textarea ref=${ref} value=${val} rows="2" onChange=${(e) => setVal(e.target.value)}
+          placeholder=${sheet.type === 'reply' ? 'Escribe tu respuesta...' : 'Escribe tu comentario...'}
+          class="mt-3 w-full resize-none rounded-xl border border-border bg-background p-3 text-[15px] leading-relaxed outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
+      </div>
+    <//>`;
+  }
+
+  /* ---------- "..." menu on a comment or reply ---------- */
+  function CardMenu({ up, items }) {
+    return html`<div role="menu" class=${cx('absolute right-0 z-20 w-48 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in', up ? 'bottom-10' : 'top-10')}>
+      ${items.map((it) => html`<button key=${it.label} type="button" role="menuitem" onClick=${it.onClick}
+        class=${cx('flex h-11 w-full items-center gap-3 px-4 text-left text-[15px] hover:bg-surface-2', it.danger && 'text-danger')}>
+        <${Icon} name=${it.icon} variant=${it.variant || 'solid'} class="w-4" />${it.label}</button>`)}
+    </div>`;
+  }
+
+  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose }) {
+    const readOnly = video.locked;
+    const comments = video.comments;
+    const key = video.key;
+
+    /* ----- Zone 1 player state ----- */
+    const vRef = useRef(null);
+    const [playing, setPlaying] = useState(false);
+    const [t, setT] = useState(startTime);
+    const [dur, setDur] = useState(0);
+    const musicPreview = useRef(false);
+
+    /* ----- Composer state (Zone 4) ----- */
+    const [text, setText] = useState('');
+    const [staged, setStaged] = useState([]);           // pills waiting to be sent
+    const [stagedScript, setStagedScript] = useState(null);
+    const [tsOn, setTsOn] = useState(false);
+    const [focused, setFocused] = useState(false);
+    const [kbOpen, setKbOpen] = useState(false);        // phone keyboard open (see keyboard notes below)
+    const kbSeen = useRef(false);
+    const rootRef = useRef(null);
+    const savedScroll = useRef(0);
+    const inputRef = useRef(null);
+    RR.useAutosize(inputRef, text, 72);   // max 3 rows (24px each), then it scrolls inside
+    const composerRef = useRef(null);
+
+    /* ----- Workspace state ----- */
+    const [libCat, setLibCat] = useState(null);         // open library (Mode 2B)
+    const [scriptEdit, setScriptEdit] = useState(null); // { target: 'stage' | commentId, text }
+    const [menu, setMenu] = useState(null);             // { commentId, replyId?, up }
+    const [sheet, setSheet] = useState(null);           // edit / reply sheet
+    const [dialog, setDialog] = useState(null);
+    const [lightbox, setLightbox] = useState(null);     // { index, mode }
+    const [scriptView, setScriptView] = useState(null);
+    const [flashId, setFlashId] = useState(null);
+    const [scrollToAsset, setScrollToAsset] = useState(null);
+    const scrollRef = useRef(null);
+
+    /* ----- Derived ----- */
+    const logged = {};
+    comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap') logged[tg.cat] = tg.assetId; }));
+    const latestScript = stagedScript ?? video.script ?? RR.SCRIPT;
+    const dirty = text.trim().length > 0 || staged.length > 0;
+    // Saving needs text or a real replacement; category tags alone aren't enough
+    const canSend = text.trim().length > 0 || staged.some((p) => p.kind === 'swap' || p.kind === 'script');
+    // Keyboard layout (list / library step aside). It follows the REAL visible area (kbVisible, defined just below),
+    // not just the tap on the text box, so the screen never gets rearranged before the keyboard has actually
+    // changed the screen size (that mismatch made the video stretch for a moment). See "Keyboard handling".
+    /* Keyboard handling.
+       - The keyboard counts as open from the moment the text box is focused/tapped until the page
+         shows it has gone (screen back to full size) or the box loses focus. Android lets you hide the
+         keyboard without the box losing focus, so focus alone can't be trusted.
+       - Inside a frame the host page scrolls when the keyboard opens and hides the top of our screen;
+         `clip` is how much, and we push our content down by that amount so nothing ends up off-screen. */
+    const clip = RR.useClippedTop(rootRef, kbOpen);
+    const shrunk = RR.useViewportShrunk();
+    const innerH = RR.useInnerHeight();
+    const frameVV = RR.useFrameViewport();            // only inside a frame, and only if the browser reports it
+    const frameShrunk = RR.inFrame && frameVV != null && frameVV < innerH - 120;
+    useEffect(() => {
+      if (!kbOpen) { kbSeen.current = false; return undefined; }
+      if (clip > 60 || shrunk || frameShrunk) { kbSeen.current = true; return undefined; }
+      if (!kbSeen.current) return undefined;
+      // Only treat the keyboard as gone if it stays gone for a moment (avoids flicker while it animates)
+      const tm = setTimeout(() => { kbSeen.current = false; setKbOpen(false); }, 250);
+      return () => clearTimeout(tm);
+    }, [clip, shrunk, frameShrunk, kbOpen]);
+    const padTop = kbOpen ? clip : 0;
+    // Is the keyboard really on screen? (the visible area shrank, the host page scrolled, or the frame cap below applies)
+    const est = Math.round((window.screen.height || 0) * 0.42);
+    const capWhy = RR.inFrame && kbOpen && clip <= 20
+      ? (frameVV != null && frameVV < innerH - 80 ? 'reported' : (est > 200 && innerH > est + 80 ? 'estimate' : 'none')) : 'none';
+    const kbVisible = clip > 60 || shrunk || frameShrunk || capWhy !== 'none';
+    const hideWorkspace = kbOpen && kbVisible && !scriptEdit;
+    const libVisible = !!libCat && !scriptEdit && !hideWorkspace;  // library on screen (hidden while the keyboard is open)
+    // No comments and nothing else open: the video grows to fill all the space above the chips
+    const fillMode = comments.length === 0 && !libVisible && !scriptEdit;
+    // Player is "flexible" (takes the space that is left) when empty or while the keyboard is open;
+    // otherwise it is the small fixed-height player. There is no slim bar any more.
+    // Video flexes to fill the free space whenever the comments list is the main view (it shrinks as comments are added,
+    // down to a minimum size) and while the keyboard is open. With a library or the script editor open it is the small fixed player.
+    const flexZone = hideWorkspace || (!libVisible && !scriptEdit);
+    const MIN_ZONE1 = 'calc(clamp(130px, 20vh, 160px) + 60px)';   // smallest size of Zone 1 in list mode
+    // Round comments button above the timeline: shown with the keyboard open OR while a library is open (replaces the old "Ver comentarios" bar)
+    const showCommentsBtn = (hideWorkspace || libVisible) && comments.length > 0;
+    // Expand button: shown on every screen where the player is shrunk (keyboard open or a library open)
+    const showExpandBtn = hideWorkspace || libVisible;
+
+
+    /* Inside a frame (shared artifact link) the phone keyboard does not shrink the frame: it covers the bottom
+       of it, and the browser slides the whole page up to keep the composer visible, which pushes the top of
+       the frame (Zone 1) out of view. The frame cannot see that directly, so while the keyboard is open we
+       make the app only as tall as the area that stays visible, stuck to the bottom of the frame:
+         1. if the browser reports the visible height, use it;
+         2. otherwise use a safe estimate (42% of the phone's screen height);
+         3. if the page itself scrolled (measured above as `clip`), the padTop shift handles it instead.
+       The estimate is only used when the frame is clearly taller than that. */
+    const capVal = capWhy === 'reported' ? frameVV : capWhy === 'estimate' ? est : null;
+    const capInfo = capVal ? `${capWhy} ${capVal}` : capWhy;
+    useEffect(() => {
+      if (!RR.inFrame) return undefined;
+      const root = document.documentElement;
+      if (capVal) {
+        root.style.setProperty('--app-h', capVal + 'px');
+        root.style.setProperty('--app-top', `calc(100% - ${capVal}px)`);
+      }
+      return () => { root.style.removeProperty('--app-h'); root.style.removeProperty('--app-top'); };
+    }, [capVal]);
+
+    /* Hidden debug read-out: tap the elapsed time (0:00, bottom-left of the video) 5 times, or open with #debug */
+    const [debug, setDebug] = useState(() => /debug/.test(window.location.hash));
+    const [dbg, setDbg] = useState('');
+    const taps = useRef([]);
+    const tapDebug = () => {
+      const now = Date.now();
+      taps.current = [...taps.current.filter((x) => now - x < 2500), now];
+      if (taps.current.length >= 5) { taps.current = []; setDebug((d) => !d); }
+    };
+    useEffect(() => {
+      if (!debug) return undefined;
+      const read = () => {
+        const vv = window.visualViewport; const r = rootRef.current; const c = composerRef.current;
+        const rr = r && r.getBoundingClientRect(); const cr = c && c.getBoundingClientRect();
+        setDbg([
+          `frame ${window.innerHeight} | vv ${vv ? Math.round(vv.height) : '-'} top ${vv ? Math.round(vv.offsetTop) : '-'} | screen ${window.screen.height}`,
+          `kb ${kbOpen} | clip ${clip} | cap ${capInfo}`,
+          `root ${rr ? Math.round(rr.top) + '..' + Math.round(rr.bottom) : '-'} | composer bottom ${cr ? Math.round(cr.bottom) : '-'}`,
+        ].join('\n'));
+      };
+      read(); const id = setInterval(read, 400);
+      return () => clearInterval(id);
+    }, [debug, kbOpen, clip, capInfo]);
+
+    /* Keep the composer (Zone 4) pinned right above the keyboard. When the keyboard opens, and every
+       time the composer grows (more text, more pills), ask the browser to scroll it into view.
+       The browser also scrolls a host page when this prototype is shown inside one. */
+    useEffect(() => {
+      if (!kbOpen) return undefined;
+      const nudge = () => { if (composerRef.current) composerRef.current.scrollIntoView({ block: 'end', inline: 'nearest' }); };
+      const timers = [60, 300, 700].map((ms) => setTimeout(nudge, ms));   // the keyboard takes a moment to slide in
+      return () => timers.forEach(clearTimeout);
+    }, [kbOpen]);
+    useEffect(() => {
+      if (kbOpen && composerRef.current) composerRef.current.scrollIntoView({ block: 'end', inline: 'nearest' });
+    }, [text, staged.length, kbOpen]);
+
+    /* NEW: which composer tags are new or updated right now (they get the "pop" animation for ~0.6s).
+       `seenPills` remembers tags already on screen, so tags don't pop again just because the composer redraws. */
+    const seenPills = useRef(new Set());
+    const [freshPills, setFreshPills] = useState(() => new Set());
+    useEffect(() => {
+      const keys = staged.map(pillKey);
+      const added = keys.filter((k) => !seenPills.current.has(k));
+      seenPills.current = new Set(keys);
+      if (!added.length) return undefined;
+      setFreshPills((f) => new Set([...f, ...added]));
+      const tm = setTimeout(() => setFreshPills((f) => new Set([...f].filter((k) => !added.includes(k)))), 600);
+      return () => clearTimeout(tm);
+    }, [staged]);
+
+    /* ----- Effects ----- */
+    useEffect(() => () => RR.audio.stop(), []);
+    useEffect(() => { RR.audio.stop(); }, [libCat]);
+    // When a music preview ends, give the video its sound back
+    useEffect(() => RR.audio.subscribe((cur) => {
+      if (!cur && musicPreview.current) {
+        const v = vRef.current;
+        if (v) { v.pause(); v.muted = false; v.loop = false; }
+        musicPreview.current = false;
+      }
+    }), []);
+    // Warn before leaving the page with unsent changes
+    useEffect(() => {
+      if (!dirty) return;
+      const h = (e) => { e.preventDefault(); e.returnValue = ''; };
+      window.addEventListener('beforeunload', h);
+      return () => window.removeEventListener('beforeunload', h);
+    }, [dirty]);
+    // Put the comments list back exactly where the user left it after the keyboard closes
+    useLayoutEffect(() => {
+      const sc = scrollRef.current;
+      if (sc && !hideWorkspace && !libVisible && !scriptEdit) sc.scrollTop = savedScroll.current;
+    }, [hideWorkspace]);
+    // Scroll to and flash a newly saved card
+    useEffect(() => {
+      if (!flashId) return;
+      const el = document.getElementById('cm-' + flashId);
+      const sc = scrollRef.current;
+      if (el && sc) {
+        const r = el.getBoundingClientRect(); const sr = sc.getBoundingClientRect();
+        sc.scrollTo({ top: sc.scrollTop + (r.top - sr.top) - sr.height / 3, behavior: 'smooth' });
+      }
+      const tm = setTimeout(() => setFlashId(null), 700);
+      return () => clearTimeout(tm);
+    }, [flashId]);
+
+    // After choosing in the lightbox, bring that card into view in the grid
+    useEffect(() => {
+      if (!scrollToAsset) return;
+      const tm = setTimeout(() => {
+        const el = scrollRef.current && scrollRef.current.querySelector(`[data-asset="${scrollToAsset}"]`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        setScrollToAsset(null);
+      }, 60);
+      return () => clearTimeout(tm);
+    }, [scrollToAsset]);
+
+    /* ----- Player actions ----- */
+    const togglePlay = () => {
+      if (RR.audio.current) RR.audio.stop();
+      const v = vRef.current; if (!v) return;
+      v.paused ? v.play().catch(() => {}) : v.pause();
+    };
+    /* Tapping the player must not steal focus from the text box (that would close the keyboard).
+       `keepKb` is a short-lived flag set on touch/press; onBlur of the text box checks it. */
+    const keepKb = useRef(false);
+    const markKeep = () => {
+      if (!kbOpen) return;
+      keepKb.current = true;
+      setTimeout(() => { keepKb.current = false; }, 400);
+    };
+    const holdKeyboard = (e) => { if (kbOpen) { e.preventDefault(); markKeep(); } };  // mouse-down: don't move focus
+    // "Expand" button: the only way (besides the keyboard's own button) to make the video big again
+    const expandVideo = () => { keepKb.current = false; setLibCat(null); setKbOpen(false); if (inputRef.current) inputRef.current.blur(); };
+    const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
+    const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
+    // Playing here also counts toward the 3 seconds that clear the "new" dot
+    const watch = RR.useWatchTimer(!video.seen && !video.locked, () => dispatch({ type: 'MARK_SEEN', key }));
+
+    const preview = (asset) => {
+      if (RR.audio.current === asset.id) { RR.audio.stop(); return; }
+      const v = vRef.current;
+      const isMusic = asset.id.startsWith('m');
+      if (v) {
+        if (isMusic) { v.muted = true; v.loop = true; v.play().catch(() => {}); }
+        else v.pause();
+      }
+      musicPreview.current = isMusic;
+      RR.audio.play(asset.id, RR.src(asset.file), { loop: isMusic });
+    };
+
+    /* ----- Pills ----- */
+    const upsertPill = (pill) => setStaged((s) => {
+      const i = s.findIndex((p) => p.cat === pill.cat);
+      if (i < 0) return [...s, pill];
+      const n = [...s]; n[i] = pill; return n;
+    });
+    const addCatPill = (cat) => setStaged((s) => (s.some((p) => p.cat === cat) ? s : [...s, { kind: 'cat', cat }]));
+    const unstageSwap = (cat) => {
+      if (text.trim()) upsertPill({ kind: 'cat', cat });
+      else setStaged((s) => s.filter((p) => p.cat !== cat));
+    };
+    const removePill = (pill) => {
+      if (pill.kind === 'script') setStagedScript(null);
+      setStaged((s) => s.filter((p) => p !== pill));
+    };
+    const toggleAsset = (asset, index) => {
+      const cat = libCat || 'personaje';
+      const current = staged.find((p) => p.cat === cat && p.kind === 'swap');
+      if (index === 0 || (current && current.assetId === asset.id)) { if (current) unstageSwap(cat); return; }
+      upsertPill({ kind: 'swap', cat, assetId: asset.id });
+    };
+
+    /* ----- Chips & typing ----- */
+    const closeLibrary = () => setLibCat(null);
+    // Round comments button on the video: back to the comments list and close the keyboard
+    const showComments = () => { setLibCat(null); setKbOpen(false); if (inputRef.current) inputRef.current.blur(); };
+    const tapChip = (cat) => {
+      if (libCat === cat) { closeLibrary(); return; }
+      setLibCat(cat);
+      if (text.trim()) addCatPill(cat);
+      if (focused && inputRef.current) inputRef.current.blur();
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    };
+    const onType = (val) => {
+      setText(val);
+      if (libCat && val.trim().length > 0) addCatPill(libCat);
+    };
+
+    /* ----- Send (1 send = 1 change card) ----- */
+    const toTag = (p) => (p.kind === 'script' ? { kind: 'script', cat: 'guion', text: stagedScript } : { ...p });
+    const resetComposer = () => { setText(''); setStaged([]); setStagedScript(null); setTsOn(false); };
+    const send = (opts = {}) => {
+      const body = text.trim();
+      if (!canSend) return;
+      // Single-override rule: one replacement per category per video
+      const conflicts = staged.filter(isAssetPill).map((pill) => {
+        const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isAssetPill(tg)));
+        return comment ? { pill, comment } : null;
+      }).filter(Boolean);
+      if (conflicts.length && !opts.replace) {
+        setDialog({
+          title: 'Ya habías seleccionado otra opción en esta categoría.',
+          body: '¿Reemplazar? Se actualizará el cambio anterior y se conservarán sus notas.',
+          actions: [
+            { label: 'No', variant: 'secondary', onClick: () => setDialog(null) },
+            { label: 'Sí, reemplazar', variant: 'primary', onClick: () => { setDialog(null); send({ replace: true }); } },
+          ],
+        });
+        return;
+      }
+      conflicts.forEach(({ pill, comment }) => {
+        const tags = comment.tags.map((tg) => (tg.cat === pill.cat && isAssetPill(tg) ? toTag(pill) : tg));
+        dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } });
+      });
+      const used = new Set(conflicts.map((c) => c.pill));
+      const rest = staged.filter((p) => !used.has(p)).map(toTag);
+      let flash = conflicts[0] && conflicts[0].comment.id;
+      if (body || rest.length) {
+        const id = RR.newId('c');
+        dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest });
+        flash = id;
+      }
+      if (stagedScript != null) dispatch({ type: 'SET_SCRIPT', key, text: stagedScript });
+      resetComposer();
+      setLibCat(null);
+      if (inputRef.current) inputRef.current.blur();
+      setFlashId(flash);
+    };
+
+    /* ----- Leaving ----- */
+    const close = () => { RR.audio.stop(); onClose(vRef.current ? vRef.current.currentTime : 0); };
+    const tryClose = () => {
+      if (scriptEdit) { setScriptEdit(null); return; }
+      if (dirty && !readOnly) {
+        setDialog({
+          title: 'Tienes un cambio sin guardar.',
+          body: '¿Guardar antes de salir?',
+          actions: [
+            { label: 'No guardar', variant: 'secondary', onClick: () => { setDialog(null); close(); } },
+            { label: 'Guardar', variant: 'primary', onClick: () => { setDialog(null); if (canSend) send({ replace: true }); close(); } },
+          ],
+        });
+        return;
+      }
+      close();
+    };
+
+    /* ----- Script editing ----- */
+    const finishScript = () => {
+      const val = scriptEdit.text;
+      if (scriptEdit.target === 'stage') {
+        setStagedScript(val);
+        upsertPill({ kind: 'script', cat: 'guion' });
+      } else {
+        const c = comments.find((x) => x.id === scriptEdit.target);
+        if (c) {
+          dispatch({ type: 'UPDATE_COMMENT', key, id: c.id, changes: { tags: c.tags.map((tg) => (tg.kind === 'script' ? { ...tg, text: val } : tg)) } });
+          dispatch({ type: 'SET_SCRIPT', key, text: val });
+          setFlashId(c.id);
+        }
+      }
+      setScriptEdit(null);
+    };
+
+    /* ----- Card actions ----- */
+    const openMenu = (e, commentId, replyId) => {
+      const sc = scrollRef.current.getBoundingClientRect();
+      const r = e.currentTarget.getBoundingClientRect();
+      setMenu({ commentId, replyId, up: sc.bottom - r.bottom < 170 });
+    };
+    const startEdit = (c) => {
+      setMenu(null);
+      const scriptTag = c.tags.find((tg) => tg.kind === 'script');
+      if (scriptTag) { setLibCat(null); setScriptEdit({ target: c.id, text: scriptTag.text }); return; }
+      setSheet({ type: 'edit', commentId: c.id, text: c.text });
+    };
+    const confirmDelete = (c, r) => {
+      setMenu(null);
+      const last = !r && comments.length === 1;
+      setDialog({
+        title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este comentario?',
+        body: last ? 'Es el único cambio de este video, así que volverá a quedar pendiente.' : 'No podrás recuperarlo.',
+        actions: [
+          { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
+          { label: 'Eliminar', variant: 'danger', onClick: () => {
+            setDialog(null);
+            if (r) dispatch({ type: 'DELETE_REPLY', key, commentId: c.id, id: r.id });
+            else dispatch({ type: 'DELETE_COMMENT', key, id: c.id });
+          } },
+        ],
+      });
+    };
+    const submitSheet = (val) => {
+      const s = sheet; setSheet(null);
+      if (s.type === 'edit') dispatch({ type: 'UPDATE_COMMENT', key, id: s.commentId, changes: { text: val } });
+      if (s.type === 'editReply') dispatch({ type: 'UPDATE_REPLY', key, commentId: s.commentId, id: s.replyId, text: val });
+      if (s.type === 'reply') dispatch({ type: 'ADD_REPLY', key, commentId: s.commentId, text: val });
+      setFlashId(s.commentId);
+    };
+    const onTagClick = (tg) => {
+      if (tg.kind === 'swap' && tg.cat === 'personaje') return () => setLightbox({ mode: 'single', index: RR.CHARACTERS.findIndex((c) => c.id === tg.assetId) });
+      if (tg.kind === 'swap') return () => preview(RR.asset(tg.cat, tg.assetId));
+      if (tg.kind === 'script') return () => setScriptView(tg.text);
+      return undefined;
+    };
+
+    /* =================== Render pieces =================== */
+    const pct = dur ? (t / dur) * 100 : 0;
+    const scrubber = html`<input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t}
+      style=${{ '--pct': pct + '%' }} aria-label="Posición del video" onChange=${(e) => scrub(parseFloat(e.target.value))} />`;
+
+    /* Zone 1 — one video player. It is always the first thing at the top of the screen and never moves.
+       - small player (130–160px): when there are comments or a library / script editor is open
+       - flexible: takes ALL the space that is left (above the chips and the composer) when there are no
+         comments, and while the keyboard is open. It shrinks as the composer grows, but it never disappears.
+       - The play button always keeps its full size (44px).
+       - While the keyboard is open, the comments become a round button at the bottom-left of the player,
+         just above the timeline.
+       No play/pause button in the controls row: tap the video. */
+    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', flexZone ? 'min-h-0 flex-1' : 'shrink-0')}
+      style=${flexZone && !hideWorkspace ? { minHeight: MIN_ZONE1 } : null}>
+      <button type="button" onClick=${tryClose} aria-label="Volver"
+        class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10">
+        <${Icon} name="arrow-left" class="text-[18px]" />
+      </button>
+      <div class=${cx('relative flex', flexZone ? cx('min-h-0 flex-1 items-center justify-center px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
+        <div onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep}
+          class=${cx('relative shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface aspect-[9/16]', flexZone ? 'h-full max-w-full' : 'mt-2')}
+          style=${flexZone ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
+          <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
+            class="h-full w-full object-cover"
+            onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startTime) e.target.currentTime = startTime; }}
+            onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }}
+            onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
+        </div>
+        ${!playing && html`<button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label="Reproducir"
+          class=${cx('absolute left-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white', flexZone ? 'top-1/2' : 'top-[calc(50%+4px)]')}><${Icon} name="play" class="ml-0.5" /></button>`}
+      </div>
+      <div class=${cx('flex shrink-0 items-center gap-2 px-4', hideWorkspace ? 'h-9' : 'h-11')}>
+        <span onClick=${tapDebug} class="w-9 shrink-0 font-mono text-[12px] text-white">${RR.formatTime(t)}</span>
+        <div class="min-w-0 flex-1">${scrubber}</div>
+        <span class="w-9 shrink-0 text-right font-mono text-[12px] text-white/45">${RR.formatTime(dur)}</span>
+      </div>
+      ${showCommentsBtn && html`<button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
+        class=${cx('absolute left-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white', hideWorkspace ? 'bottom-[40px]' : 'bottom-[48px]')}>
+        <${Icon} name="comment" variant="regular" class="text-[17px]" />
+        <span class="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[11px] font-semibold text-black">${comments.length}</span>
+      </button>`}
+      ${showExpandBtn && html`<button type="button" onClick=${expandVideo} onMouseDown=${(e) => e.preventDefault()} aria-label="Expandir video"
+        class=${cx('absolute right-3 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white', hideWorkspace ? 'bottom-[40px]' : 'bottom-[48px]')}>
+        <${Icon} name="expand" class="text-[16px]" />
+      </button>`}
+    </div>`;
+
+    /* Zone 3 — element chips */
+    const chips = (position) => html`<div class=${cx('bg-background px-4', position === 'top' ? 'border-b border-border py-2' : 'sticky bottom-0 z-[5] pb-3 pt-3', position === 'bottom' && !fillMode && 'border-t border-border', hideWorkspace && 'pb-2 pt-2')}>
+      ${position === 'bottom' && !hideWorkspace && html`<p class="mb-2 text-[14px] text-muted">Toca un elemento para comentar o cambiarlo:</p>`}
+      <div class="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
+        ${RR.CATEGORIES.map((c) => {
+          const active = libCat === c.id;
+          return html`<button key=${c.id} type="button" aria-pressed=${active}
+            onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
+            class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground bg-foreground text-background' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
+            <${Icon} name=${c.icon} class="text-[13px]" />${c.label}</button>`;
+        })}
+      </div>
+    </div>`;
+
+    /* Mode 2A — one comment card */
+    const card = (c) => {
+      const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
+      return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('relative min-w-0 rounded-2xl border border-border bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
+        <div class="flex items-start gap-2">
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <p class="mr-0.5 text-[15px] font-semibold">${RR.USER_NAME}</p>
+            ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
+            ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
+          </div>
+          <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
+          ${!readOnly && html`<div class="relative -mr-2 -mt-2.5">
+            <${IconButton} icon="ellipsis-vertical" label="Opciones del comentario" onClick=${(e) => openMenu(e, c.id)} size="h-10 w-10" />
+            ${menuOpen && html`<${CardMenu} up=${menu.up} items=${[
+              { label: 'Responder', icon: 'reply', onClick: () => { setMenu(null); setSheet({ type: 'reply', commentId: c.id, text: '' }); } },
+              { label: 'Editar', icon: 'pen', onClick: () => startEdit(c) },
+              { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c) },
+            ]} />`}
+          </div>`}
+        </div>
+        ${c.text && html`<p class="wrap-any mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
+        ${c.replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
+          ${c.replies.map((r) => {
+            const rOpen = menu && menu.replyId === r.id;
+            return html`<div key=${r.id}>
+              <div class="flex items-center gap-2">
+                <p class="flex-1 text-[14px] font-semibold">${RR.USER_NAME}</p>
+                <span class="text-[13px] text-muted">${RR.timeAgo(r.createdAt)}</span>
+                ${!readOnly && html`<div class="relative -mr-2">
+                  <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c.id, r.id)} size="h-9 w-9" />
+                  ${rOpen && html`<${CardMenu} up=${menu.up} items=${[
+                    { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setSheet({ type: 'editReply', commentId: c.id, replyId: r.id, text: r.text }); } },
+                    { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c, r) },
+                  ]} />`}
+                </div>`}
+              </div>
+              <p class="wrap-any text-[14px] leading-relaxed">${r.text}</p>
+            </div>`;
+          })}
+        </div>`}
+      </div>`;
+    };
+
+    /* Title */
+    const header = html`<div class="px-4 pb-1 pt-4">
+      <h2 class="text-[19px] font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
+    </div>`;
+
+    /* Scrollable middle area */
+    let middle;
+    if (scriptEdit) {
+      middle = html`<${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} />`;
+    } else if (libVisible) {
+      middle = html`
+        <div class="sticky top-0 z-[5] bg-background">
+          ${chips('top')}
+        </div>
+        <div class="pt-2 drawer-in">
+          <${RR.LibraryPanel} cat=${libCat} staged=${staged} logged=${logged}
+            onToggleAsset=${toggleAsset} onPreview=${preview}
+            onZoom=${(i) => setLightbox({ mode: 'carousel', index: i })}
+            scriptText=${latestScript} scriptEdited=${stagedScript != null || video.script != null}
+            onEditScript=${() => setScriptEdit({ target: 'stage', text: latestScript })} />
+        </div>`;
+    } else {
+      // Mode 2A. While the keyboard is open the list is replaced by the round comments button on the video.
+      middle = html`
+        ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in">${header}</div>`}
+        ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${comments.map(card)}</div>`}
+        <div class="flex-1"></div>
+        ${!readOnly && chips('bottom')}`;
+    }
+
+    /* Zone 4 — composer */
+    /* Text box hint changes with what's staged (see RR.HINTS in data.js) */
+    const swaps = staged.filter(isAssetPill);
+    const catPills = staged.filter((p) => p.kind === 'cat');
+    let placeholder = RR.HINTS.default;
+    if (!swaps.length && catPills.length === 1) placeholder = RR.HINTS.noteAbout(RR.category(catPills[0].cat).about);
+    else if (!swaps.length && catPills.length > 1) placeholder = RR.HINTS.noteAboutMany;
+    else if (staged.length > 1) placeholder = RR.HINTS.manyReady;
+    else if (swaps.length === 1) placeholder = swaps[0].kind === 'script' ? RR.HINTS.scriptReady : RR.HINTS.swapReady;
+    else if (libCat) placeholder = RR.category(libCat).placeholder;
+    const zone4 = readOnly ? null : scriptEdit
+      ? html`<div class="flex gap-2 border-t border-border bg-background px-4 py-3">
+          <${Button} variant="secondary" class="flex-1" onClick=${() => setScriptEdit(null)}>Cancelar<//>
+          <${Button} class="flex-1" onClick=${finishScript}>Listo <${Icon} name="check" /><//>
+        </div>`
+      : html`<div ref=${composerRef} class="shrink-0 bg-background px-4 pb-3 pt-1">
+          <div class="overflow-y-auto rounded-2xl border border-border bg-surface focus-within:border-foreground/50"
+            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
+            ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
+              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
+            </div>`}
+            <textarea ref=${inputRef} rows="1" value=${text} placeholder=${placeholder} aria-label="Describe los cambios"
+              onChange=${(e) => onType(e.target.value)} onFocus=${() => { setFocused(true); if (RR.isTouch) { kbSeen.current = false; setKbOpen(true); } }}
+              onBlur=${() => {
+                // Tapping the video player must not close the keyboard: put the cursor back in the box
+                if (keepKb.current) { const el = inputRef.current; if (el) setTimeout(() => el.focus({ preventScroll: true }), 0); return; }
+                setFocused(false); setKbOpen(false);
+              }}
+              onClick=${() => { if (RR.isTouch && !kbOpen) { kbSeen.current = false; setKbOpen(true); } }}
+              class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+            <div class="flex items-center justify-between px-2 pb-2">
+              <button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
+                class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
+                <span class=${cx('inline-flex h-4 w-4 items-center justify-center rounded border', tsOn ? 'border-foreground bg-foreground text-background' : 'border-muted')}>
+                  ${tsOn && html`<${Icon} name="check" class="text-[9px]" />`}</span>
+                En <span class="font-mono">${RR.formatTime(t)}</span>
+              </button>
+              <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
+                class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">
+                Guardar
+              </button>
+            </div>
+          </div>
+        </div>`;
+
+    const menuComment = sheet && comments.find((c) => c.id === sheet.commentId);
+    const stagedChar = staged.find((p) => p.cat === 'personaje' && p.kind === 'swap');
+
+    return html`<div ref=${rootRef} style=${{ paddingTop: padTop }} class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
+      ${zone1}
+      <div ref=${scrollRef} onScroll=${(e) => { if (!hideWorkspace && !libVisible && !scriptEdit) savedScroll.current = e.target.scrollTop; }}
+        class=${cx('relative flex min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain',
+          (libVisible || scriptEdit) ? 'flex-1' : (hideWorkspace || fillMode) ? 'shrink-0' : 'shrink')}>${middle}</div>
+      ${zone4}
+
+      ${debug && html`<pre class="pointer-events-none absolute bottom-[215px] left-1 z-[60] whitespace-pre-wrap rounded bg-black/80 p-1.5 font-mono text-[10px] leading-snug text-green-400">${dbg}</pre>`}
+      ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
+      ${sheet && menuComment && html`<${EditSheet} sheet=${sheet} comment=${menuComment} onCancel=${() => setSheet(null)} onSubmit=${submitSheet} />`}
+      ${scriptView != null && html`<${RR.Sheet} onClose=${() => setScriptView(null)}>
+        <div class="flex items-center justify-between px-4 pb-1">
+          <p class="text-[16px] font-semibold">Guion editado</p>
+          <${IconButton} icon="xmark" label="Cerrar" onClick=${() => setScriptView(null)} />
+        </div>
+        <p class="overflow-y-auto whitespace-pre-line px-4 pb-4 text-[14px] leading-relaxed text-muted">${scriptView}</p>
+      <//>`}
+      ${lightbox && html`<${RR.Lightbox} index=${lightbox.index} mode=${lightbox.mode}
+        selectedId=${stagedChar ? stagedChar.assetId : null}
+        onClose=${() => setLightbox(null)}
+        onChoose=${(item, i) => { setLibCat('personaje'); toggleAssetFor('personaje', item, i); setLightbox(null); setScrollToAsset(item.id); }} />`}
+      ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
+    </div>`;
+
+    function toggleAssetFor(cat, asset, index) {
+      const current = staged.find((p) => p.cat === cat && p.kind === 'swap');
+      if (index === 0) { if (current) unstageSwap(cat); return; }
+      upsertPill({ kind: 'swap', cat, assetId: asset.id });
+    }
+  };
+})();

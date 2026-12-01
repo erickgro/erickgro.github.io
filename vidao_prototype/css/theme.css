@@ -1,0 +1,130 @@
+/* =====================================================================
+   THEME TOKENS
+   This is the one file to edit when you want to change the look.
+   Colors are written as "R G B" numbers so Tailwind can add transparency.
+   Example: to make the primary button blue, change --primary to 59 130 246
+   ===================================================================== */
+:root {
+  /* Surfaces (darkest to lightest) */
+  --background: 9 9 11;        /* page background */
+  --surface: 24 24 27;         /* cards, sheets, inputs */
+  --surface-2: 39 39 42;       /* chips, secondary buttons, hover */
+  --border: 39 39 42;          /* hairlines and outlines */
+  --player: 0 0 0;             /* area behind the video */
+
+  /* Text */
+  --foreground: 250 250 250;   /* main text */
+  --muted: 161 161 170;        /* secondary text */
+
+  /* Actions */
+  --primary: 250 250 250;      /* primary button background */
+  --primary-fg: 24 24 27;      /* primary button text */
+  --success: 34 197 94;        /* approve confirmation */
+  --danger: 239 68 68;         /* discard / delete */
+
+  /* Shape and type */
+  --radius: 12px;
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  color-scheme: dark;
+}
+
+/* ===================== Base layout (rarely needs edits) ===================== */
+html, body {
+  height: 100%;
+  margin: 0;
+  background: rgb(var(--background));
+  color: rgb(var(--foreground));
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+#root { height: 100%; }
+
+/* The phone-width app frame. Height follows the visible screen (keyboard aware). */
+.app-shell {
+  position: fixed;
+  left: 0; right: 0;
+  top: var(--app-top, 0px);
+  height: var(--app-h, 100%);
+  max-width: 480px;
+  margin: 0 auto;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgb(var(--background));
+}
+@media (min-width: 500px) {
+  .app-shell { border-left: 1px solid rgb(var(--border)); border-right: 1px solid rgb(var(--border)); }
+}
+
+/* Hide scrollbars on horizontal scrollers but keep them scrollable */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Chips are sized so 3.5 fit on screen: the 4th always peeks out,
+   hinting that the row scrolls sideways. */
+.peek-chip { flex: 0 0 auto; min-width: calc((min(100vw, 480px) - 32px - 24px) / 3.5); }
+
+/* Video scrubber */
+.scrubber { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }
+.scrubber::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right, rgb(var(--foreground)) var(--pct, 0%), rgb(var(--foreground) / .25) var(--pct, 0%)); }
+.scrubber::-moz-range-track { height: 3px; border-radius: 3px; background: rgb(var(--foreground) / .25); }
+.scrubber::-moz-range-progress { height: 3px; border-radius: 3px; background: rgb(var(--foreground)); }
+.scrubber::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%; background: rgb(var(--foreground)); margin-top: -5px; }
+.scrubber::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: rgb(var(--foreground)); }
+
+/* Feedback animations */
+@keyframes rr-flash { 0% { background: rgb(var(--surface-2)); } 100% { background: rgb(var(--surface)); } }
+.flash { animation: rr-flash 400ms ease-out; }
+/* NEW: "pop" for new / updated elements, so the user notices something was added.
+   .flash-pop = comment card (small scale pop + the background flash above).
+   .pill-pop  = tag in the composer (small pop + a brief light highlight). Tweak the numbers to taste. */
+@keyframes rr-pop-card { 0% { transform: scale(.96); } 40% { transform: scale(1.02); } 100% { transform: scale(1); } }
+.flash-pop { animation: rr-pop-card 420ms cubic-bezier(.2,.8,.2,1), rr-flash 600ms ease-out; }
+@keyframes rr-pop-pill {
+  0%   { transform: scale(.96);  background-color: rgb(var(--foreground) / .3); }
+  50%  { transform: scale(1.05); }
+  100% { transform: scale(1);   background-color: rgb(var(--surface-2)); }
+}
+.pill-pop { animation: rr-pop-pill 380ms cubic-bezier(.2,.8,.2,1); }
+@keyframes rr-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.slide-up { animation: rr-up 220ms cubic-bezier(.2,.8,.2,1); }
+@keyframes rr-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.slide-right { animation: rr-left 220ms cubic-bezier(.2,.8,.2,1); }
+@keyframes rr-from-right { from { transform: translateX(100%); } to { transform: translateX(0); } }
+@keyframes rr-from-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.reel-from-right { animation: rr-from-right 300ms cubic-bezier(.2,.8,.2,1); }
+.reel-from-left { animation: rr-from-left 300ms cubic-bezier(.2,.8,.2,1); }
+@keyframes rr-fade { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: rr-fade 160ms ease-out; }
+/* Comments / library coming back after the keyboard closes: slide down from behind the video like a drawer */
+@keyframes rr-drawer { from { transform: translateY(-18px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.drawer-in { animation: rr-drawer 220ms cubic-bezier(.2,.8,.2,1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .flash, .flash-pop, .pill-pop, .slide-up, .slide-right, .fade-in, .drawer-in, .reel-from-right, .reel-from-left { animation: none; }
+}
+
+/* Visible keyboard focus everywhere */
+:where(button, a, [role], [tabindex]):focus-visible { outline: 2px solid rgb(var(--foreground)); outline-offset: 2px; }
+
+/* Status icons on the day thumbnails: a solid icon with a border in the page
+   background colour. Two copies are stacked: the bottom one (sg-under) draws the
+   border and fills holes; the top one (sg-over) is the visible icon. */
+.status-glyph i { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; line-height: 1; }
+.status-glyph svg { overflow: visible; }
+.sg-under svg path { fill: rgb(var(--background)); stroke: rgb(var(--background)); stroke-width: 128; stroke-linejoin: round; paint-order: stroke fill; }
+
+/* Long words / pasted strings wrap instead of widening the screen */
+.wrap-any { overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
+
+/* Never show the browser's own video controls or start button */
+video::-webkit-media-controls, video::-webkit-media-controls-enclosure, video::-webkit-media-controls-panel,
+video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+
+/* Font Awesome icons keep a steady width so labels line up */
+.svg-inline--fa { width: 1.1em; }

@@ -1,0 +1,48 @@
+/* =====================================================================
+   SCREEN 3 — BATCH SUMMARY & FINAL SUBMISSION (bottom sheet)
+   ===================================================================== */
+(function () {
+  const { html, cx, Icon, Button } = RR;
+
+  RR.SummarySheet = function SummarySheet({ state, onJump, onSubmit, onClose }) {
+    const week = RR.WEEKS[state.weekIdx];
+    const stats = RR.weekStats(state, state.weekIdx);
+    const submitted = state.weeks[week.id].submitted;
+    const rows = [
+      { label: 'Aprobados', icon: 'check', days: stats.approved },
+      { label: 'Con cambios', icon: 'pen', days: stats.changes },
+      { label: 'Descartados', icon: 'trash-can', iconVariant: 'regular', days: stats.discarded },
+    ];
+    if (stats.pending.length) rows.push({ label: 'Por revisar', icon: 'circle', iconVariant: 'regular', days: stats.pending });
+
+    return html`<${RR.Sheet} onClose=${onClose} z="z-40">
+      <div class="px-5 pb-2 pt-2">
+        <h2 class="text-[19px] font-semibold tracking-tight">${submitted ? 'Revisión enviada' : 'Resumen de la revisión'}</h2>
+        <p class="mt-1 text-[15px] text-muted">${submitted
+          ? `El equipo ya está trabajando en los reels de la semana del ${week.label}.`
+          : stats.pending.length
+            ? `Te ${stats.pending.length === 1 ? 'falta 1 reel' : `faltan ${stats.pending.length} reels`} por revisar antes de enviar.`
+            : 'Listo, revisaste todos los reels. Al enviarla, el equipo empezará a trabajar en tus cambios muy pronto.'}</p>
+      </div>
+      <div class="overflow-y-auto px-5">
+        ${rows.map((r) => html`<div key=${r.label} class="flex items-start gap-3 border-b border-border py-3 last:border-0">
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><${Icon} name=${r.icon} variant=${r.iconVariant || 'solid'} class="text-[13px]" /></span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[15px] font-medium">${r.label} <span class="text-muted">(${r.days.length})</span></p>
+            ${r.days.length > 0 && html`<div class="mt-2 flex flex-wrap gap-1.5">
+              ${r.days.map((d) => html`<button key=${d} type="button" onClick=${() => onJump(d)}
+                class="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[13px] hover:bg-surface-2">${RR.DAY_SHORT[d]} ${week.dates[d]}</button>`)}
+            </div>`}
+          </div>
+        </div>`)}
+      </div>
+      <div class="flex flex-col gap-1 px-5 pb-2 pt-4">
+        ${submitted
+          ? html`<${Button} variant="secondary" class="w-full" onClick=${onClose}>Cerrar<//>`
+          : stats.pending.length > 0
+            ? html`<${Button} variant="secondary" class="w-full" onClick=${onClose}>Cerrar<//>`
+            : html`<${Button} class="w-full" onClick=${onSubmit}>Enviar revisión <${Icon} name="check" /><//>`}
+      </div>
+    <//>`;
+  };
+})();

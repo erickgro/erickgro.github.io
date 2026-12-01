@@ -1,0 +1,136 @@
+/* =====================================================================
+   STATE & RULES
+   How a video's status is decided, and every action the app can take.
+   Progress is saved in the browser so a refresh doesn't lose drafts.
+   ===================================================================== */
+(function () {
+  const STORAGE_KEY = 'rr-prototype-v1';
+  const newId = (p) => p + Math.random().toString(36).slice(2, 9);
+
+  RR.videoKey = (weekId, day) => `${weekId}-${day}`;
+
+  /* ---------- Initial state built from data.js ---------- */
+  function buildInitial() {
+    const now = Date.now();
+    const videos = {};
+    const weeks = {};
+    RR.WEEKS.forEach((w) => {
+      weeks[w.id] = { submitted: !!w.submitted };
+      w.videos.forEach((v, day) => {
+        if (v == null) return;
+        const seed = RR.SEED[RR.videoKey(w.id, day)] || {};
+        videos[RR.videoKey(w.id, day)] = {
+          approved: !!seed.approved,
+          discarded: !!seed.discarded,
+          seen: !!seed.seen,
+          script: null, // latest edited script for this video
+          comments: (seed.comments || []).map((c) => ({
+            id: c.id, text: c.text, time: c.time ?? null, tags: c.tags || [],
+            createdAt: now - (c.minutesAgo || 0) * 60000,
+            replies: (c.replies || []).map((r) => ({ id: r.id, text: r.text, createdAt: now - (r.minutesAgo || 0) * 60000 })),
+          })),
+        };
+      });
+    });
+    const week = RR.WEEKS[RR.START_WEEK];
+    const firstPending = week.videos.findIndex((v, d) => v != null && !videos[RR.videoKey(week.id, d)]?.approved && !videos[RR.videoKey(week.id, d)]?.comments.length);
+    return { weekIdx: RR.START_WEEK, day: Math.max(0, firstPending), view: 'semana', weeks, videos };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) { /* storage unavailable: start fresh */ }
+    return buildInitial();
+  }
+  function save(state) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- Status rules ----------
+     empty | new | pending | approved | changes | discarded
+     "locked" is true once the week was sent to the team. */
+  RR.getVideo = (state, weekIdx, day) => {
+    const week = RR.WEEKS[weekIdx];
+    const num = week.videos[day];
+    if (num == null) return { status: 'empty', locked: false, key: null };
+    const key = RR.videoKey(week.id, day);
+    const v = state.videos[key];
+    let status = 'new';
+    if (v.discarded) status = 'discarded';
+    else if (v.approved) status = 'approved';
+    else if (v.comments.length) status = 'changes';
+    else if (v.seen) status = 'pending';
+    return { ...v, status, locked: state.weeks[week.id].submitted, key, num, media: RR.VIDEOS[num], day, weekIdx };
+  };
+  RR.isPending = (s) => s === 'new' || s === 'pending';
+
+  RR.weekStats = (state, weekIdx) => {
+    const out = { total: 0, approved: [], changes: [], discarded: [], pending: [] };
+    RR.WEEKS[weekIdx].videos.forEach((n, day) => {
+      if (n == null) return;
+      out.total++;
+      const st = RR.getVideo(state, weekIdx, day).status;
+      if (st === 'approved') out.approved.push(day);
+      else if (st === 'changes') out.changes.push(day);
+      else if (st === 'discarded') out.discarded.push(day);
+      else out.pending.push(day);
+    });
+    return out;
+  };
+
+  /* Next pending video after "day" (wraps around). Returns null if none left. */
+  RR.nextPending = (state, weekIdx, day) => {
+    const n = RR.WEEKS[weekIdx].videos.length;
+    let skipped = false;
+    for (let i = 1; i < n; i++) {
+      const d = (day + i) % n;
+      const st = RR.getVideo(state, weekIdx, d).status;
+      if (RR.isPending(st)) return { day: d, skipped };
+      if (st !== 'empty') skipped = true;
+    }
+    return null;
+  };
+
+  /* ---------- Actions ---------- */
+  const patchVideo = (state, key, fn) => ({ ...state, videos: { ...state.videos, [key]: fn(state.videos[key]) } });
+  const patchComment = (v, id, fn) => ({ ...v, comments: v.comments.map((c) => (c.id === id ? fn(c) : c)) });
+
+  function reducer(state, a) {
+    switch (a.type) {
+      case 'SET_WEEK': return { ...state, weekIdx: a.weekIdx, day: a.day ?? 0 };
+      case 'SET_DAY': return { ...state, day: a.day };
+      case 'SET_VIEW': return { ...state, view: a.view };
+      case 'MARK_SEEN': return state.videos[a.key].seen ? state : patchVideo(state, a.key, (v) => ({ ...v, seen: true }));
+      case 'APPROVE': return patchVideo(state, a.key, (v) => ({ ...v, approved: true }));
+      case 'UNAPPROVE': return patchVideo(state, a.key, (v) => ({ ...v, approved: false }));
+      case 'DISCARD': return patchVideo(state, a.key, (v) => ({ ...v, discarded: true }));
+      case 'RESTORE': return patchVideo(state, a.key, (v) => ({ ...v, discarded: false }));
+      case 'ADD_COMMENT':
+        return patchVideo(state, a.key, (v) => ({ ...v, comments: [...v.comments, { id: a.id || newId('c'), text: a.text, time: a.time, tags: a.tags, createdAt: Date.now(), replies: [] }] }));
+      case 'UPDATE_COMMENT':
+        return patchVideo(state, a.key, (v) => patchComment(v, a.id, (c) => ({ ...c, ...a.changes })));
+      case 'DELETE_COMMENT':
+        return patchVideo(state, a.key, (v) => ({ ...v, comments: v.comments.filter((c) => c.id !== a.id) }));
+      case 'ADD_REPLY':
+        return patchVideo(state, a.key, (v) => patchComment(v, a.commentId, (c) => ({ ...c, replies: [...c.replies, { id: newId('r'), text: a.text, createdAt: Date.now() }] })));
+      case 'UPDATE_REPLY':
+        return patchVideo(state, a.key, (v) => patchComment(v, a.commentId, (c) => ({ ...c, replies: c.replies.map((r) => (r.id === a.id ? { ...r, text: a.text } : r)) })));
+      case 'DELETE_REPLY':
+        return patchVideo(state, a.key, (v) => patchComment(v, a.commentId, (c) => ({ ...c, replies: c.replies.filter((r) => r.id !== a.id) })));
+      case 'CLEAR_COMMENTS': return patchVideo(state, a.key, (v) => ({ ...v, comments: [], script: null }));
+      case 'SET_SCRIPT': return patchVideo(state, a.key, (v) => ({ ...v, script: a.text }));
+      case 'SUBMIT_WEEK': return { ...state, weeks: { ...state.weeks, [a.weekId]: { submitted: true } } };
+      case 'RESET': return buildInitial();
+      default: return state;
+    }
+  }
+
+  RR.newId = newId;
+  RR.useStore = function () {
+    const [state, dispatch] = React.useReducer(reducer, null, load);
+    React.useEffect(() => { save(state); }, [state]);
+    return [state, dispatch];
+  };
+})();

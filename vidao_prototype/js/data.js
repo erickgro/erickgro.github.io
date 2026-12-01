@@ -1,0 +1,132 @@
+/* =====================================================================
+   CONTENT & DUMMY DATA
+   Everything the prototype shows (names, files, weeks, sample comments)
+   lives here. Edit text between quotes; keep commas and brackets intact.
+   ===================================================================== */
+window.RR = window.RR || {};
+
+/* Turns a file path into a playable source.
+   On your server it returns the path as-is. In the single-file test page
+   the build step fills window.RR_EMBED with embedded copies of the media. */
+RR.src = (path) => (window.RR_EMBED && window.RR_EMBED[path]) || path;
+
+RR.USER_NAME = 'Marco';            // name shown on the client's comments
+RR.DESIGN_NOTIFICATIONS = 3;       // badge on "Diseño" in the side menu
+
+RR.DAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+RR.DAY_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+
+/* The 6 dummy videos. Add a 7th here (and a poster image) when you have it. */
+RR.VIDEOS = {
+  1: { file: 'assets/video/1.mp4', poster: 'assets/posters/1.jpg' },
+  2: { file: 'assets/video/2.mp4', poster: 'assets/posters/2.jpg' },
+  3: { file: 'assets/video/3.mp4', poster: 'assets/posters/3.jpg' },
+  4: { file: 'assets/video/4.mp4', poster: 'assets/posters/4.jpg' },
+  5: { file: 'assets/video/5.mp4', poster: 'assets/posters/5.jpg' },
+  6: { file: 'assets/video/6.mp4', poster: 'assets/posters/6.jpg' },
+};
+
+/* Weeks. "videos" lists the video number for Mon..Sun; null = no video that day.
+   "submitted: true" means the week was already sent to the team (read-only). */
+RR.WEEKS = [
+  { id: 'w47', label: '16 a 22 nov', dates: [16, 17, 18, 19, 20, 21, 22], videos: [3, 4, 5, 6, 1, 2, 4], submitted: true },
+  { id: 'w48', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false },
+  { id: 'w49', label: '30 nov a 6 dic', dates: [30, 1, 2, 3, 4, 5, 6], videos: [null, null, null, null, null, null, null], submitted: false },
+];
+RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
+
+/* Element categories, in the order the chips appear */
+RR.CATEGORIES = [
+  { id: 'personaje', label: 'Personaje', icon: 'user', placeholder: 'Comenta el personaje actual o elige otro', about: 'el personaje' },
+  { id: 'musica', label: 'Música', icon: 'music', placeholder: 'Comenta la música actual o elige otra', about: 'la música' },
+  { id: 'voz', label: 'Voz', icon: 'microphone', placeholder: 'Comenta la voz actual o elige otra', about: 'la voz' },
+  { id: 'guion', label: 'Guion', icon: 'file-lines', placeholder: 'Comenta el guion actual o edítalo', about: 'el guion' },
+];
+
+/* Text box hints (placeholders) in the "Pedir cambios" composer */
+RR.HINTS = {
+  default: 'Escribe un comentario sobre el video...',
+  swapReady: 'Cambio listo. Agrega una nota (opcional)',
+  scriptReady: 'Guion listo. Agrega una nota (opcional)',
+  manyReady: 'Cambios listos. Nota extra (opcional)',
+  noteAbout: (about) => `Escribe tu nota sobre ${about}...`,
+  noteAboutMany: 'Escribe tu nota sobre los elementos...',
+};
+
+/* Music library. The first item is the track currently in the video ("Actual").
+   Only 2 music files were provided, so they're reused across the 5 slots. */
+RR.MUSIC = [
+  { id: 'm1', name: 'Guitarra Tranquila', meta: 'Acústica, relajada', file: 'assets/music/1.mp3' },
+  { id: 'm2', name: 'Ritmo Urbano', meta: 'Hip hop suave', file: 'assets/music/2.mp3' },
+  { id: 'm3', name: 'Cumbia Ligera', meta: 'Alegre, bailable', file: 'assets/music/1.mp3' },
+  { id: 'm4', name: 'Piano Inspirador', meta: 'Emotiva, lenta', file: 'assets/music/2.mp3' },
+  { id: 'm5', name: 'Pop Brillante', meta: 'Energética', file: 'assets/music/1.mp3' },
+];
+
+/* Voice library (first = current voice) */
+RR.VOICES = [
+  { id: 'v1', name: 'Lucía', meta: 'Cálida y cercana', file: 'assets/voice/1.mp3' },
+  { id: 'v2', name: 'Andrés', meta: 'Firme y profesional', file: 'assets/voice/2.mp3' },
+  { id: 'v3', name: 'Valeria', meta: 'Juvenil y enérgica', file: 'assets/voice/3.mp3' },
+  { id: 'v4', name: 'Ramiro', meta: 'Grave y pausada', file: 'assets/voice/4.mp3' },
+  { id: 'v5', name: 'Fernanda', meta: 'Neutra y clara', file: 'assets/voice/5.mp3' },
+];
+
+/* Character library (first = current character) */
+RR.CHARACTERS = [
+  { id: 'p01', name: 'Sofía', file: 'assets/characters/personaje-01.webp' },
+  { id: 'p02', name: 'Toño', file: 'assets/characters/personaje-02.jpg' },
+  { id: 'p03', name: 'Mariana', file: 'assets/characters/personaje-03.jpg' },
+  { id: 'p04', name: 'Diego', file: 'assets/characters/personaje-04.jpg' },
+  { id: 'p05', name: 'Valentina', file: 'assets/characters/personaje-05.jpg' },
+  { id: 'p06', name: 'Mateo', file: 'assets/characters/personaje-06.jpg' },
+  { id: 'p07', name: 'Camila', file: 'assets/characters/personaje-07.jpg' },
+  { id: 'p08', name: 'Santiago', file: 'assets/characters/personaje-08.jpg' },
+  { id: 'p09', name: 'Lupita', file: 'assets/characters/personaje-09.jpg' },
+  { id: 'p10', name: 'Emiliano', file: 'assets/characters/personaje-10.jpg' },
+  { id: 'p11', name: 'Ximena', file: 'assets/characters/personaje-11.jpg' },
+  { id: 'p12', name: 'Rodrigo', file: 'assets/characters/personaje-12.gif' },
+];
+
+/* The video script (same text as assets/script/guion.txt) */
+RR.SCRIPT = `Video gastronómico estilo ASMR vertical
+9:16, iluminación cálida de cafetería, enfoque nítido y detalles realistas.
+
+0-3s: Primer plano de un croissant recién horneado con capas doradas y brillantes sobre una tabla de madera.
+3-7s: Unas manos toman el croissant y lo parten lentamente por la mitad haciendo volar pequeñas migajas crujientes.
+7-10s: Del centro del pan fluye lentamente crema espesa de chocolate y avellana en cámara lenta.
+10-12s: Enfoque final en las capas internas alveoladas y el relleno brillante.`;
+
+/* Starting state of each video. Key = "weekId-dayIndex" (0 = Monday).
+   Videos not listed start as new (unseen). */
+const MIN = 60 * 1000;
+RR.SEED = {
+  // Current week
+  'w48-0': { approved: true, seen: true },
+  'w48-1': {
+    seen: true,
+    comments: [
+      { id: 'c1', text: 'El descuento de la promoción es del 25%, no del 50%.', time: 4, tags: [{ kind: 'cat', cat: 'guion' }], minutesAgo: 16 },
+      { id: 'c2', text: 'Hacer el logo más grande.', time: 8, tags: [], minutesAgo: 2 },
+    ],
+  },
+  // Previous week (already sent to the team)
+  'w47-0': { approved: true, seen: true },
+  'w47-1': {
+    seen: true,
+    comments: [
+      { id: 'c3', text: 'Mejor una persona más joven para este reel.', time: null, tags: [{ kind: 'swap', cat: 'personaje', assetId: 'p05' }], minutesAgo: 60 * 24 * 6,
+        replies: [{ id: 'r1', text: 'Y que sonría al final, por favor.', minutesAgo: 60 * 24 * 6 - 5 }] },
+    ],
+  },
+  'w47-2': { approved: true, seen: true },
+  'w47-3': { discarded: true, seen: true },
+  'w47-4': {
+    seen: true,
+    comments: [
+      { id: 'c4', text: 'La música se siente muy lenta para el ritmo del video.', time: 3, tags: [{ kind: 'swap', cat: 'musica', assetId: 'm2' }], minutesAgo: 60 * 24 * 5 },
+    ],
+  },
+  'w47-5': { approved: true, seen: true },
+  'w47-6': { approved: true, seen: true },
+};
