@@ -102,12 +102,12 @@
         if (v.locked && v.status === 'changes') icon = STATUS_ICON.locked;
         return html`<button key=${day} type="button" onClick=${() => dispatch({ type: 'SET_DAY', day })}
           aria-label=${`${RR.DAY_LONG[day]} ${week.dates[day]}`} aria-current=${selected}
-          class="flex min-w-0 flex-col items-center gap-1">
+          class="flex min-w-0 flex-col items-center gap-1.5">
           <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background' : '')}>
             <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             ${icon && html`<${StatusGlyph} ...${icon} />`}
-            ${/* "new" dot: same column as the status icon (centre 12px from the right edge), half outside the top edge */''}
-            ${v.status === 'new' && html`<span class="absolute right-3 top-[-2px] h-2.5 w-2.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-danger ring-2 ring-background" aria-label="Nuevo"></span>`}
+            ${/* "new" dot: centred on the thumbnail's rounded top-right corner (its centre sits on the curve, 2.5px in from each edge) */''}
+            ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-background" aria-label="Nuevo"></span>`}
           </div>
           <span class=${cx('text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground' : 'text-muted')}>
             ${RR.DAY_SHORT[day]} ${week.dates[day]}</span>

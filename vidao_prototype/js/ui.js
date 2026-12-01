@@ -69,6 +69,19 @@
     return RR.category(t.cat).label;
   };
 
+  /* Turns a comment's tags into a plain sentence, e.g. "Cambiar la voz por Valeria y usar el guion editado".
+     Only replacements and the edited script count; plain category tags are ignored. Returns '' if there are none. */
+  RR.swapSentence = (tags) => {
+    const W = RR.SWAP_SENTENCE;
+    const swaps = tags.filter((t) => t.kind === 'swap').map((t) => W.swap(RR.category(t.cat).about, RR.tagLabel(t)));
+    const script = tags.some((t) => t.kind === 'script');
+    const parts = [];
+    if (swaps.length) parts.push(`${W.start} ${script ? swaps.join(', ') : RR.joinList(swaps)}`);
+    if (script) parts.push(W.script);
+    const s = parts.join(' y ');
+    return s ? s[0].toUpperCase() + s.slice(1) : '';
+  };
+
   /* ---------- Icon (Font Awesome) ----------
      name: icon name from fontawesome.com without "fa-" (e.g. "music")
      variant: "solid" or "regular" */

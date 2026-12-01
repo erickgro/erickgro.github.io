@@ -59,6 +59,14 @@ RR.HINTS = {
 };
 RR.SAVE_LABEL = 'Guardar cambio';   // the composer's save button
 
+/* Sentence shown (gray, italic) on a comment card that has a replacement but no written comment, e.g.
+   "Cambiar la voz por Valeria y la música por Ritmo Urbano". Edit the words between the backticks/quotes. */
+RR.SWAP_SENTENCE = {
+  swap: (about, name) => `${about} por ${name}`,   // "la voz por Valeria"
+  start: 'Cambiar',                                 // first word when there is at least one replacement
+  script: 'usar el guion editado',                  // for an edited script
+};
+
 /* ["la música", "la voz", "el guion"] -> "la música, la voz y el guion" */
 RR.joinList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}`);
 

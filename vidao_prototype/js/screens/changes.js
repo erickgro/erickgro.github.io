@@ -540,6 +540,9 @@
           </div>`}
         </div>
         ${c.text && html`<p class="wrap-any mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
+        ${/* NEW: no written comment -> say the replacement in words (gray italic, so it doesn't read as Marco's own text).
+             Generated from the tags, never put into the edit box. Wording: RR.SWAP_SENTENCE in data.js. */''}
+        ${!c.text && RR.swapSentence(c.tags) && html`<p class="wrap-any mt-1 text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(c.tags)}</p>`}
         ${c.replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
           ${c.replies.map((r) => {
             const rOpen = menu && menu.replyId === r.id;
