@@ -49,7 +49,7 @@ RR.CATEGORIES = [
 /* Text box hints (placeholders) in the "Pedir cambios" composer.
    Hints never end in "..." so they all read the same way. */
 RR.HINTS = {
-  default: 'Describe qué quieres cambiar del video',                        // nothing staged, no library open
+  default: 'Describe qué quieres cambiar del reel',                        // nothing staged, no library open
   noteAbout: (about) => `Escribe tu comentario sobre ${about}`,           // one topic tag, e.g. "...sobre la música"
   noteAboutMany: (abouts) => `Escribe tu comentario sobre ${RR.joinList(abouts)}`,   // e.g. "...sobre la música y la voz"
   swapReady: (newAbout) => `Comenta ${newAbout} (opcional)`,              // one replacement picked, e.g. "Comenta la nueva voz (opcional)"
@@ -62,16 +62,16 @@ RR.SAVE_LABEL = 'Enviar cambio';
 /* NEW: short line above the element chips in "Pedir cambios" (was "Toca un elemento para comentar o cambiarlo:") */
 RR.CHIPS_LABEL = '¿Qué quieres cambiar?';
 
-/* NEW: wording for "Rehacer desde cero" (this used to be "Descartar"): the team makes the reel again entirely */
+/* NEW: wording for "Rehacer por completo" (this used to be "Descartar"): the team makes the reel again entirely */
 RR.REDO = {
-  title: '¿Rehacer este video desde cero?',
-  body: 'El equipo lo hará de nuevo por completo. Puedes deshacerlo mientras no envíes tu revisión.',
+  title: '¿Rehacer este reel por completo?',
+  body: 'El equipo lo volverá a hacer. Puedes deshacerlo mientras no envíes tu revisión.',
   reasonLabel: '¿Por qué? (opcional)',
   reasonHint: 'Ej.: no es el producto correcto',
-  confirm: 'Rehacer video',              // dialog button (also the label read aloud for the main-screen button)
-  status: 'Se rehará desde cero',        // bottom bar after confirming
-  statusSent: 'Se rehará desde cero',    // bottom bar once the week was sent to the team (CHANGED: was "Se rehace", now same as "status")
-  summary: 'Se rehacen desde cero',      // row in the summary sheet
+  confirm: 'Rehacer reel',              // dialog button (also the label read aloud for the main-screen button)
+  status: 'Se rehará por completo',        // bottom bar after confirming
+  statusSent: 'Se rehará por completo',    // bottom bar once the week was sent to the team (CHANGED: was "Se rehace", now same as "status")
+  summary: 'Se rehacen por completo',      // row in the summary sheet
 };   // the composer's send button (comments reach the team right away; they stay editable until the week's cutoff)
 
 /* Sentence shown (gray, italic) on a comment card that has a replacement but no written comment, e.g.

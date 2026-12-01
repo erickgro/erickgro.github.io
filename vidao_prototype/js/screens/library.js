@@ -80,7 +80,7 @@
     return html`<div class="rounded-xl border border-border bg-surface p-4">
       <div class="mb-2 flex items-center gap-2">
         <${Icon} name="file-lines" class="text-muted" />
-        <p class="flex-1 text-[15px] font-medium">Guion del video</p>
+        <p class="flex-1 text-[15px] font-medium">Guion del reel</p>
         ${edited && html`<span class="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Editado</span>`}
       </div>
       <p class="whitespace-pre-line text-[14px] leading-relaxed text-muted">${text}</p>

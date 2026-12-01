@@ -62,7 +62,7 @@
   const BG = 'rgb(var(--background))';
   const WHITE = '#ffffff';
   const GREEN = 'rgb(var(--success))';   // approved
-  const GRAY = 'rgb(var(--muted))';      // "rehacer desde cero" (redo arrow)
+  const GRAY = 'rgb(var(--muted))';      // "rehacer por completo" (redo arrow)
   const HALO = 6;
   const GLYPHS = {
     approved: [
@@ -70,7 +70,7 @@
       // CHANGED: the check is now drawn in the border colour (BG), so it looks cut out of the green circle
       { t: 'path', a: { d: 'm7.5 12.5 3 3 6-6.5' }, m: 'cut', c: BG, w: 2.6, halo: false },
     ],
-    /* NEW: "Rehacer desde cero": a gray circle with a circular arrow cut out of it (replaces the trash can) */
+    /* NEW: "Rehacer por completo": a gray circle with a circular arrow cut out of it (replaces the trash can) */
     redo: [
       { t: 'circle', a: { cx: 12, cy: 12, r: 10 }, m: 'fill', c: GRAY },
       { t: 'path', a: { d: 'M16.8 12a4.8 4.8 0 1 1-1.4-3.4l1.4 1.4' }, m: 'cut', c: BG, w: 2.4, halo: false },
@@ -266,7 +266,7 @@
             onCanPlayThrough=${() => RR.videoCache.release()}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
-          ${buffering && html`<span role="status" aria-label="Cargando video" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
+          ${buffering && html`<span role="status" aria-label="Cargando reel" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
             class="pointer-events-none absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70">
             <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-white"></span></span>`}
           ${!playing && !buffering && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
@@ -279,7 +279,7 @@
             onClick=${() => seek(c.time)} style=${{ left: `${dur ? (c.time / dur) * 100 : 0}%` }}
             class="absolute -top-5 -translate-x-1/2 text-[13px] text-foreground"><${Icon} name="comment" /></button>`)}
           <input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
-            aria-label="Posición del video" onChange=${(e) => seek(parseFloat(e.target.value))} />
+            aria-label="Posición del reel" onChange=${(e) => seek(parseFloat(e.target.value))} />
         </div>
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-1">
@@ -306,7 +306,7 @@
   }
 
   /* ---------- Bottom bar (states A–E) ---------- */
-  /* NEW: "¿Por qué?" sheet for a reel marked "Se rehará desde cero". Opened by tapping the status in the bottom bar.
+  /* NEW: "¿Por qué?" sheet for a reel marked "Se rehará por completo". Opened by tapping the status in the bottom bar.
      Editable while the week hasn't been sent; after that it only shows the reason. */
   function RedoReasonSheet({ reason, editable, onSave, onClose }) {
     const [val, setVal] = useState(reason || '');
@@ -354,7 +354,7 @@
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}>Ver cambios enviados (${n})<//>`}`);
     }
-    // State D: "rehacer desde cero" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
+    // State D: "rehacer por completo" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
     if (video.status === 'discarded') {
       return wrap(html`
         ${/* CHANGED: the reason is no longer shown under the title. The whole row is a button that opens it
@@ -369,7 +369,7 @@
     }
     // State C: approved
     if (video.status === 'approved' && !approving) {
-      return calm('check', 'Video aprobado', html`<${Button} variant="secondary" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer<//>`);
+      return calm('check', 'Reel aprobado', html`<${Button} variant="secondary" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer<//>`);
     }
     // State B: has comments
     if (n > 0) {
@@ -452,7 +452,7 @@
     const goNext = (s, fromDay, toast) => {
       const next = RR.nextPending(s, state.weekIdx, fromDay);
       if (next) dispatch({ type: 'SET_DAY', day: next.day });
-      if (toast) showToast({ ...toast, sub: next && next.skipped ? 'Saltando videos ya revisados' : toast.sub });
+      if (toast) showToast({ ...toast, sub: next && next.skipped ? 'Saltando reels ya revisados' : toast.sub });
       return next;
     };
 
@@ -464,7 +464,7 @@
         const s = stateRef.current;
         const sim = { ...s, videos: { ...s.videos, [key]: { ...s.videos[key], approved: true } } };
         goNext(sim, day, {
-          icon: 'check', text: `Video ${dayName(day)} aprobado`, action: 'Deshacer',
+          icon: 'check', text: `Reel ${dayName(day)} aprobado`, action: 'Deshacer',
           onAction: () => { dispatch({ type: 'UNAPPROVE', key }); dispatch({ type: 'SET_DAY', day }); },
         });
         setApproving(false);
@@ -483,9 +483,9 @@
     if (state.view === 'mes') {
       body = html`<${EmptyState} icon="calendar" title="Vista mensual" body="Muy pronto podrás ver todos los reels del mes en un calendario. Por ahora, revisa semana por semana." />`;
     } else if (!stats.total) {
-      body = html`<${EmptyState} icon="clapperboard" title="Reels en producción" body="Los videos de esta semana todavía se están creando. Te avisaremos cuando estén listos para revisar." />`;
+      body = html`<${EmptyState} icon="clapperboard" title="Reels en producción" body="Los reels de esta semana todavía se están creando. Te avisaremos cuando estén listos para revisar." />`;
     } else if (video.status === 'empty') {
-      body = html`<${EmptyState} icon="calendar-xmark" title=${`Sin reel el ${RR.DAY_LONG[state.day]}`} body="No hay video programado para este día. Elige otro día de la semana para seguir revisando." />`;
+      body = html`<${EmptyState} icon="calendar-xmark" title=${`Sin reel el ${RR.DAY_LONG[state.day]}`} body="No hay reel programado para este día. Elige otro día de la semana para seguir revisando." />`;
     } else {
       body = html`
         <${Player} key=${video.key} video=${video} videoRef=${videoRef} autoPlay=${navigated.current}

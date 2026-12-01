@@ -9,6 +9,7 @@
   --background: 9 9 11;        /* page background */
   --surface: 24 24 27;         /* cards, sheets, inputs */
   --surface-2: 39 39 42;       /* chips, secondary buttons, hover */
+  --surface-3: 63 63 70;       /* NEW: selected chip (one step lighter than a resting chip) */
   --border: 39 39 42;          /* hairlines and outlines */
   --player: 0 0 0;             /* area behind the video */
 
@@ -16,9 +17,17 @@
   --foreground: 250 250 250;   /* main text */
   --muted: 161 161 170;        /* secondary text */
 
-  /* Actions */
-  --primary: 250 250 250;      /* primary button background */
+  /* Actions
+     BRAND SWAP: --primary is the client's accent colour. Change it here and every main button
+     ("Enviar cambio", "Guardar", ...) AND every selection (selected chip) follow, because
+     --selected points to it. --primary-fg is the text on top of a main button: keep it readable
+     on the new colour (dark text on light colours, white text on dark colours). */
+  --primary: 250 250 250;      /* primary button background = client accent */
   --primary-fg: 24 24 27;      /* primary button text */
+  --selected: var(--primary);  /* NEW: label + icon of a selected chip. Follows --primary automatically */
+  /* RESERVED (not used yet): secondary brand colour for icons that are white today
+     (back / close / play ...). When the client gives it, add e.g. "--secondary: 250 250 250;"
+     here and ask for it to be wired to those icons. */
   --success: 34 197 94;        /* approve confirmation */
   --danger: 239 68 68;         /* discard / delete */
 
@@ -73,6 +82,20 @@ html, body {
 .chip-scroller { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
 .chip-scroller.has-pinned { margin-left: 0; padding-left: 8px; }
 .chip-divider { width: 1px; height: 24px; margin-left: 8px; background: rgb(var(--border)); }
+
+/* NEW (Round 11): element chips in "Pedir cambios" ("lift and dim").
+   - Resting: raised one step above the dock (--surface-2), no outline, white label, gray icon.
+   - Selected (its library is open): one more step up (--surface-3); label and icon in --selected (the client accent).
+   - Dimmed: while one chip is selected, the others turn gray, so the open one stands out without
+     competing with the main button.
+   The pinned comments button uses .rr-chip too (resting look only; its gray bubble keeps its own colour). */
+.rr-chip { background: rgb(var(--surface-2)); border: 1px solid transparent; color: rgb(var(--foreground)); }
+.rr-chip-icon { color: rgb(var(--muted)); }
+.rr-chip.is-dimmed { color: rgb(var(--muted)); }
+.rr-chip.is-selected { background: rgb(var(--surface-3)); color: rgb(var(--selected)); }
+.rr-chip.is-selected .rr-chip-icon { color: inherit; }
+.rr-chip:active { background: rgb(var(--surface-3)); }
+@media (hover: hover) { .rr-chip:not(.is-selected):hover { background: rgb(var(--surface-3) / .6); } }
 
 /* NEW: text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }

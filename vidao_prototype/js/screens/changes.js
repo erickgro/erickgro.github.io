@@ -508,7 +508,7 @@
       const last = !r && comments.length === 1;
       setDialog({
         title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este comentario?',
-        body: last ? 'Es el único cambio de este video, así que volverá a quedar pendiente.' : 'No podrás recuperarlo.',
+        body: last ? 'Es el único cambio de este reel, así que volverá a quedar pendiente.' : 'No podrás recuperarlo.',
         actions: [
           { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
           { label: 'Eliminar', variant: 'danger', onClick: () => {
@@ -537,7 +537,7 @@
     /* =================== Render pieces =================== */
     const pct = dur ? (t / dur) * 100 : 0;
     const scrubber = html`<input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t}
-      style=${{ '--pct': pct + '%' }} aria-label="Posición del video" onChange=${(e) => scrub(parseFloat(e.target.value))} />`;
+      style=${{ '--pct': pct + '%' }} aria-label="Posición del reel" onChange=${(e) => scrub(parseFloat(e.target.value))} />`;
 
     /* Zone 1 — one video player. It is always the first thing at the top of the screen and never moves.
        - small player (130–160px): when there are comments or a library / script editor is open
@@ -586,7 +586,8 @@
     /* NEW: "dock" look. Chips + composer form ONE raised panel at the bottom (lighter surface colour, rounded top
        corners, thin top line, soft shadow upwards), so they read as "where you act", separate from the comments
        (which stay on the darkest background, as reading material). Inside the dock, chips and the text box use the
-       darkest colour so they stand out. The chips shown on top of an open library are not part of the dock. */
+       darkest colour so they stand out. The chips shown on top of an open library are not part of the dock.
+       CHANGED (Round 11): only the text box stays dark (recessed = "type here"); the chips are now raised (see .rr-chip). */
     const DOCK_TOP = { borderTop: '1px solid rgb(var(--border))', boxShadow: '0 -10px 24px -6px rgba(0,0,0,0.6)' };
     const chips = (position) => html`<div style=${position === 'bottom' ? DOCK_TOP : null}
       class=${cx('px-4', position === 'top' ? 'bg-background border-b border-border py-2' : 'sticky bottom-0 z-[5] rounded-t-2xl bg-surface pb-2 pt-3', hideWorkspace && 'pb-2 pt-2')}>
@@ -594,7 +595,8 @@
       <div class="flex items-center">
         ${showCommentsBtn && html`
           <button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
-            class=${cx('inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border px-3 text-[14px] font-medium text-foreground hover:bg-surface-2', position === 'bottom' ? 'bg-background' : 'bg-surface')}>
+            class="rr-chip inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-medium transition-colors">
+            ${/* CHANGED (Round 11): same raised look as the chips (.rr-chip in css/theme.css); was a dark outlined button */''}
             ${/* CHANGED: gray bubble, same style as the icon next to the "Tus cambios" heading (was white) */''}
             <${RR.CommentCount} n=${comments.length} muted=${true} />
           </button>
@@ -605,10 +607,12 @@
             const active = libCat === c.id;
             return html`<button key=${c.id} type="button" aria-pressed=${active}
               onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
-              class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : cx('border-border text-foreground hover:bg-surface-2', position === 'bottom' ? 'bg-background' : 'bg-surface'))}>
+              class=${cx('rr-chip peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-medium transition-colors', active ? 'is-selected' : libCat && 'is-dimmed')}>
+              ${/* CHANGED (Round 11) "lift and dim": raised chips, selected one lifted in the accent colour, the others gray
+                   while a library is open. Colours live in css/theme.css (.rr-chip); was dark outlined chips with a white outline when selected */''}
               ${/* FIX: icon sits in a fixed 14px box, so the chip has its final width from the very first moment
                    (the icon is drawn a moment later; before, the chip grew then and the row slid) */''}
-              <span class="inline-flex shrink-0 justify-center" style=${{ width: 14 }}><${Icon} name=${c.icon} class="text-[13px]" /></span>${c.label}</button>`;
+              <span class="rr-chip-icon inline-flex shrink-0 justify-center" style=${{ width: 14 }}><${Icon} name=${c.icon} class="text-[13px]" /></span>${c.label}</button>`;
           })}
         </div>
       </div>
