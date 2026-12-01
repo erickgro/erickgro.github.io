@@ -12,7 +12,7 @@
     const item = (icon, label, active, badge) => html`<button type="button" onClick=${onClose}
       class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}>
       <${Icon} name=${icon} class="w-5 text-muted" /><span class="flex-1">${label}</span>
-      ${badge && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1.5 text-[11px] font-semibold text-background">${badge}</span>`}
+      ${badge && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
     </button>`;
     return html`<div class="absolute inset-0 z-50">
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>

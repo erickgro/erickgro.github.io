@@ -42,8 +42,11 @@
   }
 
   /* ---------- "..." menu on a comment or reply ---------- */
-  function CardMenu({ up, items }) {
-    return html`<div role="menu" class=${cx('absolute right-0 z-20 w-48 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in', up ? 'bottom-10' : 'top-10')}>
+  /* The menu is placed with exact screen coordinates (position: fixed), so the list's edges and the video above
+     can never cut it off. openMenu() below works out `pos` so it always stays between the video and the composer. */
+  const MENU_ITEM_H = 44;   // height of one menu row (h-11)
+  function CardMenu({ pos, items }) {
+    return html`<div role="menu" style=${{ top: pos.top, left: pos.left }} class="fixed z-20 w-48 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in">
       ${items.map((it) => html`<button key=${it.label} type="button" role="menuitem" onClick=${it.onClick}
         class=${cx('flex h-11 w-full items-center gap-3 px-4 text-left text-[15px] hover:bg-surface-2', it.danger && 'text-danger')}>
         <${Icon} name=${it.icon} variant=${it.variant || 'solid'} class="w-4" />${it.label}</button>`)}
@@ -57,6 +60,7 @@
 
     /* ----- Zone 1 player state ----- */
     const vRef = useRef(null);
+    const [videoSrc] = useState(() => RR.videoCache.src(video.media.file));   // downloaded copy if the main screen already has it
     const [playing, setPlaying] = useState(false);
     const [t, setT] = useState(startTime);
     const [dur, setDur] = useState(0);
@@ -407,9 +411,15 @@
 
     /* ----- Card actions ----- */
     const openMenu = (e, commentId, replyId) => {
-      const sc = scrollRef.current.getBoundingClientRect();
-      const r = e.currentTarget.getBoundingClientRect();
-      setMenu({ commentId, replyId, up: sc.bottom - r.bottom < 170 });
+      const r = e.currentTarget.getBoundingClientRect();           // the "..." button
+      const area = scrollRef.current.getBoundingClientRect();      // top edge = bottom of the video
+      const floor = composerRef.current ? composerRef.current.getBoundingClientRect().top : area.bottom;   // top of the composer
+      const h = (replyId ? 2 : 3) * MENU_ITEM_H + 10;               // menu height (rows + padding + border)
+      let top = r.bottom + 4;                                       // preferred: just below the button
+      if (top + h > floor) top = r.top - h - 4;                     // no room below: open upwards
+      top = Math.max(area.top + 4, Math.min(top, floor - h - 4));   // and always stay between the video and the composer
+      const left = Math.max(8, Math.min(r.right - 192, window.innerWidth - 192 - 8));   // right edge lines up with the button
+      setMenu({ commentId, replyId, top, left });
     };
     const startEdit = (c) => {
       setMenu(null);
@@ -470,7 +480,7 @@
         <div onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep}
           class=${cx('relative shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface aspect-[9/16]', flexZone ? 'h-full max-w-full' : 'mt-2')}
           style=${flexZone ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
-          <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
+          <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
             class="h-full w-full object-cover"
             onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startTime) e.target.currentTime = startTime; }}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }}
@@ -503,7 +513,7 @@
           const active = libCat === c.id;
           return html`<button key=${c.id} type="button" aria-pressed=${active}
             onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
-            class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground bg-foreground text-background' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
+            class=${cx('peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-[14px] font-medium transition-colors', active ? 'border-foreground/70 bg-surface-2 text-foreground' : 'border-border bg-surface text-foreground hover:bg-surface-2')}>
             <${Icon} name=${c.icon} class="text-[13px]" />${c.label}</button>`;
         })}
       </div>
@@ -522,7 +532,7 @@
           <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
           ${!readOnly && html`<div class="relative -mr-2 -mt-2.5">
             <${IconButton} icon="ellipsis-vertical" label="Opciones del comentario" onClick=${(e) => openMenu(e, c.id)} size="h-10 w-10" />
-            ${menuOpen && html`<${CardMenu} up=${menu.up} items=${[
+            ${menuOpen && html`<${CardMenu} pos=${menu} items=${[
               { label: 'Responder', icon: 'reply', onClick: () => { setMenu(null); setSheet({ type: 'reply', commentId: c.id, text: '' }); } },
               { label: 'Editar', icon: 'pen', onClick: () => startEdit(c) },
               { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c) },
@@ -539,7 +549,7 @@
                 <span class="text-[13px] text-muted">${RR.timeAgo(r.createdAt)}</span>
                 ${!readOnly && html`<div class="relative -mr-2">
                   <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c.id, r.id)} size="h-9 w-9" />
-                  ${rOpen && html`<${CardMenu} up=${menu.up} items=${[
+                  ${rOpen && html`<${CardMenu} pos=${menu} items=${[
                     { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setSheet({ type: 'editReply', commentId: c.id, replyId: r.id, text: r.text }); } },
                     { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c, r) },
                   ]} />`}

@@ -13,7 +13,7 @@
       <div class="flex items-center">
         <button type="button" onClick=${onMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
           <${Icon} name="bars" class="text-[18px]" />
-          <span class="absolute right-2 top-2.5 h-2 w-2 rounded-full bg-foreground ring-2 ring-background"></span>
+          <span class="absolute right-2 top-2.5 h-2 w-2 rounded-full bg-danger ring-2 ring-background"></span>
         </button>
         <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Reels</h1>
       </div>
@@ -53,18 +53,27 @@
   }
 
   /* ---------- Day thumbnails with status icons ---------- */
-  /* Solid icons with a border in the page-background colour (see .status-glyph in theme.css).
-     "under" is the shape drawn behind to make the border and fill any holes. */
-  const STATUS_ICON = {
-    approved: { icon: 'circle-check', under: 'circle', cls: 'text-foreground' },
-    changes: { icon: 'comment', under: 'comment', cls: 'text-foreground' },
-    discarded: { icon: 'trash-can', under: 'trash-can', cls: 'text-danger' },
-    locked: { icon: 'lock', under: 'lock', cls: 'text-foreground' },
+  /* Thin white line icons, filled with the page-background colour so they stay readable over the picture.
+     Drawn as small SVGs (24x24 grid): "fill" paints the inside with the background colour, "stroke" is the white line.
+     To change the line thickness, edit strokeWidth below. To change the colour of one icon, edit its "cls". */
+  const GLYPHS = {
+    approved: [html`<circle cx="12" cy="12" r="10" />`, html`<path d="m8.5 12.5 2.5 2.5 4.5-5" style=${{ fill: 'none' }} />`],
+    changes: [html`<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />`],
+    discarded: [html`<path d="M5 6h14v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" />`, html`<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6" style=${{ fill: 'none' }} />`],
+    locked: [html`<path d="M7 11V7a5 5 0 0 1 10 0v4" style=${{ fill: 'none' }} />`, html`<rect x="3" y="11" width="18" height="11" rx="2" />`],
   };
-  function StatusGlyph({ icon, under, cls }) {
-    return html`<span class="status-glyph pointer-events-none absolute left-1/2 top-[-2px] h-4 w-4 -translate-x-1/2 -translate-y-1/2 text-[16px]">
-      <${Icon} name=${under} class="sg-under" />
-      <${Icon} name=${icon} class=${cx('sg-over', cls)} />
+  const STATUS_ICON = {
+    approved: { glyph: 'approved', cls: 'text-foreground' },
+    changes: { glyph: 'changes', cls: 'text-foreground' },
+    discarded: { glyph: 'discarded', cls: 'text-foreground' },   // was red (text-danger); change back here if you prefer
+    locked: { glyph: 'locked', cls: 'text-foreground' },
+  };
+  function StatusGlyph({ glyph, cls }) {
+    return html`<span class=${cx('pointer-events-none absolute left-1/2 top-[-2px] h-4 w-4 -translate-x-1/2 -translate-y-1/2', cls)}>
+      <svg viewBox="0 0 24 24" class="h-4 w-4 overflow-visible" aria-hidden="true"
+        style=${{ fill: 'rgb(var(--background))', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
+        ${GLYPHS[glyph].map((g, i) => React.cloneElement(g, { key: i }))}
+      </svg>
     </span>`;
   }
   /* Thumbnail locked to a 3:4 box. Shows a placeholder when there's no video
@@ -96,7 +105,7 @@
           <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background' : '')}>
             <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             ${icon && html`<${StatusGlyph} ...${icon} />`}
-            ${v.status === 'new' && html`<span class="absolute left-1/2 top-[-2px] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-background" aria-label="Nuevo"></span>`}
+            ${v.status === 'new' && html`<span class="absolute left-1/2 top-[-2px] h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-danger ring-2 ring-background" aria-label="Nuevo"></span>`}
           </div>
           <span class=${cx('text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground' : 'text-muted')}>
             ${RR.DAY_SHORT[day]} ${week.dates[day]}</span>
@@ -105,12 +114,63 @@
     </div>`;
   }
 
+  /* ---------- Video loading order ----------
+     The reel on screen always gets the full connection first (it streams straight from the server).
+     Once it can play without stopping, the other reels of the week are downloaded one at a time, in list order
+     starting from the day after the one on screen. A finished reel is kept in memory, so opening it later is instant.
+     If the browser can't do this (e.g. the file is opened by double-click), nothing breaks: reels just stream as usual. */
+  RR.videoCache = (() => {
+    const done = {};            // file path -> playable address, once fully downloaded
+    let order = [];             // files still waiting, in priority order
+    let held = true;            // true until the reel on screen is ready
+    let running = false;
+    let ctrl = null;            // lets us cancel a download that is no longer the priority
+    let failSafe = null;
+    const run = async () => {
+      if (running) return;
+      running = true;
+      while (!held && order.length) {
+        const file = order[0];
+        const url = RR.src(file);
+        try {
+          if (url !== file) done[file] = url;   // already embedded in the page
+          else if (!done[file]) {
+            ctrl = new AbortController();
+            const res = await fetch(url, { signal: ctrl.signal });
+            if (!res.ok) throw new Error('bad response');
+            done[file] = URL.createObjectURL(await res.blob());
+          }
+        } catch (e) { /* cancelled or failed: that reel will simply stream when opened */ }
+        ctrl = null;
+        order = order.filter((f) => f !== file);
+      }
+      running = false;
+    };
+    return {
+      /* Address to give a <video>: the downloaded copy if there is one, otherwise the normal file */
+      src: (file) => done[file] || RR.src(file),
+      /* Call when the reel on screen changes. "rest" = the other files, in the order they should download. */
+      prioritize(current, rest) {
+        if (ctrl) ctrl.abort();                     // the new reel gets the whole connection
+        order = rest.filter((f) => f !== current && !done[f]);
+        held = !done[current];
+        clearTimeout(failSafe);
+        if (held) failSafe = setTimeout(() => this.release(), 8000);   // never wait forever (some browsers don't pre-buffer)
+        else run();
+      },
+      /* Call when the reel on screen is ready to play: now the others may download */
+      release() { clearTimeout(failSafe); held = false; run(); },
+    };
+  })();
+
   /* ---------- Video player ---------- */
   function Player({ video, videoRef, autoPlay, onSeen }) {
     const ref = useRef(null);
     const [playing, setPlaying] = useState(false);
     const [t, setT] = useState(0);
     const [dur, setDur] = useState(0);
+    const [buffering, setBuffering] = useState(true);   // true while the video is loading or stalled -> spinner
+    const [src] = useState(() => RR.videoCache.src(video.media.file));   // chosen once, so it never reloads mid-play
     const prefs = RR.playerPrefs;
     const [muted, setMuted] = useState(prefs.muted);   // starts the way the viewer last left it
     const setRef = (el) => { ref.current = el; if (videoRef) videoRef.current = el; RR.lockVideo(el); if (el) el.muted = prefs.muted; };
@@ -144,11 +204,18 @@
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
       <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">
         <div class="relative h-full max-w-full aspect-[9/16] overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
-          <video ref=${setRef} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)}
-            playsInline=${true} preload="metadata" class="h-full w-full object-contain"
+          <video ref=${setRef} src=${src} poster=${RR.src(video.media.poster)}
+            playsInline=${true} preload="auto" class="h-full w-full object-contain"
+            onLoadStart=${() => setBuffering(true)} onWaiting=${() => setBuffering(true)}
+            onCanPlay=${() => setBuffering(false)} onPlaying=${() => setBuffering(false)} onError=${() => setBuffering(false)}
+            onSuspend=${(e) => { if (e.target.readyState < 3) setBuffering(false); }}
+            onCanPlayThrough=${() => RR.videoCache.release()}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
-          ${!playing && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
+          ${buffering && html`<span role="status" aria-label="Cargando video" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
+            class="pointer-events-none absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70">
+            <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-white"></span></span>`}
+          ${!playing && !buffering && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
         </div>
       </div>
@@ -257,6 +324,17 @@
     useEffect(() => { prevPos.current = pos; }, [pos]);
     const slideRef = useRef({ pos, slide });
     if (slideRef.current.pos !== pos) slideRef.current = { pos, slide };
+
+    /* Loading order: the reel on screen first, then the rest of the week in list order (see RR.videoCache) */
+    useEffect(() => {
+      const days = week.videos.map((n, d) => (n != null ? d : null)).filter((d) => d != null);
+      if (!days.includes(state.day)) return;
+      const at = days.indexOf(state.day);
+      const ordered = days.slice(at + 1).concat(days.slice(0, at));
+      RR.videoCache.prioritize(
+        RR.getVideo(state, state.weekIdx, state.day).media.file,
+        ordered.map((d) => RR.getVideo(state, state.weekIdx, d).media.file));
+    }, [state.weekIdx, state.day]);
 
     const allReviewed = stats.total > 0 && stats.pending.length === 0 && !state.weeks[week.id].submitted;
 
