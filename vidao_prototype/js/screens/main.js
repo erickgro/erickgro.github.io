@@ -298,7 +298,7 @@
     // State E: week already sent to the team (read-only)
     if (video.locked) {
       if (video.status === 'approved') return calm('check', 'Aprobado y enviado al equipo');
-      if (video.status === 'discarded') return calm('rotate-right', RR.REDO.statusSent);   // CHANGED wording + icon (see RR.REDO in data.js)
+      if (video.status === 'discarded') return calm('trash-can', RR.REDO.statusSent);   // CHANGED: trash can (was the redo arrow)
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}>Ver cambios enviados (${n})<//>`}`);
@@ -307,7 +307,7 @@
     if (video.status === 'discarded') {
       return wrap(html`
         <div class="flex min-w-0 flex-1 items-center gap-2">
-          <${Icon} name="rotate-right" class="shrink-0 text-muted" />
+          <${Icon} name="trash-can" class="shrink-0 text-muted" />   ${/* CHANGED: was the redo arrow */''}
           <div class="min-w-0">
             <p class="text-[15px] font-medium leading-tight">${RR.REDO.status}</p>
             ${video.redoReason && html`<p class="truncate text-[13px] text-muted">${video.redoReason}</p>`}

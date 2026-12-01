@@ -70,7 +70,7 @@ RR.REDO = {
   reasonHint: 'Ej.: no es el producto correcto',
   confirm: 'Rehacer video',              // dialog button (also the label read aloud for the main-screen button)
   status: 'Se rehará desde cero',        // bottom bar after confirming
-  statusSent: 'Se rehace desde cero',    // bottom bar once the week was sent to the team
+  statusSent: 'Se rehará desde cero',    // bottom bar once the week was sent to the team (CHANGED: was "Se rehace", now same as "status")
   summary: 'Se rehacen desde cero',      // row in the summary sheet
 };   // the composer's send button (comments reach the team right away; they stay editable until the week's cutoff)
 

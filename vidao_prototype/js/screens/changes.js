@@ -594,8 +594,13 @@
     };
 
     /* Title */
+    // CHANGED: "Pedir cambios" -> "Cambios solicitados" (a name for the list, not an action), plus the outline
+    // comment-count icon right after it, so it matches the comments button in the chip row.
     const header = html`<div class="px-4 pb-1 pt-4">
-      <h2 class="text-[19px] font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
+      <h2 class="flex items-center gap-2 text-[19px] font-semibold tracking-tight">
+        ${readOnly ? 'Cambios enviados' : 'Cambios solicitados'}
+        <${RR.CommentCount} n=${comments.length} line=${true} />
+      </h2>
     </div>`;
 
     /* Scrollable middle area */
