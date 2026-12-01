@@ -131,3 +131,15 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* Font Awesome icons keep a steady width so labels line up */
 .svg-inline--fa { width: 1.1em; }
+
+/* ===================== NEW: older iPhone / iPad fallbacks ===================== */
+/* "inset" shorthand is only understood by Safari 14.1+; spell it out for older iOS */
+.inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+.inset-y-0 { top: 0; bottom: 0; }
+.status-glyph i { top: 0; right: 0; bottom: 0; left: 0; }
+
+/* "aspect-ratio" is only understood by Safari 15+; the day thumbnails get a padding-based fallback */
+@supports not (aspect-ratio: 1 / 1) {
+  .aspect-\[3\/4\]::before { content: ""; display: block; padding-top: 133.333%; }
+  .aspect-\[4\/5\]::before { content: ""; display: block; padding-top: 125%; }
+}

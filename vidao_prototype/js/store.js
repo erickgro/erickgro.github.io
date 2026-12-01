@@ -25,7 +25,7 @@
           seen: !!seed.seen,
           script: null, // latest edited script for this video
           comments: (seed.comments || []).map((c) => ({
-            id: c.id, text: c.text, time: c.time ?? null, tags: c.tags || [],
+            id: c.id, text: c.text, time: c.time != null ? c.time : null, tags: c.tags || [],
             createdAt: now - (c.minutesAgo || 0) * 60000,
             replies: (c.replies || []).map((r) => ({ id: r.id, text: r.text, createdAt: now - (r.minutesAgo || 0) * 60000 })),
           })),
@@ -33,7 +33,7 @@
       });
     });
     const week = RR.WEEKS[RR.START_WEEK];
-    const firstPending = week.videos.findIndex((v, d) => v != null && !videos[RR.videoKey(week.id, d)]?.approved && !videos[RR.videoKey(week.id, d)]?.comments.length);
+    const firstPending = week.videos.findIndex((v, d) => v != null && !(videos[RR.videoKey(week.id, d)] && videos[RR.videoKey(week.id, d)].approved) && !(videos[RR.videoKey(week.id, d)] && videos[RR.videoKey(week.id, d)].comments.length));
     return { weekIdx: RR.START_WEEK, day: Math.max(0, firstPending), view: 'semana', weeks, videos };
   }
 
@@ -99,7 +99,7 @@
 
   function reducer(state, a) {
     switch (a.type) {
-      case 'SET_WEEK': return { ...state, weekIdx: a.weekIdx, day: a.day ?? 0 };
+      case 'SET_WEEK': return { ...state, weekIdx: a.weekIdx, day: a.day != null ? a.day : 0 };
       case 'SET_DAY': return { ...state, day: a.day };
       case 'SET_VIEW': return { ...state, view: a.view };
       case 'MARK_SEEN': return state.videos[a.key].seen ? state : patchVideo(state, a.key, (v) => ({ ...v, seen: true }));

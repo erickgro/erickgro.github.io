@@ -95,7 +95,7 @@
     /* ----- Derived ----- */
     const logged = {};
     comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap') logged[tg.cat] = tg.assetId; }));
-    const latestScript = stagedScript ?? video.script ?? RR.SCRIPT;
+    const latestScript = stagedScript != null ? stagedScript : (video.script != null ? video.script : RR.SCRIPT);
     const dirty = text.trim().length > 0 || staged.length > 0;
     // Saving needs text or a real replacement; category tags alone aren't enough
     const canSend = text.trim().length > 0 || staged.some((p) => p.kind === 'swap' || p.kind === 'script');
@@ -612,7 +612,7 @@
         </div>`
       : html`<div ref=${composerRef} class="shrink-0 bg-background px-4 pb-3 pt-1">
           <div class="overflow-y-auto rounded-2xl border border-border bg-surface focus-within:border-foreground/50"
-            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
+            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100vh) * 0.35))' }}>
             ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
             </div>`}

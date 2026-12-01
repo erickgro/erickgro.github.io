@@ -14,19 +14,43 @@
   <!-- Theme: colors, fonts, radius (edit this file to restyle) -->
   <link rel="stylesheet" href="css/theme.css">
 
+  <!-- NEW: Tailwind styles, pre-built into a normal CSS file (replaces the Tailwind CDN script, which
+       does not run on many iPhones / iPads, leaving the page unstyled). Loaded after theme.css on purpose. -->
+  <link rel="stylesheet" href="css/tailwind.css">
+
   <!-- Libraries (loaded from public CDNs, pinned versions) -->
   <script>window.FontAwesomeConfig = { autoReplaceSvg: 'nest' };</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/fontawesome.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/solid.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/js/regular.min.js"></script>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="js/tailwind.config.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
 </head>
 <body>
   <div id="root"></div>
+
+  <!-- NEW: if the app fails to start (old iPhone/iPad, blocked library, script error) this shows why on screen -->
+  <div id="boot-error" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:99999;max-height:50%;overflow:auto;padding:12px 16px;background:#7f1d1d;color:#fff;font:13px/1.4 -apple-system,Helvetica,sans-serif;white-space:pre-wrap"></div>
+  <script>
+    (function () {
+      var box = document.getElementById('boot-error');
+      function show(msg) { box.style.display = 'block'; box.textContent += msg + '\n'; }
+      window.addEventListener('error', function (e) {
+        if (e.target && e.target !== window && (e.target.src || e.target.href)) show('No cargó: ' + (e.target.src || e.target.href));
+        else show('Error: ' + e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : ''));
+      }, true);
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          var missing = [];
+          if (!window.React) missing.push('React'); if (!window.ReactDOM) missing.push('ReactDOM');
+          if (!window.htm) missing.push('htm');
+          if (missing.length) show('Faltan librerías: ' + missing.join(', '));
+          else if (!document.getElementById('root').firstChild) show('La app no se pudo iniciar.');
+        }, 1500);
+      });
+    })();
+  </script>
 
   <!-- App files, in loading order -->
   <script src="js/data.js"></script>

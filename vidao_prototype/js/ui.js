@@ -40,6 +40,8 @@
     return d === 1 ? 'ayer' : `hace ${d} días`;
   };
 
+  /* NEW: true on iPhone, iPad and iPod (iPadOS 13+ pretends to be a Mac, so it is detected by its touch screen) */
+  RR.isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   RR.isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   RR.inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 
@@ -64,7 +66,7 @@
   RR.asset = (cat, id) => RR.libraryFor(cat).find((a) => a.id === id);
   /* A tag is { kind: 'cat' | 'swap' | 'script', cat, assetId?, text? } */
   RR.tagLabel = (t) => {
-    if (t.kind === 'swap') return RR.asset(t.cat, t.assetId)?.name || '';
+    if (t.kind === 'swap') return (RR.asset(t.cat, t.assetId) || {}).name || '';
     if (t.kind === 'script') return 'Guion editado';
     return RR.category(t.cat).label;
   };

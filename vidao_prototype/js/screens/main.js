@@ -129,7 +129,7 @@
     let ctrl = null;            // lets us cancel a download that is no longer the priority
     let failSafe = null;
     const run = async () => {
-      if (running) return;
+      if (running || RR.isIOS) return;   // NEW: on iOS reels just stream from the server
       running = true;
       while (!held && order.length) {
         const file = order[0];
