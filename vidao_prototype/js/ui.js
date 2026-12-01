@@ -90,6 +90,20 @@
   };
   const Icon = RR.Icon;
 
+  /* NEW: comment count drawn inside a filled speech bubble (replaces "comment icon + round count badge").
+     18x16px, a hair bigger than the 15px icons around it, so a 2-character count fits. Bubble = foreground colour
+     (white), number = background colour (black). More than 9 comments shows "+9". */
+  RR.CommentCount = function CommentCount({ n, class: className = '' }) {
+    const label = n > 9 ? '+9' : String(n);
+    // Sizes and colours live in css/theme.css (".comment-count")
+    return html`<span class=${RR.cx('comment-count', className)} aria-hidden="true">
+      <svg viewBox="0 0 18 16">
+        <path fill="currentColor" d="M4 0h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8.6l-3.4 2.8a.6.6 0 0 1-1-.46V13H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" />
+      </svg>
+      <span class="comment-count-n">${label}</span>
+    </span>`;
+  };
+
   /* ---------- Button ----------
      variant: primary | secondary | ghost | outline | danger | success
      size: md | sm | icon */

@@ -94,7 +94,7 @@
   const STATUS_ICON = {
     approved: { glyph: 'approved' },
     changes: { glyph: 'changes' },
-    discarded: { glyph: 'redo' },   // CHANGED: was the trash can ('discarded' shapes above are no longer used)
+    discarded: { glyph: 'discarded' },   // CHANGED: back to the gray trash can ('redo' shapes above are no longer used)
     locked: { glyph: 'locked' },
   };
   function StatusGlyph({ glyph }) {
@@ -324,9 +324,8 @@
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
           class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
-          <${Icon} name="comment" variant="regular" /><span class="flex-1 truncate">Ver cambios</span>
-          ${/* CHANGED: count badge filled with the accent colour (same as the main buttons), number in the background colour */''}
-          <span class="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold text-background">${n}</span>
+          ${/* CHANGED: the count now sits inside a filled comment bubble (same as in "Pedir cambios"); the round badge on the right is gone */''}
+          <${RR.CommentCount} n=${n} /><span class="flex-1 truncate">Ver cambios</span>
         </button>
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
@@ -341,7 +340,7 @@
       <//>
       <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
-        <${Icon} name="rotate-right" class="text-[17px]" />
+        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />   ${/* CHANGED: was the redo arrow */''}
       </button>`);
   }
 

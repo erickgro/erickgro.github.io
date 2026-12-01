@@ -154,3 +154,15 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .aspect-\[3\/4\]::before { content: ""; display: block; padding-top: 133.333%; }
   .aspect-\[4\/5\]::before { content: ""; display: block; padding-top: 125%; }
 }
+
+/* NEW: comment count inside a filled speech bubble (RR.CommentCount in js/ui.js).
+   Used on "Ver cambios" (main screen) and on the pinned comments button in "Pedir cambios".
+   18x16px: 1-3px bigger than the 15px icons next to it, so "+9" fits. Bubble = --foreground, number = --background. */
+.comment-count { position: relative; display: inline-flex; flex-shrink: 0; width: 18px; height: 16px; color: rgb(var(--foreground)); }
+.comment-count svg { position: absolute; inset: 0; width: 18px; height: 16px; }
+.comment-count-n {
+  position: absolute; left: 0; right: 0; top: 0; height: 13px;   /* the bubble's body, above its tail */
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; color: rgb(var(--background));
+}
