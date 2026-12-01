@@ -48,13 +48,16 @@
 
   /* ---------- Personaje grid ---------- */
   function CharacterGrid({ selectedId, loggedId, onToggle, onZoom }) {
-    return html`<div class="grid grid-cols-3 gap-x-2.5 gap-y-4">
+    // NEW: the bottom edge always cuts a row in the middle, so part of the next row peeks (RR.useRowPeek in ui.js)
+    const gridRef = useRef(null);
+    RR.useRowPeek(gridRef);
+    return html`<div ref=${gridRef} class="grid grid-cols-3 gap-x-2.5 gap-y-4">
       ${RR.CHARACTERS.map((c, i) => {
         const selected = selectedId ? selectedId === c.id : i === 0;
         return html`<div key=${c.id} data-asset=${c.id} class="min-w-0 scroll-mt-16">
           <div class="relative">
             <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir a ${c.name}`} onClick=${() => onToggle(c, i)}
-              class=${cx('block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'ring-2 ring-foreground' : '')}>
+              class=${cx('peek-img block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'ring-2 ring-foreground' : '')}>
               <img src=${RR.src(c.file)} alt="" loading="lazy" draggable="false" class="h-full w-full object-cover" />
             </button>
             <${Radio} on=${selected} class="pointer-events-none absolute right-2 top-2" />

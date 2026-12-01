@@ -241,6 +241,60 @@
     });
   };
 
+  /* NEW: vertical version of useChipPeek, for grids (the Personaje gallery).
+     When the grid doesn't fit, the bottom edge of the visible area should cut a row through the middle, so the user
+     always sees part of the next row (a cue that there is more below). It makes every photo a few px taller or
+     shorter (as little as possible, between -ROW_SHRINK and +ROW_GROW) until the edge lands inside a row with at
+     least ROW_PEEK_MIN px of it visible and ROW_PEEK_HIDDEN px hidden.
+     gridRef = the grid; each card is a direct child; the photo inside each card has class "peek-img".
+     Runs after every render and whenever the scrolling area changes size. */
+  const ROW_PEEK_MIN = 44, ROW_PEEK_HIDDEN = 56, ROW_GROW = 40, ROW_SHRINK = 24;
+  RR.useRowPeek = (gridRef) => {
+    React.useLayoutEffect(() => {
+      const grid = gridRef.current;
+      if (!grid) return undefined;
+      const scroller = grid.closest('.overflow-y-auto');
+      if (!scroller) return undefined;
+      const fit = () => {
+        const imgs = Array.from(grid.querySelectorAll('.peek-img'));
+        imgs.forEach((im) => { im.style.height = ''; im.style.aspectRatio = ''; });   // back to the normal 4:5 photo
+        if (!imgs.length) return;
+        const sTop = scroller.getBoundingClientRect().top - scroller.scrollTop;
+        const view = scroller.clientHeight;                      // visible height (measured from the top of the content)
+        // Group the cards into rows: { top, bottom } in content coordinates
+        const rows = [];
+        Array.from(grid.children).forEach((card) => {
+          const r = card.getBoundingClientRect();
+          const top = Math.round(r.top - sTop); const bottom = r.bottom - sTop;
+          const row = rows.find((x) => Math.abs(x.top - top) < 4);
+          if (row) row.bottom = Math.max(row.bottom, bottom); else rows.push({ top, bottom });
+        });
+        if (rows[rows.length - 1].bottom <= view) return;        // everything fits: nothing to do
+        const okWith = (e) => {
+          for (let i = 0; i < rows.length; i++) {
+            const top = rows[i].top + i * e; const bottom = rows[i].bottom + (i + 1) * e;
+            if (top < view && bottom > view) return view - top >= ROW_PEEK_MIN && bottom - view >= ROW_PEEK_HIDDEN;
+            if (top >= view) return false;                       // the edge fell in the gap between two rows
+          }
+          return false;
+        };
+        for (let step = 0; step <= ROW_GROW; step++) {           // smallest change first: 0, +1, -1, +2, -2...
+          for (const e of step ? [step, -step] : [0]) {
+            if (e < -ROW_SHRINK || !okWith(e)) continue;
+            if (e) { const h = imgs[0].getBoundingClientRect().height + e; imgs.forEach((im) => { im.style.height = h + 'px'; im.style.aspectRatio = 'auto'; }); }   // width stays, only height changes
+            return;
+          }
+        }
+      };
+      fit();
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+      if (ro) ro.observe(scroller);
+      // The gallery slides in (".drawer-in"); measure again once that animation ends, when it sits in its real place
+      scroller.addEventListener('animationend', fit);
+      return () => { if (ro) ro.disconnect(); scroller.removeEventListener('animationend', fit); };
+    });
+  };
+
   /* Text area that grows with its content up to maxPx, then scrolls */
   RR.useAutosize = (ref, value, maxPx) => {
     useEffect(() => {
