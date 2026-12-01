@@ -531,8 +531,8 @@
         ${showCommentsBtn && html`
           <button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
             class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-3 text-[14px] font-medium text-foreground hover:bg-surface-2">
-            ${/* CHANGED: one element (count inside a filled bubble) instead of line icon + round badge */''}
-            <${RR.CommentCount} n=${comments.length} />
+            ${/* CHANGED: gray bubble, same style as the icon next to the "Tus cambios" heading (was white) */''}
+            <${RR.CommentCount} n=${comments.length} muted=${true} />
           </button>
           <span aria-hidden="true" class="chip-divider shrink-0"></span>`}
         <div ref=${chipRowRef} class=${cx('chip-scroller no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto', showCommentsBtn && 'has-pinned')}>
