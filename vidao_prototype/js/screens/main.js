@@ -98,11 +98,15 @@
 
   /* NEW: the same status icons, without the border, for use outside the thumbnails (the summary sheet).
      "cut" = colour of the details cut out of the icon (the check, the trash lines); pass the colour behind the icon. */
-  RR.StatusIcon = function StatusIcon({ glyph, cut = BG, size = 16 }) {
+  /* NEW: mono={true} draws every icon in white only (no green / gray), used by the summary sheet */
+  RR.StatusIcon = function StatusIcon({ glyph, cut = BG, size = 16, mono = false }) {
     const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
-    const shapes = GLYPHS[glyph].map((s, i) => React.createElement(s.t, {
-      key: i, ...s.a, ...round,
-      fill: s.m === 'fill' ? s.c : 'none', stroke: s.m === 'fill' ? 'none' : (s.m === 'cut' ? cut : s.c), strokeWidth: s.w }));
+    const shapes = GLYPHS[glyph].map((s, i) => {
+      const c = mono ? WHITE : s.c;
+      return React.createElement(s.t, {
+        key: i, ...s.a, ...round,
+        fill: s.m === 'fill' ? c : 'none', stroke: s.m === 'fill' ? 'none' : (s.m === 'cut' ? cut : c), strokeWidth: s.w });
+    });
     return html`<svg viewBox="0 0 24 24" width=${size} height=${size} aria-hidden="true">${shapes}</svg>`;
   };
   const STATUS_ICON = {
@@ -231,7 +235,7 @@
     useEffect(() => {
       if (!autoPlay || prefs.paused) return;   // a manual pause is remembered
       const tm = setTimeout(() => {
-        const v = ref.current; if (!v) return;
+        const v = ref.current; if (!v || RR.playerHold) return;   // NEW: never start under the summary sheet
         v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}); });
       }, 500);
       return () => clearTimeout(tm);
@@ -302,7 +306,34 @@
   }
 
   /* ---------- Bottom bar (states A–E) ---------- */
-  function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext }) {
+  /* NEW: "¿Por qué?" sheet for a reel marked "Se rehará desde cero". Opened by tapping the status in the bottom bar.
+     Editable while the week hasn't been sent; after that it only shows the reason. */
+  function RedoReasonSheet({ reason, editable, onSave, onClose }) {
+    const [val, setVal] = useState(reason || '');
+    const ref = useRef(null);
+    RR.useAutosize(ref, val, 168);   // grows up to 7 rows, then scrolls inside
+    useEffect(() => { if (editable && ref.current) { const el = ref.current; el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
+    const changed = val.trim() !== (reason || '').trim();
+    return html`<${RR.Sheet} onClose=${onClose}>
+      <div class="flex shrink-0 items-center justify-between gap-2 pb-1 pl-4 pr-2">
+        <p class="text-[16px] font-semibold">${editable ? RR.REDO.reasonLabel : 'Motivo'}</p>
+        <${IconButton} icon="xmark" label="Cerrar" onClick=${onClose} />
+      </div>
+      <div class="min-h-0 overflow-y-auto px-4 pb-3">
+        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+          <textarea ref=${ref} value=${val} rows="3" readOnly=${!editable} onChange=${(e) => setVal(e.target.value)}
+            placeholder=${editable ? RR.REDO.reasonHint : 'Sin motivo'} aria-label=${RR.REDO.reasonLabel}
+            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+          ${editable && html`<div class="flex justify-end px-2 pb-2">
+            <button type="button" disabled=${!changed} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
+              class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">Guardar</button>
+          </div>`}
+        </div>
+      </div>
+    <//>`;
+  }
+
+  function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
     const n = video.comments.length;
     const wrap = (children) => html`<div class="flex items-center gap-2 border-t border-border bg-background px-4 py-3">${children}</div>`;
     const calm = (icon, text, action) => wrap(html`
@@ -312,7 +343,13 @@
     // State E: week already sent to the team (read-only)
     if (video.locked) {
       if (video.status === 'approved') return calm('check', 'Aprobado y enviado al equipo');
-      if (video.status === 'discarded') return calm('trash-can', RR.REDO.statusSent);   // CHANGED: trash can (was the redo arrow)
+      // CHANGED: if a reason was written, tapping the row opens it (read only) in a sheet
+      if (video.status === 'discarded') return wrap(html`
+        <button type="button" disabled=${!video.redoReason} onClick=${onOpenReason}
+          class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[15px] font-medium disabled:pointer-events-none">
+          <${Icon} name="trash-can" class="text-muted" /><span class="flex-1">${RR.REDO.statusSent}</span>
+          ${video.redoReason && html`<${Icon} name="chevron-right" class="text-[13px] text-muted" />`}
+        </button>`);
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}>Ver cambios enviados (${n})<//>`}`);
@@ -320,13 +357,14 @@
     // State D: "rehacer desde cero" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
     if (video.status === 'discarded') {
       return wrap(html`
-        <div class="flex min-w-0 flex-1 items-center gap-2">
-          <${Icon} name="trash-can" class="shrink-0 text-muted" />   ${/* CHANGED: was the redo arrow */''}
-          <div class="min-w-0">
-            <p class="text-[15px] font-medium leading-tight">${RR.REDO.status}</p>
-            ${video.redoReason && html`<p class="truncate text-[13px] text-muted">${video.redoReason}</p>`}
-          </div>
-        </div>
+        ${/* CHANGED: the reason is no longer shown under the title. The whole row is a button that opens it
+             in a sheet (to read, add or edit it). The ">" arrow shows it can be tapped. */''}
+        <button type="button" onClick=${onOpenReason} aria-label=${`${RR.REDO.status}. ${video.redoReason ? 'Ver motivo' : 'Añadir motivo'}`}
+          class="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl text-left">
+          <${Icon} name="trash-can" class="shrink-0 text-muted" />
+          <span class="min-w-0 truncate text-[15px] font-medium">${RR.REDO.status}</span>
+          <${Icon} name="chevron-right" class="shrink-0 text-[13px] text-muted" />
+        </button>
         <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
     }
     // State C: approved
@@ -363,6 +401,7 @@
     const [approving, setApproving] = useState(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [redoReason, setRedoReason] = useState('');   // NEW: optional "¿Por qué?" in the redo dialog
+    const [reasonSheet, setReasonSheet] = useState(false);   // NEW: sheet that shows / edits that reason
     const stateRef = useRef(state);
     stateRef.current = state;
 
@@ -372,7 +411,7 @@
     const dayName = (d) => `del ${RR.DAY_LONG[d]}`;
 
     // Reset the approve animation when switching videos
-    useEffect(() => { setApproving(false); }, [video.key]);
+    useEffect(() => { setApproving(false); setReasonSheet(false); }, [video.key]);
 
     /* Slide direction: compare the new position with the previous one */
     const pos = state.weekIdx * 7 + state.day;
@@ -457,6 +496,7 @@
           onDiscard=${() => { setRedoReason(''); setConfirmDiscard(true); }}
           onRestore=${() => dispatch({ type: 'RESTORE', key: video.key })}
           onOpenChanges=${() => openChanges(video)}
+          onOpenReason=${() => setReasonSheet(true)}
           onNext=${onNext} />`;
     }
 
@@ -482,6 +522,11 @@
           { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmDiscard(false) },
           { label: RR.REDO.confirm, variant: 'primary', onClick: () => { setConfirmDiscard(false); dispatch({ type: 'DISCARD', key: video.key, reason: redoReason.trim() }); } },
         ]} />`}
+      ${/* NEW: reason sheet. Editable until the week is sent; read-only after that. */''}
+      ${reasonSheet && video.status === 'discarded' && html`<${RedoReasonSheet}
+        reason=${video.redoReason} editable=${!video.locked}
+        onClose=${() => setReasonSheet(false)}
+        onSave=${(val) => { setReasonSheet(false); dispatch({ type: 'DISCARD', key: video.key, reason: val }); }} />`}
     </div>`;
   };
 })();

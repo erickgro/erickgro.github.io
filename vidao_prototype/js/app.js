@@ -9,6 +9,7 @@
 
   /* ---------- Side menu ---------- */
   function SideMenu({ onClose, onReset }) {
+    RR.useBack(true, onClose);   // NEW: the phone's Back key closes the menu
     const item = (icon, label, active, badge) => html`<button type="button" onClick=${onClose}
       class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}>
       <${Icon} name=${icon} class="w-5 text-muted" /><span class="flex-1">${label}</span>
@@ -63,6 +64,13 @@
         if (vv) { vv.removeEventListener('resize', sync); vv.removeEventListener('scroll', sync); }
       };
     }, []);
+
+    /* NEW: while the "Resumen de la revisión" sheet is open the video stays paused
+       (also blocks the automatic start after sliding to another reel; see RR.playerHold in main.js) */
+    RR.playerHold = summary;
+    useEffect(() => {
+      if (summary && videoRef.current) videoRef.current.pause();
+    }, [summary]);
 
     const showToast = (t) => {
       clearTimeout(toastTimer.current);

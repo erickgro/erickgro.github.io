@@ -160,14 +160,55 @@
 
   /* ---------- Bottom sheet ---------- */
   RR.Sheet = function Sheet({ onClose, children, class: className = '', z = 'z-40' }) {
+    RR.useBack(true, onClose);   // NEW: the phone's Back key closes the sheet
     return html`<div class=${RR.cx('absolute inset-0 flex flex-col justify-end', z)}>
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
       <div role="dialog" aria-modal="true"
-        class=${RR.cx('relative slide-up rounded-t-2xl border-t border-border bg-surface pb-2 max-h-[90%] flex flex-col', className)}>
-        <div class="mx-auto mt-2 mb-1 h-1 w-10 rounded-full bg-surface-2"></div>
+        style=${{ maxHeight: 'min(90%, calc(var(--app-h, 100dvh) - 24px))' }}
+        class=${RR.cx('relative slide-up rounded-t-2xl border-t border-border bg-surface pb-2 flex flex-col min-h-0', className)}>
+        ${/* CHANGED: the sheet can never be taller than the visible screen (keyboard included); its content scrolls inside */''}
+        <div class="mx-auto mt-2 mb-1 h-1 w-10 shrink-0 rounded-full bg-surface-2"></div>
         ${children}
       </div>
     </div>`;
+  };
+
+  /* ---------- NEW: phone "Back" button (Android back key / back gesture, browser back) ----------
+     Every layer that sits on top of something (Pedir cambios, a sheet, a dialog, the side menu, a library...)
+     calls RR.useBack(isOpen, closeIt). While at least one layer is open we keep ONE extra entry in the browser
+     history, so the Back key no longer leaves the page: it runs the close action of the layer on top.
+     When the last layer closes by itself (X, Cancelar...), that extra entry is removed again. */
+  RR.backStack = (() => {
+    const stack = [];        // open layers, last = on top
+    let guard = false;       // is our extra history entry in place?
+    let ignore = 0;          // "back" steps we caused ourselves (not the user)
+    const push = () => { try { history.pushState({ rrBack: true }, ''); guard = true; } catch (e) { /* ignore */ } };
+    window.addEventListener('popstate', () => {
+      if (ignore > 0) { ignore--; return; }
+      guard = false;
+      const top = stack[stack.length - 1];
+      if (!top) return;
+      push();                                  // layers are still open: keep the next Back press inside the app
+      top.run();
+    });
+    return {
+      add(entry) { stack.push(entry); if (!guard) push(); },
+      remove(entry) {
+        const i = stack.indexOf(entry);
+        if (i >= 0) stack.splice(i, 1);
+        if (!stack.length && guard) { guard = false; ignore++; history.back(); }
+      },
+    };
+  })();
+  RR.useBack = (active, onBack) => {
+    const fn = useRef(onBack);
+    fn.current = onBack;
+    useEffect(() => {
+      if (!active) return undefined;
+      const entry = { run: () => fn.current && fn.current() };
+      RR.backStack.add(entry);
+      return () => RR.backStack.remove(entry);
+    }, [!!active]);
   };
 
   /* ---------- Confirmation dialog ----------
@@ -175,6 +216,7 @@
   /* "extra" (optional) = anything to show between the text and the buttons (e.g. a preview of the pending draft).
      With 3 or more actions the buttons stack vertically, the first one on top. */
   RR.Dialog = function Dialog({ title, body, extra, actions, onClose }) {
+    RR.useBack(true, onClose);   // NEW: the phone's Back key closes the dialog
     const stacked = actions.length > 2;
     return html`<div class="absolute inset-0 z-50 flex items-center justify-center p-6">
       <div class="absolute inset-0 bg-black/70 fade-in" onClick=${onClose}></div>

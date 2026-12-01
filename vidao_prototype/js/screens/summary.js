@@ -9,7 +9,8 @@
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
     // CHANGED: each row now uses the same icon as the day thumbnails ("glyph", drawn by RR.StatusIcon in main.js):
-    // green check circle, white comment bubble, gray trash can; "Por revisar" = empty gray ring.
+    // check circle, comment bubble, trash can; "Por revisar" = empty ring.
+    // CHANGED: all drawn in white only (mono), no green or gray.
     const rows = [
       { label: 'Aprobados', glyph: 'approved', days: stats.approved },
       { label: 'Con cambios', glyph: 'changes', days: stats.changes },
@@ -28,7 +29,7 @@
       </div>
       <div class="overflow-y-auto px-5">
         ${rows.map((r) => html`<div key=${r.label} class="flex items-start gap-3 border-b border-border py-3 last:border-0">
-          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><${RR.StatusIcon} glyph=${r.glyph} cut="rgb(var(--surface-2))" /></span>
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><${RR.StatusIcon} glyph=${r.glyph} mono=${true} cut="rgb(var(--surface-2))" /></span>
           <div class="min-w-0 flex-1">
             <p class="text-[15px] font-medium">${r.label} <span class="text-muted">(${r.days.length})</span></p>
             ${r.days.length > 0 && html`<div class="mt-2 flex flex-wrap gap-1.5">

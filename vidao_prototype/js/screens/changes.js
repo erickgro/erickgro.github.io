@@ -14,29 +14,51 @@
   const pillKey = (p) => p.cat + p.kind + (p.assetId || '');
 
   /* ---------- Edit / Reply bottom sheet ---------- */
+  /* CHANGED:
+     - "Cancelar" is gone: an "X" at the top-right closes the sheet without saving (so does the phone's Back key).
+     - The "Guardar" / "Enviar" button has no icons and sits INSIDE the text box, bottom-right, like "Enviar cambio"
+       in the main composer.
+     - Editing a comment that has a time (e.g. 0:04): the time shows as a tag inside the text box, with an "x" to remove it.
+     - The sheet never grows taller than the visible screen: the top part (comment being answered) scrolls,
+       and the text box itself scrolls after 6 lines, so the button is always reachable. */
   function EditSheet({ sheet, comment, onCancel, onSubmit }) {
     const [val, setVal] = useState(sheet.text);
+    const [time, setTime] = useState(sheet.type === 'edit' ? comment.time : null);   // NEW: removable time tag
     const ref = useRef(null);
-    RR.useAutosize(ref, val, 160);
-    useEffect(() => { ref.current && ref.current.focus(); }, []);
+    RR.useAutosize(ref, val, 144);
+    useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
     const [title, action] = { edit: ['Editando comentario', 'Guardar'], editReply: ['Editando respuesta', 'Guardar'], reply: ['Respondiendo', 'Enviar'] }[sheet.type];
     const canSubmit = val.trim().length > 0 || (sheet.type === 'edit' && comment.tags.length > 0);
+    const showTags = sheet.type === 'edit' && (comment.tags.length > 0 || time != null);
     return html`<${RR.Sheet} onClose=${onCancel}>
-      <div class="flex items-center justify-between gap-2 px-4 pb-2">
+      <div class="flex shrink-0 items-center justify-between gap-2 pb-1 pl-4 pr-2">
         <p class="text-[16px] font-semibold">${title}</p>
-        <div class="flex gap-1.5">
-          <${Button} variant="ghost" size="sm" onClick=${onCancel}>Cancelar <${Icon} name="xmark" /><//>
-          <${Button} size="sm" disabled=${!canSubmit} onClick=${() => onSubmit(val.trim())}>${action} <${Icon} name="check" /><//>
-        </div>
+        <${IconButton} icon="xmark" label="Cerrar sin guardar" onClick=${onCancel} />
       </div>
-      <div class="overflow-y-auto px-4 pb-3">
-        ${sheet.type !== 'editReply' && comment.tags.length > 0 && html`
-          <div class="flex flex-wrap gap-1.5">${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} size="sm" />`)}</div>`}
-        ${sheet.type === 'reply' && comment.text && html`
-          <p class="wrap-any mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
-        <textarea ref=${ref} value=${val} rows="2" onChange=${(e) => setVal(e.target.value)}
-          placeholder=${sheet.type === 'reply' ? RR.HINTS.reply : RR.HINTS.edit}
-          class="mt-3 w-full resize-none rounded-xl border border-border bg-background p-3 text-[15px] leading-relaxed outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
+      ${sheet.type === 'reply' && (comment.tags.length > 0 || comment.text) && html`
+        <div class="min-h-0 shrink overflow-y-auto px-4 pb-2">
+          ${comment.tags.length > 0 && html`<div class="flex flex-wrap gap-1.5">${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} size="sm" />`)}</div>`}
+          ${comment.text && html`<p class="wrap-any mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
+        </div>`}
+      <div class="shrink-0 px-4 pb-3 pt-1">
+        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+          ${showTags && html`<div class="flex flex-wrap gap-1.5 px-3 pt-3">
+            ${time != null && html`<span class="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-surface-2 pl-2.5 pr-1 text-[13px] text-foreground">
+              <${Icon} name="clock" variant="regular" class="text-[11px] opacity-80" />
+              <span class="font-mono">${RR.formatTime(time)}</span>
+              <button type="button" aria-label="Quitar tiempo" onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTime(null)}
+                class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
+            </span>`}
+            ${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} />`)}
+          </div>`}
+          <textarea ref=${ref} value=${val} rows="2" onChange=${(e) => setVal(e.target.value)}
+            placeholder=${sheet.type === 'reply' ? RR.HINTS.reply : RR.HINTS.edit}
+            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+          <div class="flex justify-end px-2 pb-2">
+            <button type="button" disabled=${!canSubmit} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), time)}
+              class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">${action}</button>
+          </div>
+        </div>
       </div>
     <//>`;
   }
@@ -142,6 +164,38 @@
     const showCommentsBtn = (hideWorkspace || libVisible) && comments.length > 0;
     const chipRowRef = useRef(null);
     RR.useChipPeek(chipRowRef);
+
+    /* NEW: the chip row keeps its sideways scroll position.
+       The row is drawn in two places (under the comments, and on top of an open library), and it changes width
+       when the keyboard opens (the pinned comments button appears). Each time that happens the row used to jump
+       back to the start, pushing a chip the user had scrolled to out of view. Now:
+         1. the last position the user scrolled to is remembered (chipScroll) and put back, and
+         2. if the selected chip would still be cut off, the row moves just enough to show it whole. */
+    const chipScroll = useRef(0);
+    const chipRowSeen = useRef({ el: null, pinned: false, cat: null });
+    useLayoutEffect(() => {
+      const row = chipRowRef.current;
+      const seen = chipRowSeen.current;
+      if (!row) { seen.el = null; return; }
+      if (seen.el === row && seen.pinned === showCommentsBtn && seen.cat === libCat) return;   // nothing changed
+      chipRowSeen.current = { el: row, pinned: showCommentsBtn, cat: libCat };
+      row.scrollLeft = chipScroll.current;
+      const active = row.querySelector('[aria-pressed="true"]');
+      if (active) {
+        const r = row.getBoundingClientRect(); const a = active.getBoundingClientRect();
+        const pad = 16;
+        if (a.right > r.right - pad) row.scrollLeft += a.right - (r.right - pad);
+        else if (a.left < r.left + pad) row.scrollLeft -= (r.left + pad) - a.left;
+      }
+      chipScroll.current = row.scrollLeft;
+    });
+
+    /* NEW: phone "Back" key. Each open layer closes in turn, from the top one down:
+       "..." menu -> character preview -> (sheets & dialogs handle themselves) -> script editor -> library -> this screen.
+       The last step uses the same rules as the X / arrow button (asks first if there's an unsent change). */
+    RR.useBack(true, () => tryClose());
+    RR.useBack(!!menu, () => setMenu(null));
+    RR.useBack(!!lightbox, () => setLightbox(null));
 
 
     /* Inside a frame (shared artifact link) the phone keyboard does not shrink the frame: it covers the bottom
@@ -462,9 +516,10 @@
         ],
       });
     };
-    const submitSheet = (val) => {
+    const submitSheet = (val, time) => {
       const s = sheet; setSheet(null);
-      if (s.type === 'edit') dispatch({ type: 'UPDATE_COMMENT', key, id: s.commentId, changes: { text: val } });
+      // CHANGED: editing also saves the time tag (null = the user removed it)
+      if (s.type === 'edit') dispatch({ type: 'UPDATE_COMMENT', key, id: s.commentId, changes: { text: val, time: val ? time : null } });
       if (s.type === 'editReply') dispatch({ type: 'UPDATE_REPLY', key, commentId: s.commentId, id: s.replyId, text: val });
       if (s.type === 'reply') dispatch({ type: 'ADD_REPLY', key, commentId: s.commentId, text: val });
       setFlashId(s.commentId);
@@ -535,7 +590,8 @@
             <${RR.CommentCount} n=${comments.length} muted=${true} />
           </button>
           <span aria-hidden="true" class="chip-divider shrink-0"></span>`}
-        <div ref=${chipRowRef} class=${cx('chip-scroller no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto', showCommentsBtn && 'has-pinned')}>
+        <div ref=${chipRowRef} onScroll=${(e) => { chipScroll.current = e.target.scrollLeft; }}
+          class=${cx('chip-scroller no-scrollbar flex min-w-0 flex-1 gap-2 overflow-x-auto', showCommentsBtn && 'has-pinned')}>
           ${RR.CATEGORIES.map((c) => {
             const active = libCat === c.id;
             return html`<button key=${c.id} type="button" aria-pressed=${active}
