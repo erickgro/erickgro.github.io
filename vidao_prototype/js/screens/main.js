@@ -90,6 +90,20 @@
       { t: 'rect', a: { x: 3, y: 11, width: 18, height: 11, rx: 2 }, m: 'fill', c: WHITE },
       { t: 'path', a: { d: 'M12 15.5v3' }, m: 'cut', c: BG, w: 2.2, halo: false },
     ],
+    /* NEW: "por revisar" (only used in the summary sheet; thumbnails show no icon for it): an empty gray ring */
+    pending: [
+      { t: 'circle', a: { cx: 12, cy: 12, r: 9 }, m: 'stroke', c: GRAY, w: 2.4 },
+    ],
+  };
+
+  /* NEW: the same status icons, without the border, for use outside the thumbnails (the summary sheet).
+     "cut" = colour of the details cut out of the icon (the check, the trash lines); pass the colour behind the icon. */
+  RR.StatusIcon = function StatusIcon({ glyph, cut = BG, size = 16 }) {
+    const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
+    const shapes = GLYPHS[glyph].map((s, i) => React.createElement(s.t, {
+      key: i, ...s.a, ...round,
+      fill: s.m === 'fill' ? s.c : 'none', stroke: s.m === 'fill' ? 'none' : (s.m === 'cut' ? cut : s.c), strokeWidth: s.w }));
+    return html`<svg viewBox="0 0 24 24" width=${size} height=${size} aria-hidden="true">${shapes}</svg>`;
   };
   const STATUS_ICON = {
     approved: { glyph: 'approved' },

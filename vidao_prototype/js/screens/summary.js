@@ -8,12 +8,14 @@
     const week = RR.WEEKS[state.weekIdx];
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
+    // CHANGED: each row now uses the same icon as the day thumbnails ("glyph", drawn by RR.StatusIcon in main.js):
+    // green check circle, white comment bubble, gray trash can; "Por revisar" = empty gray ring.
     const rows = [
-      { label: 'Aprobados', icon: 'check', days: stats.approved },
-      { label: 'Con cambios', icon: 'pen', days: stats.changes },
-      { label: RR.REDO.summary, icon: 'rotate-right', days: stats.discarded },   // CHANGED: was "Descartados" with a trash can
+      { label: 'Aprobados', glyph: 'approved', days: stats.approved },
+      { label: 'Con cambios', glyph: 'changes', days: stats.changes },
+      { label: RR.REDO.summary, glyph: 'discarded', days: stats.discarded },
     ];
-    if (stats.pending.length) rows.push({ label: 'Por revisar', icon: 'circle', iconVariant: 'regular', days: stats.pending });
+    if (stats.pending.length) rows.push({ label: 'Por revisar', glyph: 'pending', days: stats.pending });
 
     return html`<${RR.Sheet} onClose=${onClose} z="z-40">
       <div class="px-5 pb-2 pt-2">
@@ -26,7 +28,7 @@
       </div>
       <div class="overflow-y-auto px-5">
         ${rows.map((r) => html`<div key=${r.label} class="flex items-start gap-3 border-b border-border py-3 last:border-0">
-          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><${Icon} name=${r.icon} variant=${r.iconVariant || 'solid'} class="text-[13px]" /></span>
+          <span class="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2"><${RR.StatusIcon} glyph=${r.glyph} cut="rgb(var(--surface-2))" /></span>
           <div class="min-w-0 flex-1">
             <p class="text-[15px] font-medium">${r.label} <span class="text-muted">(${r.days.length})</span></p>
             ${r.days.length > 0 && html`<div class="mt-2 flex flex-wrap gap-1.5">

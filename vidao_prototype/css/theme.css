@@ -166,7 +166,6 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums; color: rgb(var(--background));
 }
-/* NEW: outline version, next to the "Cambios solicitados" heading in "Pedir cambios". A bit bigger (20x18px) to sit
-   beside the 19px heading and leave room for "+9" inside the line. Number in the text colour instead of black. */
-.comment-count.is-line, .comment-count.is-line svg { width: 20px; height: 18px; }
-.comment-count.is-line .comment-count-n { height: 14.6px; color: rgb(var(--foreground)); }
+/* CHANGED: gray version, next to the "Tus cambios" heading in "Pedir cambios" (was an outline version, too heavy).
+   Same size and black number as the filled one; only the bubble colour changes (--muted, the secondary-text gray). */
+.comment-count.is-muted { color: rgb(var(--muted)); }
