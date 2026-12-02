@@ -74,6 +74,21 @@ RR.REDO = {
   summary: 'Se rehacen por completo',      // row in the summary sheet
 };   // the composer's send button (comments reach the team right away; they stay editable until the week's cutoff)
 
+/* NEW (Round 14): wording of the "replace an earlier choice" sheet in "Pedir cambios".
+   "about" is e.g. "la voz" or "la música y la voz". */
+RR.REPLACE = {
+  title: (about) => `¿Cambiar ${about} otra vez?`,
+  // The new change has text: the new choice goes with the new comment; the old comment keeps its text
+  movedKeepsText: 'Tu comentario anterior se queda, con la elección anterior marcada como «Reemplazado». La nueva va con lo que acabas de escribir.',
+  // The new change has text, and the old one had only the choice (no text): the old choice is simply removed
+  movedNoText: 'La elección anterior se quita. La nueva va con lo que acabas de escribir.',
+  // The new change has no text: the old comment is updated
+  inPlace: 'Tu comentario anterior se queda; solo cambia la elección.',
+  confirm: 'Reemplazar',
+  cancel: 'Cancelar',
+  replacedLabel: 'Reemplazado',   // shown on a crossed-out tag in a comment card
+};
+
 /* Sentence shown (gray, italic) on a comment card that has a replacement but no written comment, e.g.
    "Cambiar la voz por Valeria y la música por Ritmo Urbano". Edit the words between the backticks/quotes. */
 RR.SWAP_SENTENCE = {

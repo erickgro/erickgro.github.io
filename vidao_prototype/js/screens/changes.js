@@ -10,6 +10,8 @@
   const { html, cx, Icon, Button, IconButton, TagBadge, TimeBadge } = RR;
 
     const isAssetPill = (p) => p.kind === 'swap' || p.kind === 'script';
+  // NEW (Round 14): a choice that is still in force (a replaced one stays visible on its comment, crossed out, but no longer counts)
+  const isLiveAsset = (tg) => isAssetPill(tg) && !tg.replaced;
   /* NEW: identity of a staged tag. A tag that changes (e.g. [Música] -> [Música → Ritmo Urbano]) gets a new id, so it "pops" again. */
   const pillKey = (p) => p.cat + p.kind + (p.assetId || '');
 
@@ -116,7 +118,7 @@
 
     /* ----- Derived ----- */
     const logged = {};
-    comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap') logged[tg.cat] = tg.assetId; }));
+    comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap' && !tg.replaced) logged[tg.cat] = tg.assetId; }));   // CHANGED (Round 14): skips replaced choices
     const latestScript = stagedScript ?? video.script ?? RR.SCRIPT;
     const dirty = text.trim().length > 0 || staged.length > 0;
     // Saving needs text or a real replacement; category tags alone aren't enough
@@ -396,37 +398,67 @@
     const send = (opts = {}) => {
       const body = text.trim();
       if (!canSend) return;
-      // Single-override rule: one replacement per category per video
+      // Single-override rule: one replacement per category per video (only choices still in force count)
       const conflicts = staged.filter(isAssetPill).map((pill) => {
-        const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isAssetPill(tg)));
-        return comment ? { pill, comment } : null;
+        const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isLiveAsset(tg)));
+        return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
       }).filter(Boolean);
+      /* CHANGED (Round 14): where the new choice goes.
+         - The new change has text -> "move": the new choice goes WITH the new comment (that text is about it).
+           The old comment keeps its text, and its old choice is marked "Reemplazado" (crossed out).
+           If the old comment had no text (only the choice), the old choice is just removed, and the card too if nothing is left.
+         - The new change has no text -> "in place": the old comment is updated with the new choice (as before).
+         This keeps a sentence like "me gusta su tono" from ending up next to a voice it wasn't written about. */
+      const move = !!body;
+      // Group the conflicts by the comment they touch (one comment can hold several choices)
+      const groups = [];
+      conflicts.forEach((cf) => {
+        let g = groups.find((x) => x.comment.id === cf.comment.id);
+        if (!g) { g = { comment: cf.comment, items: [] }; groups.push(g); }
+        g.items.push(cf);
+      });
+      const hasWords = (c) => !!c.text || c.replies.length > 0;
       if (conflicts.length && !opts.replace) {
-        // Names the thing being changed ("la música") and, for a single music/voice/character, the old and new choice
-        const first = conflicts[0];
-        const oldTag = first.comment.tags.find((tg) => tg.cat === first.pill.cat && isAssetPill(tg));
-        const named = conflicts.length === 1 && first.pill.kind === 'swap' && oldTag && oldTag.kind === 'swap';
+        // NEW (Round 14): a bottom sheet that SHOWS what changes: the earlier comment, its old choice crossed out -> the new one
+        const W = RR.REPLACE;
+        const preview = html`<div class="mt-3 flex flex-col gap-2">
+          ${groups.map((g) => html`<div key=${g.comment.id} class="flex flex-col gap-2 rounded-xl bg-background p-3">
+            ${g.comment.text && html`<p class="clamp-2 wrap-any text-[14px] leading-relaxed">${g.comment.text}</p>`}
+            ${g.items.map((cf) => html`<div key=${cf.pill.cat} class="flex min-w-0 flex-wrap items-center gap-1.5">
+              <${TagBadge} tag=${cf.oldTag} size="sm" struck=${true} />
+              <${Icon} name="arrow-right-long" class="text-[12px] text-muted" />
+              <${TagBadge} tag=${cf.pill} size="sm" />
+            </div>`)}
+          </div>`)}
+        </div>`;
         setDialog({
-          title: `Ya habías cambiado ${RR.joinList(conflicts.map((c) => RR.category(c.pill.cat).about))}`,
-          body: named
-            ? `Si continúas, «${RR.tagLabel(oldTag)}» se reemplaza por «${RR.tagLabel(first.pill)}». El comentario anterior se conserva.`
-            : conflicts.length === 1
-              ? 'Si continúas, la versión anterior se reemplaza por esta. El comentario anterior se conserva.'
-              : 'Si continúas, los cambios anteriores se reemplazan por estos. Los comentarios anteriores se conservan.',
+          sheet: true,
+          title: W.title(RR.joinList(groups.flatMap((g) => g.items.map((cf) => RR.category(cf.pill.cat).about)))),
+          extra: preview,
+          note: !move ? W.inPlace : groups.some((g) => hasWords(g.comment)) ? W.movedKeepsText : W.movedNoText,
           actions: [
-            { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
-            { label: 'Reemplazar', variant: 'primary', onClick: () => { setDialog(null); send({ ...opts, replace: true }); } },
+            { label: W.confirm, variant: 'primary', onClick: () => { setDialog(null); send({ ...opts, replace: true }); } },
+            { label: W.cancel, variant: 'secondary', onClick: () => setDialog(null) },
           ],
         });
         return;
       }
-      conflicts.forEach(({ pill, comment }) => {
-        const tags = comment.tags.map((tg) => (tg.cat === pill.cat && isAssetPill(tg) ? toTag(pill) : tg));
-        dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } });
+      let flash = null;
+      groups.forEach(({ comment, items }) => {
+        const pillFor = (tg) => isLiveAsset(tg) && (items.find((cf) => cf.pill.cat === tg.cat) || {}).pill;
+        let tags;
+        if (!move) tags = comment.tags.map((tg) => (pillFor(tg) ? toTag(pillFor(tg)) : tg));                    // in place
+        else if (hasWords(comment)) tags = comment.tags.map((tg) => (pillFor(tg) ? { ...tg, replaced: true } : tg));   // keep, cross out
+        else tags = comment.tags.filter((tg) => !pillFor(tg));                                                   // remove
+        if (move && !hasWords(comment) && tags.length === 0) dispatch({ type: 'DELETE_COMMENT', key, id: comment.id });
+        else {
+          dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } });
+          if (!move && !flash) flash = comment.id;
+        }
       });
-      const used = new Set(conflicts.map((c) => c.pill));
+      // "move": every staged choice goes on the new comment. "in place": only the ones that didn't replace anything.
+      const used = new Set(move ? [] : conflicts.map((c) => c.pill));
       const rest = staged.filter((p) => !used.has(p)).map(toTag);
-      let flash = conflicts[0] && conflicts[0].comment.id;
       if (body || rest.length) {
         const id = RR.newId('c');
         dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest });
@@ -453,13 +485,16 @@
           ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" />`)}</div>`}
           ${text.trim() && html`<p class="wrap-any text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
         </div>`;
+        /* CHANGED (Round 14): a bottom sheet instead of a centred dialog. "Seguir editando" is gone: tapping outside the
+           sheet, dragging it down or the phone's Back key closes it and leaves everything as it was (the draft stays in
+           the text box; the keyboard is NOT opened automatically). */
         setDialog({
+          sheet: true,
           title: '¿Salir sin enviar tu cambio?',
           body: 'Aún no se lo has enviado al equipo:',
           extra: pending,
           actions: [
             { label: 'Enviar y salir', variant: 'primary', onClick: () => { setDialog(null); send({ thenClose: true }); } },
-            { label: 'Seguir editando', variant: 'secondary', onClick: () => setDialog(null) },
             { label: 'Salir sin enviar', variant: 'dangerGhost', onClick: () => { setDialog(null); close(); } },
           ],
         });
@@ -477,7 +512,7 @@
       } else {
         const c = comments.find((x) => x.id === scriptEdit.target);
         if (c) {
-          dispatch({ type: 'UPDATE_COMMENT', key, id: c.id, changes: { tags: c.tags.map((tg) => (tg.kind === 'script' ? { ...tg, text: val } : tg)) } });
+          dispatch({ type: 'UPDATE_COMMENT', key, id: c.id, changes: { tags: c.tags.map((tg) => (tg.kind === 'script' && !tg.replaced ? { ...tg, text: val } : tg)) } });
           dispatch({ type: 'SET_SCRIPT', key, text: val });
           setFlashId(c.id);
         }
@@ -499,7 +534,7 @@
     };
     const startEdit = (c) => {
       setMenu(null);
-      const scriptTag = c.tags.find((tg) => tg.kind === 'script');
+      const scriptTag = c.tags.find((tg) => tg.kind === 'script' && !tg.replaced);   // CHANGED (Round 14): a replaced script isn't edited
       if (scriptTag) { setLibCat(null); setScriptEdit({ target: c.id, text: scriptTag.text }); return; }
       setSheet({ type: 'edit', commentId: c.id, text: c.text });
     };
@@ -774,7 +809,10 @@
         selectedId=${stagedChar ? stagedChar.assetId : null}
         onClose=${() => setLightbox(null)}
         onChoose=${(item, i) => { setLibCat('personaje'); toggleAssetFor('personaje', item, i); setLightbox(null); setScrollToAsset(item.id); }} />`}
-      ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
+      ${/* CHANGED (Round 14): "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
+      ${dialog && (dialog.sheet
+        ? html`<${RR.ActionSheet} ...${dialog} onClose=${() => setDialog(null)} />`
+        : html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`)}
     </div>`;
 
     function toggleAssetFor(cat, asset, index) {

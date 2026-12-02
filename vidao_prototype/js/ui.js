@@ -73,6 +73,7 @@
      Only replacements and the edited script count; plain category tags are ignored. Returns '' if there are none. */
   RR.swapSentence = (tags) => {
     const W = RR.SWAP_SENTENCE;
+    tags = tags.filter((t) => !t.replaced);   // NEW (Round 14): replaced choices are not part of the sentence
     const swaps = tags.filter((t) => t.kind === 'swap').map((t) => W.swap(RR.category(t.cat).about, RR.tagLabel(t)));
     const script = tags.some((t) => t.kind === 'script');
     const parts = [];
@@ -137,13 +138,16 @@
   /* Tag badge (with optional ✕ to remove, or tappable)
      CHANGED (long names): small badges (comment cards) may now use the full width of the card before the name is cut
      with "…"; badges in the composer may grow to 240px (was 160px for both). */
-  RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false }) {
+  /* CHANGED (Round 14): a replaced tag (tag.replaced) is faded, its name crossed out, followed by "Reemplazado".
+     "struck" gives the same faded + crossed-out look without the word (used in the replace sheet's preview). */
+  RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false, struck = false }) {
     const cat = RR.category(tag.cat);
     const content = html`
       <${Icon} name=${cat.icon} class="text-[11px] opacity-80" />
       ${tag.kind === 'swap' && html`<${Icon} name="arrow-right" class="text-[10px] opacity-60" />`}
-      <span class="min-w-0 truncate" style=${size === 'sm' ? null : { maxWidth: 240 }}>${RR.tagLabel(tag)}</span>`;
-    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg bg-surface-2 text-foreground shrink-0', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop');
+      <span class="rr-tag-name min-w-0 truncate" style=${size === 'sm' ? null : { maxWidth: 240 }}>${RR.tagLabel(tag)}</span>
+      ${tag.replaced && html`<span class="shrink-0 text-muted">${RR.REPLACE.replacedLabel}</span>`}`;
+    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg bg-surface-2 text-foreground shrink-0', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop', (struck || tag.replaced) && 'rr-tag-replaced');
     if (onClick) return html`<button type="button" class=${RR.cx(base, 'hover:bg-surface-2/70')} onClick=${onClick}>${content}</button>`;
     return html`<span class=${base}>
       ${content}
@@ -171,6 +175,25 @@
         ${children}
       </div>
     </div>`;
+  };
+
+  /* ---------- NEW (Round 14): action sheet ----------
+     A short question that slides up from the bottom (instead of a centred dialog), with full-width buttons.
+     Tapping outside it, dragging it down or the phone's Back key closes it = "keep doing what I was doing",
+     so it never needs a "Cancelar / Seguir editando" button of its own.
+     title, body (line under the title), extra (preview box), note (small gray line under the box), actions. */
+  RR.ActionSheet = function ActionSheet({ title, body, extra, note, actions, onClose }) {
+    return html`<${RR.Sheet} onClose=${onClose} z="z-50">
+      <div class="min-h-0 overflow-y-auto px-5 pt-2" style=${{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}>
+        <h2 class="text-[17px] font-semibold leading-snug">${title}</h2>
+        ${body && html`<p class="mt-2 text-[15px] leading-relaxed text-muted">${body}</p>`}
+        ${extra}
+        ${note && html`<p class="mt-3 text-[14px] leading-relaxed text-muted">${note}</p>`}
+        <div class="mt-5 flex flex-col gap-2">
+          ${actions.map((a) => html`<${RR.Button} key=${a.label} variant=${a.variant || 'secondary'} class="w-full" onClick=${a.onClick}>${a.label}<//>`)}
+        </div>
+      </div>
+    <//>`;
   };
 
   /* ---------- NEW: phone "Back" button (Android back key / back gesture, browser back) ----------

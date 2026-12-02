@@ -104,6 +104,9 @@ html, body {
    - .rr-radio-on:   filled radio circle of the selected item */
 .rr-sel-border { border-color: rgb(var(--selected)) !important; }
 .rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--selected)); }
+/* NEW (Round 14): a replaced choice on a comment tag: faded, name crossed out */
+.rr-tag-replaced { opacity: .6; }
+.rr-tag-replaced .rr-tag-name { text-decoration: line-through; }
 .rr-radio-on { background: rgb(var(--selected)); border-color: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
 
 /* NEW: text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
