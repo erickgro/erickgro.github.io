@@ -26,7 +26,9 @@
         ${item('palette', 'Diseño', false, RR.DESIGN_NOTIFICATIONS)}
         <div class="flex-1"></div>
         <button type="button" onClick=${onReset} class="flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted hover:bg-surface-2/60">
-          <${Icon} name="rotate-left" class="w-5" />Reiniciar prototipo
+          <${Icon} name="rotate-left" class="w-5" /><span class="flex-1">Reiniciar prototipo</span>
+          ${/* NEW: prototype version, set in RR.VERSION (js/data.js) */''}
+          <span class="font-mono text-[12px] text-muted">${RR.VERSION}</span>
         </button>
       </nav>
     </div>`;

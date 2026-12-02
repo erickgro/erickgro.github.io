@@ -431,20 +431,24 @@
             ${g.comment.text && html`<p class="clamp-2 wrap-any text-[14px] leading-relaxed">${g.comment.text}</p>`}
           </div>`)}
         </div>`;
-        // The gray line names what gets crossed out / removed, e.g. "Tu comentario anterior se queda; solo se tacha «Mateo»."
-        const names = (list) => RR.joinList(list.flatMap((g) => g.items.map((cf) => `«${RR.tagLabel(cf.oldTag)}»`)));
+        /* CHANGED (v1.1): no gray explanation line; the buttons say what happens instead.
+           - one earlier comment with text  -> "Reemplazar y conservar mi comentario" (main) + "Reemplazar y editar mi comentario"
+           - several earlier comments with text (rare) -> "Reemplazar y conservar mis comentarios" (editing would be ambiguous)
+           - earlier comment(s) without text -> just "Reemplazar" (its old choice is removed; nothing to keep or edit)
+           No "Cancelar": the X, tapping outside, dragging down or Back close the sheet. */
         const kept = groups.filter((g) => hasWords(g.comment));
-        const dropped = groups.filter((g) => !hasWords(g.comment));
-        const note = [kept.length && W.keeps(names(kept)), dropped.length && W.removes(names(dropped))].filter(Boolean).join(' ');
+        const go = (extra) => { setDialog(null); send({ ...opts, replace: true, ...extra }); };
+        const actions = kept.length === 1
+          ? [{ label: W.keepOne, variant: 'primary', onClick: () => go() },
+             { label: W.editOne, variant: 'secondary', onClick: () => go({ editAfter: kept[0].comment }) }]
+          : kept.length > 1
+            ? [{ label: W.keepMany, variant: 'primary', onClick: () => go() }]
+            : [{ label: W.confirm, variant: 'primary', onClick: () => go() }];
         setDialog({
           sheet: true,
           title: W.title(RR.joinList(groups.flatMap((g) => g.items.map((cf) => RR.category(cf.pill.cat).about)))),
           extra: preview,
-          note,
-          actions: [
-            { label: W.confirm, variant: 'primary', onClick: () => { setDialog(null); send({ ...opts, replace: true }); } },
-            { label: W.cancel, variant: 'secondary', onClick: () => setDialog(null) },
-          ],
+          actions,
         });
         return;
       }
@@ -471,6 +475,8 @@
       setLibCat(null);
       if (inputRef.current) inputRef.current.blur();
       setFlashId(flash);
+      // NEW (v1.1): "Reemplazar y editar mi comentario" -> once saved, open the earlier comment in the edit sheet
+      if (opts.editAfter) setSheet({ type: 'edit', commentId: opts.editAfter.id, text: opts.editAfter.text || '' });
       if (opts.thenClose) close();   // "Enviar y salir": leave only once the change has really been sent
     };
 

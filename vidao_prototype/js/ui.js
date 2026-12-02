@@ -185,7 +185,12 @@
   RR.ActionSheet = function ActionSheet({ title, body, extra, note, actions, onClose }) {
     return html`<${RR.Sheet} onClose=${onClose} z="z-50">
       <div class="min-h-0 overflow-y-auto px-5 pt-2" style=${{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}>
-        <h2 class="text-[17px] font-semibold leading-snug">${title}</h2>
+        ${/* CHANGED (v1.1): an "X" at the top-right, on the title's line (same as the edit / reply sheet). It closes the sheet
+             = "keep doing what I was doing", like tapping outside, dragging down or the Back key. */''}
+        <div class="flex items-start gap-2">
+          <h2 class="min-w-0 flex-1 pt-2 text-[17px] font-semibold leading-snug">${title}</h2>
+          <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} class="-mr-3" />
+        </div>
         ${body && html`<p class="mt-2 text-[15px] leading-relaxed text-muted">${body}</p>`}
         ${extra}
         ${note && html`<p class="mt-3 text-[14px] leading-relaxed text-muted">${note}</p>`}

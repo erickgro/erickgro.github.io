@@ -5,6 +5,10 @@
    ===================================================================== */
 window.RR = window.RR || {};
 
+/* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
+   Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
+RR.VERSION = 'v1.1';
+
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
    the build step fills window.RR_EMBED with embedded copies of the media. */
@@ -78,13 +82,11 @@ RR.REDO = {
    "about" is e.g. "la voz" or "la música y la voz". */
 RR.REPLACE = {
   title: (about) => `¿Cambiar ${about} otra vez?`,
-  // CHANGED (Round 15): the newest choice always goes on its own new comment. "names" is e.g. «Mateo» or «Mateo» y «Lucía».
-  // The earlier comment has text: it stays, only its old choice is crossed out
-  keeps: (names) => `Tu comentario anterior se queda; solo se tacha ${names}.`,
-  // The earlier comment had only the choice (no text): the old choice is removed
-  removes: (names) => `Se quita ${names} de tu comentario anterior.`,
-  confirm: 'Reemplazar',
-  cancel: 'Cancelar',
+  // CHANGED (v1.1): the gray explanation line was replaced by buttons that say what happens
+  keepOne: 'Reemplazar y conservar mi comentario',     // main button: the earlier comment stays, its old choice crossed out
+  editOne: 'Reemplazar y editar mi comentario',        // same, then opens the earlier comment to edit it
+  keepMany: 'Reemplazar y conservar mis comentarios',  // the change touches several earlier comments with text (rare)
+  confirm: 'Reemplazar',                               // the earlier comment had no text (its old choice is just removed)
   replacedLabel: 'Reemplazado',   // shown on a crossed-out tag in a comment card
 };
 
