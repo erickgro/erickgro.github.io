@@ -29,7 +29,8 @@
     const ref = useRef(null);
     RR.useAutosize(ref, val, 144);
     useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
-    const [title, action] = { edit: ['Editando comentario', 'Guardar'], editReply: ['Editando respuesta', 'Guardar'], reply: ['Respondiendo', 'Enviar'] }[sheet.type];
+    const [defaultTitle, action] = { edit: ['Editando comentario', 'Guardar'], editReply: ['Editando respuesta', 'Guardar'], reply: ['Respondiendo', 'Enviar'] }[sheet.type];
+    const title = sheet.title || defaultTitle;   // NEW (v1.2): e.g. "Editando comentario anterior" after a change
     const canSubmit = val.trim().length > 0 || (sheet.type === 'edit' && comment.tags.length > 0);
     const showTags = sheet.type === 'edit' && (comment.tags.length > 0 || time != null);
     return html`<${RR.Sheet} onClose=${onCancel}>
@@ -406,7 +407,7 @@
       /* CHANGED (Round 15): ONE rule for every replacement: the newest choice always goes on its own NEW comment card
          (with the text just written, or with the gray sentence "Cambiar el personaje por Valentina" if there's none).
          The earlier comment:
-           - has text or replies -> it stays as it is; only its old choice is crossed out and marked "Reemplazado"
+           - has text or replies -> it stays as it is; only its old choice is crossed out and marked "Anterior"
            - has no text (only the choice) -> the old choice is removed, and the card too if nothing is left
          So a sentence written about one character never ends up next to another one.
          (Round 14 updated the old comment in place when the new change had no text; that is gone.) */
@@ -423,6 +424,8 @@
         const W = RR.REPLACE;
         const preview = html`<div class="mt-3 flex flex-col gap-2">
           ${groups.map((g) => html`<div key=${g.comment.id} class="flex flex-col gap-2 rounded-xl bg-background p-3">
+            ${/* NEW (v1.2): names the box, so the buttons' "comentario" clearly means this earlier one, not the text just written */''}
+            ${hasWords(g.comment) && html`<p class="text-[12px] font-medium text-muted">${RR.REPLACE.previousCaption}</p>`}
             ${g.items.map((cf) => html`<div key=${cf.pill.cat} class="flex min-w-0 flex-wrap items-center gap-1.5">
               <${TagBadge} tag=${cf.oldTag} size="sm" struck=${true} />
               <${Icon} name="arrow-right-long" class="text-[12px] text-muted" />
@@ -432,9 +435,10 @@
           </div>`)}
         </div>`;
         /* CHANGED (v1.1): no gray explanation line; the buttons say what happens instead.
-           - one earlier comment with text  -> "Reemplazar y conservar mi comentario" (main) + "Reemplazar y editar mi comentario"
-           - several earlier comments with text (rare) -> "Reemplazar y conservar mis comentarios" (editing would be ambiguous)
-           - earlier comment(s) without text -> just "Reemplazar" (its old choice is removed; nothing to keep or edit)
+           - one earlier comment with text  -> "Cambiar y conservar comentario" (main) + "Cambiar y editar comentario"
+           - several earlier comments with text (rare) -> "Cambiar y conservar comentarios" (editing would be ambiguous)
+           - earlier comment(s) without text -> just "Cambiar" (its old choice is removed; nothing to keep or edit)
+           CHANGED (v1.2): "Cambiar" instead of "Reemplazar", the verb used everywhere else (wording in RR.REPLACE, data.js)
            No "Cancelar": the X, tapping outside, dragging down or Back close the sheet. */
         const kept = groups.filter((g) => hasWords(g.comment));
         const go = (extra) => { setDialog(null); send({ ...opts, replace: true, ...extra }); };
@@ -476,7 +480,8 @@
       if (inputRef.current) inputRef.current.blur();
       setFlashId(flash);
       // NEW (v1.1): "Reemplazar y editar mi comentario" -> once saved, open the earlier comment in the edit sheet
-      if (opts.editAfter) setSheet({ type: 'edit', commentId: opts.editAfter.id, text: opts.editAfter.text || '' });
+      // CHANGED (v1.2): the sheet is titled "Editando comentario anterior" so it isn't mistaken for the comment just sent
+      if (opts.editAfter) setSheet({ type: 'edit', commentId: opts.editAfter.id, text: opts.editAfter.text || '', title: RR.REPLACE.editTitle });
       if (opts.thenClose) close();   // "Enviar y salir": leave only once the change has really been sent
     };
 

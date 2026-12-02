@@ -138,7 +138,7 @@
   /* Tag badge (with optional ✕ to remove, or tappable)
      CHANGED (long names): small badges (comment cards) may now use the full width of the card before the name is cut
      with "…"; badges in the composer may grow to 240px (was 160px for both). */
-  /* CHANGED (Round 14): a replaced tag (tag.replaced) is faded, its name crossed out, followed by "Reemplazado".
+  /* CHANGED (Round 14): a replaced tag (tag.replaced) is faded, its name crossed out, followed by "Anterior" (RR.REPLACE.replacedLabel).
      "struck" gives the same faded + crossed-out look without the word (used in the replace sheet's preview). */
   RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false, struck = false }) {
     const cat = RR.category(tag.cat);
