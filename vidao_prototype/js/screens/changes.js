@@ -422,10 +422,11 @@
       if (conflicts.length && !opts.replace) {
         // A bottom sheet that SHOWS what changes. CHANGED (Round 15): tags on top, the comment's text below (same order as a comment card)
         const W = RR.REPLACE;
-        const preview = html`<div class="mt-3 flex flex-col gap-2">
+        // CHANGED (v1.3): the caption sits ABOVE the box(es), once: "Tu comentario anterior:" or, with more than one
+        // earlier comment, "Tus comentarios anteriores:". It makes the buttons' "comentario" clearly mean these, not the text just written.
+        const preview = html`<p class="mt-3 text-[14px] font-medium text-muted">${groups.length > 1 ? RR.REPLACE.previousCaptionMany : RR.REPLACE.previousCaption}</p>
+        <div class="mt-1.5 flex flex-col gap-2">
           ${groups.map((g) => html`<div key=${g.comment.id} class="flex flex-col gap-2 rounded-xl bg-background p-3">
-            ${/* NEW (v1.2): names the box, so the buttons' "comentario" clearly means this earlier one, not the text just written */''}
-            ${hasWords(g.comment) && html`<p class="text-[12px] font-medium text-muted">${RR.REPLACE.previousCaption}</p>`}
             ${g.items.map((cf) => html`<div key=${cf.pill.cat} class="flex min-w-0 flex-wrap items-center gap-1.5">
               <${TagBadge} tag=${cf.oldTag} size="sm" struck=${true} />
               <${Icon} name="arrow-right-long" class="text-[12px] text-muted" />

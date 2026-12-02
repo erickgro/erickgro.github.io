@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.2';
+RR.VERSION = 'v1.3';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -84,7 +84,8 @@ RR.REPLACE = {
   title: (about) => `¿Cambiar ${about} otra vez?`,
   // CHANGED (v1.2): one verb, "Cambiar", like the rest of the app ("Pedir cambios", "Enviar cambio", "Cambiar el personaje por…").
   // "comentario" in the buttons is the earlier one: the preview box is captioned "Tu comentario anterior".
-  previousCaption: 'Tu comentario anterior',      // small caption at the top of the preview box
+  previousCaption: 'Tu comentario anterior:',            // CHANGED (v1.3): caption above the preview box (was inside it)
+  previousCaptionMany: 'Tus comentarios anteriores:',     // NEW (v1.3): same, when the change touches more than one earlier comment
   keepOne: 'Cambiar y conservar comentario',      // main button: the earlier comment stays, its old choice crossed out
   editOne: 'Cambiar y editar comentario',         // same, then opens the earlier comment to edit it
   keepMany: 'Cambiar y conservar comentarios',    // the change touches several earlier comments with text (rare)
