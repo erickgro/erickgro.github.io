@@ -13,7 +13,7 @@
 
   /* Radio indicator: filled when selected */
   const Radio = ({ on, class: className = '' }) => html`<span aria-hidden="true"
-    class=${cx('inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2', on ? 'border-foreground bg-foreground text-background' : 'border-foreground/50 bg-black/30', className)}>
+    class=${cx('inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2', on ? 'rr-radio-on' : 'border-foreground/50 bg-black/30', className)}>
     ${on && html`<${Icon} name="check" class="text-[11px]" />`}</span>`;
 
   /* ---------- Música / Voz ---------- */
@@ -25,7 +25,7 @@
         const playing = playingId === a.id;
         return html`<div key=${a.id} role="radio" aria-checked=${selected} tabIndex="0"
           onClick=${() => onToggle(a, i)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && onToggle(a, i)}
-          class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-3 transition-colors', selected ? 'border-foreground/70 bg-surface-2' : 'border-border bg-surface')}>
+          class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-3 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
           <button type="button" aria-label=${playing ? 'Detener muestra' : 'Escuchar muestra'}
             onClick=${(e) => { e.stopPropagation(); onPreview(a); }}
             class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground hover:bg-background">
@@ -38,7 +38,8 @@
               ${i === 0 && html`<${ActualBadge} />`}
               ${loggedId === a.id && i !== 0 && html`<${SentBadge} />`}
             </div>
-            <p class="truncate text-[13px] text-muted">${cat === 'voz' ? `Muestra de voz, ${a.meta.toLowerCase()}` : a.meta}</p>
+            ${/* CHANGED (Round 12): voices show only their description (the "Muestra de voz, " prefix was removed) */''}
+            <p class="truncate text-[13px] text-muted">${a.meta}</p>
           </div>
           <${Radio} on=${selected} />
         </div>`;
@@ -57,7 +58,7 @@
         return html`<div key=${c.id} data-asset=${c.id} class="min-w-0 scroll-mt-16">
           <div class="relative">
             <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir a ${c.name}`} onClick=${() => onToggle(c, i)}
-              class=${cx('peek-img block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'ring-2 ring-foreground' : '')}>
+              class=${cx('peek-img block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'rr-sel-ring' : '')}>
               <img src=${RR.src(c.file)} alt="" loading="lazy" draggable="false" class="h-full w-full object-cover" />
             </button>
             <${Radio} on=${selected} class="pointer-events-none absolute right-2 top-2" />
@@ -134,10 +135,13 @@
         <img src=${RR.src(item.file)} alt=${item.name} class="max-h-full max-w-full rounded-xl object-contain" />
       </div>
       ${mode === 'carousel' && html`
-        <div ref=${thumbsRef} class="no-scrollbar mt-3 flex gap-2 overflow-x-auto px-4">
+        ${/* FIXED (Round 12): 4px padding above and below the strip so the selection ring isn't cut off
+             (a sideways-scrolling row also clips anything that sticks out at the top and bottom).
+             The ring is now the accent colour, like the other selected items. */''}
+        <div ref=${thumbsRef} class="no-scrollbar mt-2 flex gap-2 overflow-x-auto px-4" style=${{ paddingTop: 4, paddingBottom: 4 }}>
           ${RR.CHARACTERS.map((c, i) => html`<button key=${c.id} type="button" aria-label=${c.name} onClick=${() => setIndex(i)}
             style=${{ flex: '0 0 calc((100% - 5 * 8px) / 5.5)' }}
-            class=${cx('aspect-[4/5] overflow-hidden rounded-lg', i === index ? 'ring-2 ring-white' : 'opacity-60')}>
+            class=${cx('aspect-[4/5] overflow-hidden rounded-lg', i === index ? 'rr-sel-ring' : 'opacity-60')}>
             <img src=${RR.src(c.file)} alt="" class="h-full w-full object-cover" /></button>`)}
         </div>
         <div class="p-4">

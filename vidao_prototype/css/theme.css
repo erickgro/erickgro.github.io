@@ -92,10 +92,19 @@ html, body {
 .rr-chip { background: rgb(var(--surface-2)); border: 1px solid transparent; color: rgb(var(--foreground)); }
 .rr-chip-icon { color: rgb(var(--muted)); }
 .rr-chip.is-dimmed { color: rgb(var(--muted)); }
-.rr-chip.is-selected { background: rgb(var(--surface-3)); color: rgb(var(--selected)); }
+/* CHANGED (Round 12): the selected chip also gets a border in the accent colour (was transparent) */
+.rr-chip.is-selected { background: rgb(var(--surface-3)); color: rgb(var(--selected)); border-color: rgb(var(--selected)); }
 .rr-chip.is-selected .rr-chip-icon { color: inherit; }
 .rr-chip:active { background: rgb(var(--surface-3)); }
 @media (hover: hover) { .rr-chip:not(.is-selected):hover { background: rgb(var(--surface-3) / .6); } }
+
+/* NEW (Round 12): one selection look for every selected item in "Pedir cambios", all in the accent colour (--selected):
+   - .rr-sel-border: outline of a selected card (Música / Voz lists)
+   - .rr-sel-ring:   2px ring around a selected image (Personaje grid and the preview's thumbnails)
+   - .rr-radio-on:   filled radio circle of the selected item */
+.rr-sel-border { border-color: rgb(var(--selected)) !important; }
+.rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--selected)); }
+.rr-radio-on { background: rgb(var(--selected)); border-color: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
 
 /* NEW: text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
