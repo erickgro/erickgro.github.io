@@ -403,13 +403,13 @@
         const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isLiveAsset(tg)));
         return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
       }).filter(Boolean);
-      /* CHANGED (Round 14): where the new choice goes.
-         - The new change has text -> "move": the new choice goes WITH the new comment (that text is about it).
-           The old comment keeps its text, and its old choice is marked "Reemplazado" (crossed out).
-           If the old comment had no text (only the choice), the old choice is just removed, and the card too if nothing is left.
-         - The new change has no text -> "in place": the old comment is updated with the new choice (as before).
-         This keeps a sentence like "me gusta su tono" from ending up next to a voice it wasn't written about. */
-      const move = !!body;
+      /* CHANGED (Round 15): ONE rule for every replacement: the newest choice always goes on its own NEW comment card
+         (with the text just written, or with the gray sentence "Cambiar el personaje por Valentina" if there's none).
+         The earlier comment:
+           - has text or replies -> it stays as it is; only its old choice is crossed out and marked "Reemplazado"
+           - has no text (only the choice) -> the old choice is removed, and the card too if nothing is left
+         So a sentence written about one character never ends up next to another one.
+         (Round 14 updated the old comment in place when the new change had no text; that is gone.) */
       // Group the conflicts by the comment they touch (one comment can hold several choices)
       const groups = [];
       conflicts.forEach((cf) => {
@@ -419,23 +419,28 @@
       });
       const hasWords = (c) => !!c.text || c.replies.length > 0;
       if (conflicts.length && !opts.replace) {
-        // NEW (Round 14): a bottom sheet that SHOWS what changes: the earlier comment, its old choice crossed out -> the new one
+        // A bottom sheet that SHOWS what changes. CHANGED (Round 15): tags on top, the comment's text below (same order as a comment card)
         const W = RR.REPLACE;
         const preview = html`<div class="mt-3 flex flex-col gap-2">
           ${groups.map((g) => html`<div key=${g.comment.id} class="flex flex-col gap-2 rounded-xl bg-background p-3">
-            ${g.comment.text && html`<p class="clamp-2 wrap-any text-[14px] leading-relaxed">${g.comment.text}</p>`}
             ${g.items.map((cf) => html`<div key=${cf.pill.cat} class="flex min-w-0 flex-wrap items-center gap-1.5">
               <${TagBadge} tag=${cf.oldTag} size="sm" struck=${true} />
               <${Icon} name="arrow-right-long" class="text-[12px] text-muted" />
               <${TagBadge} tag=${cf.pill} size="sm" />
             </div>`)}
+            ${g.comment.text && html`<p class="clamp-2 wrap-any text-[14px] leading-relaxed">${g.comment.text}</p>`}
           </div>`)}
         </div>`;
+        // The gray line names what gets crossed out / removed, e.g. "Tu comentario anterior se queda; solo se tacha «Mateo»."
+        const names = (list) => RR.joinList(list.flatMap((g) => g.items.map((cf) => `«${RR.tagLabel(cf.oldTag)}»`)));
+        const kept = groups.filter((g) => hasWords(g.comment));
+        const dropped = groups.filter((g) => !hasWords(g.comment));
+        const note = [kept.length && W.keeps(names(kept)), dropped.length && W.removes(names(dropped))].filter(Boolean).join(' ');
         setDialog({
           sheet: true,
           title: W.title(RR.joinList(groups.flatMap((g) => g.items.map((cf) => RR.category(cf.pill.cat).about)))),
           extra: preview,
-          note: !move ? W.inPlace : groups.some((g) => hasWords(g.comment)) ? W.movedKeepsText : W.movedNoText,
+          note,
           actions: [
             { label: W.confirm, variant: 'primary', onClick: () => { setDialog(null); send({ ...opts, replace: true }); } },
             { label: W.cancel, variant: 'secondary', onClick: () => setDialog(null) },
@@ -445,20 +450,17 @@
       }
       let flash = null;
       groups.forEach(({ comment, items }) => {
-        const pillFor = (tg) => isLiveAsset(tg) && (items.find((cf) => cf.pill.cat === tg.cat) || {}).pill;
-        let tags;
-        if (!move) tags = comment.tags.map((tg) => (pillFor(tg) ? toTag(pillFor(tg)) : tg));                    // in place
-        else if (hasWords(comment)) tags = comment.tags.map((tg) => (pillFor(tg) ? { ...tg, replaced: true } : tg));   // keep, cross out
-        else tags = comment.tags.filter((tg) => !pillFor(tg));                                                   // remove
-        if (move && !hasWords(comment) && tags.length === 0) dispatch({ type: 'DELETE_COMMENT', key, id: comment.id });
-        else {
-          dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } });
-          if (!move && !flash) flash = comment.id;
+        const replaces = (tg) => isLiveAsset(tg) && items.some((cf) => cf.pill.cat === tg.cat);
+        if (hasWords(comment)) {
+          dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags: comment.tags.map((tg) => (replaces(tg) ? { ...tg, replaced: true } : tg)) } });   // keep, cross out
+        } else {
+          const tags = comment.tags.filter((tg) => !replaces(tg));                                                  // remove
+          if (tags.length === 0) dispatch({ type: 'DELETE_COMMENT', key, id: comment.id });
+          else dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } });
         }
       });
-      // "move": every staged choice goes on the new comment. "in place": only the ones that didn't replace anything.
-      const used = new Set(move ? [] : conflicts.map((c) => c.pill));
-      const rest = staged.filter((p) => !used.has(p)).map(toTag);
+      // Every staged choice goes on the new comment
+      const rest = staged.map(toTag);
       if (body || rest.length) {
         const id = RR.newId('c');
         dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest });
@@ -484,6 +486,8 @@
         const pending = html`<div class="mt-3 flex flex-col gap-2 rounded-xl bg-background p-3">
           ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" />`)}</div>`}
           ${text.trim() && html`<p class="wrap-any text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
+          ${/* NEW (Round 15): no text -> the same gray sentence a comment card shows, e.g. "Cambiar el personaje por Toño" */''}
+          ${!text.trim() && RR.swapSentence(staged) && html`<p class="wrap-any text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(staged)}</p>`}
         </div>`;
         /* CHANGED (Round 14): a bottom sheet instead of a centred dialog. "Seguir editando" is gone: tapping outside the
            sheet, dragging it down or the phone's Back key closes it and leaves everything as it was (the draft stays in

@@ -78,12 +78,11 @@ RR.REDO = {
    "about" is e.g. "la voz" or "la música y la voz". */
 RR.REPLACE = {
   title: (about) => `¿Cambiar ${about} otra vez?`,
-  // The new change has text: the new choice goes with the new comment; the old comment keeps its text
-  movedKeepsText: 'Tu comentario anterior se queda, con la elección anterior marcada como «Reemplazado». La nueva va con lo que acabas de escribir.',
-  // The new change has text, and the old one had only the choice (no text): the old choice is simply removed
-  movedNoText: 'La elección anterior se quita. La nueva va con lo que acabas de escribir.',
-  // The new change has no text: the old comment is updated
-  inPlace: 'Tu comentario anterior se queda; solo cambia la elección.',
+  // CHANGED (Round 15): the newest choice always goes on its own new comment. "names" is e.g. «Mateo» or «Mateo» y «Lucía».
+  // The earlier comment has text: it stays, only its old choice is crossed out
+  keeps: (names) => `Tu comentario anterior se queda; solo se tacha ${names}.`,
+  // The earlier comment had only the choice (no text): the old choice is removed
+  removes: (names) => `Se quita ${names} de tu comentario anterior.`,
   confirm: 'Reemplazar',
   cancel: 'Cancelar',
   replacedLabel: 'Reemplazado',   // shown on a crossed-out tag in a comment card
