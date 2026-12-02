@@ -218,6 +218,17 @@
   })();
 
   /* ---------- Video player ---------- */
+  /* NEW (Round 13): becomes true at the person's first tap or key press on the page.
+     Before that, no reel starts by itself (no autoplay when someone lands on the site). */
+  RR.userActed = false;
+  const markActed = () => {
+    RR.userActed = true;
+    document.removeEventListener('pointerdown', markActed, true);
+    document.removeEventListener('keydown', markActed, true);
+  };
+  document.addEventListener('pointerdown', markActed, true);
+  document.addEventListener('keydown', markActed, true);
+
   function Player({ video, videoRef, autoPlay, onSeen }) {
     const ref = useRef(null);
     const [playing, setPlaying] = useState(false);
@@ -232,8 +243,10 @@
     const watch = RR.useWatchTimer(!video.seen && !video.locked, onSeen);
 
     // After sliding to a new reel, start playing it ~500ms later
+    // CHANGED (Round 13): never on arrival. A reel only starts by itself once the person has tapped something
+    // on the page (RR.userActed, set below). Until then, the first reel waits for a tap on the video.
     useEffect(() => {
-      if (!autoPlay || prefs.paused) return;   // a manual pause is remembered
+      if (!autoPlay || prefs.paused || !RR.userActed) return;   // a manual pause is remembered
       const tm = setTimeout(() => {
         const v = ref.current; if (!v || RR.playerHold) return;   // NEW: never start under the summary sheet
         v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}); });

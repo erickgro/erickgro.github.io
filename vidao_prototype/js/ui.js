@@ -236,7 +236,9 @@
      the safe area is added for phones with a home indicator). Light style: dark text on white, with a dark button. */
   RR.Toast = function Toast({ toast, onAction }) {
     if (!toast) return null;
-    return html`<div class="pointer-events-none absolute inset-x-0 z-30 px-3" style=${{ bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))' }}>
+    /* CHANGED (Round 13): pinned to the bottom of the screen (12px gap + the phone's safe area), so it no longer covers
+       the video's timeline and buttons. Was 84px up, just above the action bar. */
+    return html`<div class="pointer-events-none absolute inset-x-0 z-30 px-3" style=${{ bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
       <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
         <p class="min-w-0 truncate text-[13px] font-medium">${toast.icon && html`<${Icon} name=${toast.icon} class="mr-1.5" />`}${toast.text}${toast.sub && html`<span class="font-normal text-background/60"> · ${toast.sub}</span>`}</p>
         ${toast.action ? html`<button type="button" onClick=${onAction} class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>` : html`<span class="w-2"></span>`}
