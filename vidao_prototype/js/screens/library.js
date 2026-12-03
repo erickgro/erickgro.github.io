@@ -130,6 +130,7 @@
      mode "carousel": thumbnails + "Elegir este personaje" button
      mode "single": one image only (opened from a comment badge) */
   RR.Lightbox = function Lightbox({ index: startIndex, mode, selectedId, hasEarlier = false, onChoose, onClose }) {
+    RR.usePauseVideos();   // NEW (v1.7): the preview covers the reel, so it pauses it (see ui.js)
     const [index, setIndex] = useState(startIndex);
     const thumbsRef = useRef(null);
     const item = RR.CHARACTERS[index];

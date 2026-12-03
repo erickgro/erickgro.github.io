@@ -10,6 +10,7 @@
   /* ---------- Side menu ---------- */
   function SideMenu({ onClose, onReset }) {
     RR.useBack(true, onClose);   // NEW: the phone's Back key closes the menu
+    RR.usePauseVideos();         // NEW (v1.7): the menu covers the reel, so it pauses it (see ui.js)
     const item = (icon, label, active, badge) => html`<button type="button" onClick=${onClose}
       class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}>
       <${Icon} name=${icon} class="w-5 text-muted" /><span class="flex-1">${label}</span>

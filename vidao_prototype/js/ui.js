@@ -181,9 +181,19 @@
       class="inline-flex h-6 items-center rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70">${RR.formatTime(time)}</button>`;
   };
 
+  /* ---------- NEW (v1.7): pause the reel when something covers it ----------
+     Any sheet, dialog, the character preview or the side menu pauses the video(s) on screen when it opens: its dark
+     backdrop covers the player (and tapping the backdrop closes the layer), so the person couldn't pause it themselves.
+     The video is NOT started again when the layer closes (the person taps play). This pause is not remembered as a
+     "manual pause", so the next reel still starts by itself as before. */
+  RR.usePauseVideos = () => {
+    useEffect(() => { document.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); }); }, []);
+  };
+
   /* ---------- Bottom sheet ---------- */
   RR.Sheet = function Sheet({ onClose, children, class: className = '', z = 'z-40' }) {
     RR.useBack(true, onClose);   // NEW: the phone's Back key closes the sheet
+    RR.usePauseVideos();         // NEW (v1.7): also covers the action sheets, which are built on this one
     return html`<div class=${RR.cx('absolute inset-0 flex flex-col justify-end', z)}>
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
       <div role="dialog" aria-modal="true"
@@ -264,6 +274,7 @@
      With 3 or more actions the buttons stack vertically, the first one on top. */
   RR.Dialog = function Dialog({ title, body, extra, actions, onClose }) {
     RR.useBack(true, onClose);   // NEW: the phone's Back key closes the dialog
+    RR.usePauseVideos();         // NEW (v1.7)
     const stacked = actions.length > 2;
     return html`<div class="absolute inset-0 z-50 flex items-center justify-center p-6">
       <div class="absolute inset-0 bg-black/70 fade-in" onClick=${onClose}></div>

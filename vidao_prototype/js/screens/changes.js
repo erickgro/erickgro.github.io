@@ -23,16 +23,24 @@
      - Editing a comment that has a time (e.g. 0:04): the time shows as a tag inside the text box, with an "x" to remove it.
      - The sheet never grows taller than the visible screen: the top part (comment being answered) scrolls,
        and the text box itself scrolls after 6 lines, so the button is always reachable. */
-  function EditSheet({ sheet, comment, onCancel, onSubmit }) {
+  /* CHANGED (v1.7): the time is no longer a removable tag inside the text box. Editing a comment shows the SAME
+     "En 0:08" checkbox as the main composer, bottom-left:
+       - the comment had a time  -> checked, showing that time; unchecking removes it, checking again brings it back
+       - the comment had no time -> unchecked, showing the moment of the reel when the sheet opened (the reel is paused
+         while the sheet is open, so that moment doesn't move while typing)
+     Replies have no time, so they have no checkbox. As in the main composer, a time is only saved with written text. */
+  function EditSheet({ sheet, comment, now, onCancel, onSubmit }) {
     const [val, setVal] = useState(sheet.text);
-    const [time, setTime] = useState(sheet.type === 'edit' ? comment.time : null);   // NEW: removable time tag
+    const isEdit = sheet.type === 'edit';
+    const [shownTime] = useState(() => (isEdit && comment.time != null ? comment.time : Math.floor(now || 0)));
+    const [tsOn, setTsOn] = useState(isEdit && comment.time != null);
     const ref = useRef(null);
     RR.useAutosize(ref, val, 144);
     useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
     const [defaultTitle, action] = { edit: ['Editando comentario', 'Guardar'], editReply: ['Editando respuesta', 'Guardar'], reply: ['Respondiendo', 'Enviar'] }[sheet.type];
     const title = sheet.title || defaultTitle;   // NEW (v1.2): e.g. "Editando comentario anterior" after a change
     const canSubmit = val.trim().length > 0 || (sheet.type === 'edit' && comment.tags.length > 0);
-    const showTags = sheet.type === 'edit' && (comment.tags.length > 0 || time != null);
+    const showTags = isEdit && comment.tags.length > 0;
     return html`<${RR.Sheet} onClose=${onCancel}>
       <div class="flex shrink-0 items-center justify-between gap-2 pb-1 pl-4 pr-2">
         <p class="text-[16px] font-semibold">${title}</p>
@@ -46,19 +54,19 @@
       <div class="shrink-0 px-4 pb-3 pt-1">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           ${showTags && html`<div class="flex flex-wrap gap-1.5 px-3 pt-3">
-            ${time != null && html`<span class="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg bg-surface-2 pl-2.5 pr-1 text-[13px] text-foreground">
-              <${Icon} name="clock" variant="regular" class="text-[11px] opacity-80" />
-              <span class="font-mono">${RR.formatTime(time)}</span>
-              <button type="button" aria-label="Quitar tiempo" onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTime(null)}
-                class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
-            </span>`}
             ${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} />`)}
           </div>`}
           <textarea ref=${ref} value=${val} rows="2" onChange=${(e) => setVal(e.target.value)}
             placeholder=${sheet.type === 'reply' ? RR.HINTS.reply : RR.HINTS.edit}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
-          <div class="flex justify-end px-2 pb-2">
-            <button type="button" disabled=${!canSubmit} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), time)}
+          <div class=${cx('flex items-center px-2 pb-2', isEdit ? 'justify-between' : 'justify-end')}>
+            ${isEdit && html`<button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
+              class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
+              <span class=${cx('inline-flex h-4 w-4 items-center justify-center rounded border', tsOn ? 'border-foreground bg-foreground text-background' : 'border-muted')}>
+                ${tsOn && html`<${Icon} name="check" class="text-[9px]" />`}</span>
+              En <span class="font-mono">${RR.formatTime(shownTime)}</span>
+            </button>`}
+            <button type="button" disabled=${!canSubmit} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), tsOn ? shownTime : null)}
               class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">${action}</button>
           </div>
         </div>
@@ -936,7 +944,7 @@
 
       ${debug && html`<pre class="pointer-events-none absolute bottom-[215px] left-1 z-[60] whitespace-pre-wrap rounded bg-black/80 p-1.5 font-mono text-[10px] leading-snug text-green-400">${dbg}</pre>`}
       ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
-      ${sheet && menuComment && html`<${EditSheet} sheet=${sheet} comment=${menuComment} onCancel=${() => setSheet(null)} onSubmit=${submitSheet} />`}
+      ${sheet && menuComment && html`<${EditSheet} sheet=${sheet} comment=${menuComment} now=${vRef.current ? vRef.current.currentTime : t} onCancel=${() => setSheet(null)} onSubmit=${submitSheet} />`}
       ${scriptView != null && html`<${RR.Sheet} onClose=${() => setScriptView(null)}>
         <div class="flex items-center justify-between px-4 pb-1">
           <p class="text-[16px] font-semibold">Guion editado</p>
