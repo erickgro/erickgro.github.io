@@ -96,12 +96,20 @@
      (white), number = background colour (black). More than 9 comments shows "+9". */
   /* CHANGED: muted={true} = same icon with a gray bubble (lighter), used next to the "Tus cambios" heading.
      (Replaces the outline version, which looked too heavy.) */
-  RR.CommentCount = function CommentCount({ n, muted = false, class: className = '' }) {
+  /* CHANGED (v1.6): outline=true draws the same bubble as a line (no fill, no number), e.g. on "Pedir cambios"
+     before there are any changes. It replaces the generic Font Awesome comment icon there. */
+  const BUBBLE = 'M4 0h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8.6l-3.4 2.8a.6.6 0 0 1-1-.46V13H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z';
+  RR.CommentCount = function CommentCount({ n, muted = false, outline = false, class: className = '' }) {
     const label = n > 9 ? '+9' : String(n);
     // Sizes and colours live in css/theme.css (".comment-count" and ".comment-count.is-muted")
+    if (outline) return html`<span class=${RR.cx('comment-count', muted && 'is-muted', className)} aria-hidden="true">
+      <svg viewBox="-0.8 -0.8 19.6 17.6">
+        <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d=${BUBBLE} />
+      </svg>
+    </span>`;
     return html`<span class=${RR.cx('comment-count', muted && 'is-muted', className)} aria-hidden="true">
       <svg viewBox="0 0 18 16">
-        <path fill="currentColor" d="M4 0h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8.6l-3.4 2.8a.6.6 0 0 1-1-.46V13H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" />
+        <path fill="currentColor" d=${BUBBLE} />
       </svg>
       <span class="comment-count-n">${label}</span>
     </span>`;

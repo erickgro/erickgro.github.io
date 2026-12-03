@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.5';
+RR.VERSION = 'v1.6';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -66,6 +66,10 @@ RR.SAVE_LABEL = 'Enviar cambio';
 /* NEW: short line above the element chips in "Pedir cambios" (was "Toca un elemento para comentar o cambiarlo:") */
 RR.CHIPS_LABEL = '¿Qué quieres cambiar?';
 
+/* NEW (v1.6): small badges in the Música / Voz / Personaje libraries (shown in capitals).
+   current = the item that is in the reel now (was "Actual"); chosen = a choice already sent in an earlier change */
+RR.BADGES = { current: 'En el reel', chosen: 'Elegido' };
+
 /* NEW: wording for "Rehacer por completo" (this used to be "Descartar"): the team makes the reel again entirely */
 RR.REDO = {
   title: '¿Rehacer este reel por completo?',
@@ -120,7 +124,7 @@ RR.SWAP_SENTENCE = {
 /* ["la música", "la voz", "el guion"] -> "la música, la voz y el guion" */
 RR.joinList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} y ${a[a.length - 1]}`);
 
-/* Music library. The first item is the track currently in the video ("Actual").
+/* Music library. The first item is the track currently in the video (badge "EN EL REEL").
    Only 2 music files were provided, so they're reused across the 5 slots. */
 RR.MUSIC = [
   { id: 'm1', name: 'Guitarra Tranquila', meta: 'Acústica, relajada', file: 'assets/music/1.mp3' },

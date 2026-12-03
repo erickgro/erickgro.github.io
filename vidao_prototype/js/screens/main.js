@@ -161,7 +161,8 @@
             <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             ${icon && html`<${StatusGlyph} ...${icon} />`}
             ${/* "new" dot: centred on the thumbnail's rounded top-right corner (its centre sits on the curve, 2.5px in from each edge) */''}
-            ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full bg-danger ring-2 ring-background" aria-label="Nuevo"></span>`}
+            ${/* CHANGED (v1.6): the border around the dot is 3px (was 2px), in the background colour */''}
+            ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full bg-danger" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
           </div>
           <span class=${cx('text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground' : 'text-muted')}>
             ${RR.DAY_SHORT[day]} ${week.dates[day]}</span>
@@ -367,7 +368,8 @@
         </button>`);
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
-        ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}>Ver cambios enviados (${n})<//>`}`);
+        ${/* CHANGED (v1.6): the count now sits in the comment bubble (same icon as "Ver cambios" and "Pedir cambios"); was "(N)" after the text */''}
+        ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
     }
     // State D: "rehacer por completo" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
     if (video.status === 'discarded') {
@@ -400,7 +402,8 @@
     return wrap(html`
       <button type="button" onClick=${onOpenChanges}
         class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
-        <${Icon} name="comment" variant="regular" /><span class="truncate">Pedir cambios</span>
+        ${/* CHANGED (v1.6): line version of the app's own comment bubble (was the Font Awesome comment icon) */''}
+        <${RR.CommentCount} n=${0} outline=${true} muted=${true} /><span class="truncate">Pedir cambios</span>
       </button>
       <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
         <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}

@@ -8,8 +8,9 @@
   const { html, cx, Icon, Button } = RR;
 
   /* CHANGED: badges are now in capitals with a little letter spacing (class "badge-caps" in css/theme.css) */
-  const ActualBadge = () => html`<span class="badge-caps shrink-0 rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Actual</span>`;
-  const SentBadge = () => html`<span class="badge-caps shrink-0 rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">Elegido</span>`;
+  /* CHANGED (v1.6): badge wording comes from RR.BADGES in data.js ("EN EL REEL", was "ACTUAL"; "ELEGIDO") */
+  const ActualBadge = () => html`<span class="badge-caps shrink-0 whitespace-nowrap rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">${RR.BADGES.current}</span>`;
+  const SentBadge = () => html`<span class="badge-caps shrink-0 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">${RR.BADGES.chosen}</span>`;
 
   /* Radio indicator: filled when selected */
   const Radio = ({ on, class: className = '' }) => html`<span aria-hidden="true"
@@ -71,7 +72,10 @@
             </button>
             <${Radio} on=${selected} class="pointer-events-none absolute right-2 top-2" />
             ${/* CHANGED: the ACTUAL / ELEGIDO badge now sits on the photo (top-left), so the name below gets the full width */''}
-            ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<span class="badge-caps pointer-events-none absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium text-white">${i === 0 ? 'Actual' : 'Elegido'}</span>`}
+            ${/* CHANGED (v1.6): "EN EL REEL" is longer than "ACTUAL", so on the grid the badge may wrap to 2 lines ("EN EL / REEL");
+                 its width stops before the round selector at the top-right, so the two never overlap on any phone */''}
+            ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<span class="badge-caps pointer-events-none absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white"
+              style=${{ maxWidth: 'calc(100% - 46px)' }}>${i === 0 ? RR.BADGES.current : RR.BADGES.chosen}</span>`}
             <button type="button" aria-label=${`Ver a ${c.name} en grande`} onClick=${() => onZoom(i)}
               class="absolute bottom-0 right-0 inline-flex h-11 w-11 items-center justify-center">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white"><${Icon} name="magnifying-glass-plus" class="text-[13px]" /></span>
@@ -112,8 +116,9 @@
   RR.LibraryPanel = function LibraryPanel({ cat, staged, logged, onToggleAsset, onZoom, onPreview, scriptText, scriptEdited, onEditScript }) {
     const playingId = RR.useAudioCurrent();
     const stagedSwap = staged.find((p) => p.cat === cat && p.kind === 'swap');
-    const selectedId = stagedSwap ? stagedSwap.assetId : null;
     const loggedId = logged[cat];
+    // CHANGED (v1.6): with no new pick, the choice already sent (ELEGIDO) shows as selected, not the item EN EL REEL
+    const selectedId = stagedSwap ? stagedSwap.assetId : (loggedId || null);
     return html`<div class="px-4 pb-4">
       ${(cat === 'musica' || cat === 'voz') && html`<${AudioList} cat=${cat} selectedId=${selectedId} loggedId=${loggedId} playingId=${playingId} onToggle=${onToggleAsset} onPreview=${onPreview} />`}
       ${cat === 'personaje' && html`<${CharacterGrid} selectedId=${selectedId} loggedId=${loggedId} onToggle=${onToggleAsset} onZoom=${onZoom} />`}
@@ -124,7 +129,7 @@
   /* ---------- Lightbox ----------
      mode "carousel": thumbnails + "Elegir este personaje" button
      mode "single": one image only (opened from a comment badge) */
-  RR.Lightbox = function Lightbox({ index: startIndex, mode, selectedId, onChoose, onClose }) {
+  RR.Lightbox = function Lightbox({ index: startIndex, mode, selectedId, hasEarlier = false, onChoose, onClose }) {
     const [index, setIndex] = useState(startIndex);
     const thumbsRef = useRef(null);
     const item = RR.CHARACTERS[index];
@@ -164,7 +169,7 @@
     }
     return html`<div class="absolute inset-0 z-50 flex flex-col bg-black fade-in" role="dialog" aria-modal="true" aria-label=${item.name}>
       <div class="flex items-center justify-between px-4 py-2">
-        <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="badge-caps ml-2 text-[12px] font-medium text-white/60">Actual</span>`}</p>
+        <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="badge-caps ml-2 text-[12px] font-medium text-white/60">${RR.BADGES.current}</span>`}</p>
         <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} class="text-white hover:bg-white/10" />
       </div>
       <div class="flex min-h-0 flex-1 select-none items-center justify-center px-4" style=${{ touchAction: 'none' }}
@@ -184,7 +189,8 @@
         </div>
         <div class="p-4">
           <${Button} class="w-full" disabled=${isSelected} onClick=${() => onChoose(item, index)}>
-            ${isSelected ? html`<${Icon} name="check" />${isCurrent ? 'Personaje actual' : 'Personaje elegido'}` : isCurrent ? 'Mantener personaje actual' : 'Elegir este personaje'}
+            ${/* CHANGED (v1.6): with a choice already sent, the character in the reel says "Volver al personaje actual" (it is a real change now) */''}
+            ${isSelected ? html`<${Icon} name="check" />${isCurrent ? 'Personaje actual' : 'Personaje elegido'}` : isCurrent ? (hasEarlier ? 'Volver al personaje actual' : 'Mantener personaje actual') : 'Elegir este personaje'}
           <//>
         </div>`}
       ${mode !== 'carousel' && html`<div class="h-6"></div>`}

@@ -41,7 +41,7 @@
       ${sheet.type === 'reply' && (comment.tags.length > 0 || comment.text) && html`
         <div class="min-h-0 shrink overflow-y-auto px-4 pb-2">
           ${comment.tags.length > 0 && html`<div class="flex flex-wrap gap-1.5">${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} size="sm" />`)}</div>`}
-          ${comment.text && html`<p class="wrap-any mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
+          ${comment.text && html`<p class="wrap-any whitespace-pre-line mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
         </div>`}
       <div class="shrink-0 px-4 pb-3 pt-1">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
@@ -401,12 +401,21 @@
       if (pill.kind === 'script') setStagedScript(null);
       setStaged((s) => s.filter((p) => p !== pill));
     };
-    const toggleAsset = (asset, index) => {
-      const cat = libCat || 'personaje';
+    /* CHANGED (v1.6): one rule for choosing in a library (list, grid and the big character preview).
+       The selected item always shows what the reel will use: the new pick if there is one, otherwise the choice
+       already sent (ELEGIDO), otherwise the item that is in the reel now (EN EL REEL).
+       - tapping that item, or the new pick again -> no new change (the new pick, if any, is removed)
+       - tapping any other item -> it becomes the new pick
+       FIX: picking the item already marked ELEGIDO used to create a second change for the same choice
+       ("En lugar de Valentina" under "→ Valentina"). Now it simply means "keep my earlier choice".
+       NEW: with an earlier choice, the item EN EL REEL can be picked to go back to it ("→ Sofía", "En lugar de Valentina"). */
+    const pickAsset = (cat, asset) => {
       const current = staged.find((p) => p.cat === cat && p.kind === 'swap');
-      if (index === 0 || (current && current.assetId === asset.id)) { if (current) unstageSwap(cat); return; }
+      const base = logged[cat] || RR.libraryFor(cat)[0].id;   // what the reel uses without a new pick
+      if (asset.id === base || (current && current.assetId === asset.id)) { if (current) unstageSwap(cat); return; }
       upsertPill({ kind: 'swap', cat, assetId: asset.id });
     };
+    const toggleAsset = (asset) => pickAsset(libCat || 'personaje', asset);
 
     /* ----- Chips & typing ----- */
     const closeLibrary = () => setLibCat(null);
@@ -473,7 +482,7 @@
               <${Icon} name="arrow-right-long" class="text-[12px] text-muted" />
               <${TagBadge} tag=${cf.pill} size="sm" />
             </div>`)}
-            ${g.comment.text && html`<p class="clamp-2 wrap-any text-[14px] leading-relaxed">${g.comment.text}</p>`}
+            ${g.comment.text && html`<p class="clamp-2 wrap-any whitespace-pre-line text-[14px] leading-relaxed">${g.comment.text}</p>`}
           </div>`)}
         </div>`;
         /* CHANGED (v1.1): no gray explanation line; the buttons say what happens instead.
@@ -564,7 +573,7 @@
           ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" staged=${true} />`)}</div>`}
           ${/* NEW (v1.4): "Enviar y salir" no longer opens a second sheet; this line says what gets replaced instead */''}
           ${undoMode && aheadLines(conflictsNow, '')}
-          ${text.trim() && html`<p class="wrap-any text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
+          ${text.trim() && html`<p class="wrap-any whitespace-pre-line text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
           ${/* NEW (Round 15): no text -> the same gray sentence a comment card shows, e.g. "Cambiar el personaje por Toño" */''}
           ${!text.trim() && RR.swapSentence(staged) && html`<p class="wrap-any text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(staged)}</p>`}
         </div>`;
@@ -766,6 +775,7 @@
 
     /* Mode 2A — one comment card */
     const hasHead = (c) => c.tags.length > 0 || c.time != null;   // NEW (v1.5): does the card have tags or a time for its top row?
+    /* FIX (v1.6): line breaks typed in the text box now show on cards, replies and previews ("whitespace-pre-line" on those texts) */
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
       return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
@@ -778,7 +788,7 @@
                 ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
                 ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
               </div>`
-            : html`<p class="wrap-any min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
+            : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
           <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
           ${!readOnly && html`<div class="relative -mr-2 -mt-2.5">
             <${IconButton} icon="ellipsis-vertical" label="Opciones del comentario" onClick=${(e) => openMenu(e, c.id)} size="h-10 w-10" />
@@ -789,7 +799,7 @@
             ]} />`}
           </div>`}
         </div>
-        ${hasHead(c) && c.text && html`<p class="wrap-any mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
+        ${hasHead(c) && c.text && html`<p class="wrap-any whitespace-pre-line mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
         ${/* NEW: no written comment -> say the replacement in words (gray italic, so it doesn't read as Marco's own text).
              Generated from the tags, never put into the edit box. Wording: RR.SWAP_SENTENCE in data.js. */''}
         ${!c.text && RR.swapSentence(c.tags) && html`<p class="wrap-any mt-1 text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(c.tags)}</p>`}
@@ -799,7 +809,7 @@
             // CHANGED (v1.5): no author name on replies either; the reply text sits on the same row as its time and "..." menu
             return html`<div key=${r.id}>
               <div class="flex items-start gap-2">
-                <p class="wrap-any min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
+                <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
                 <span class="whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
                 ${!readOnly && html`<div class="relative -mr-2" style=${{ marginTop: -7 }}>
                   <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c.id, r.id)} size="h-9 w-9" />
@@ -935,7 +945,7 @@
         <p class="overflow-y-auto whitespace-pre-line px-4 pb-4 text-[14px] leading-relaxed text-muted">${scriptView}</p>
       <//>`}
       ${lightbox && html`<${RR.Lightbox} index=${lightbox.index} mode=${lightbox.mode}
-        selectedId=${stagedChar ? stagedChar.assetId : null}
+        selectedId=${stagedChar ? stagedChar.assetId : (logged.personaje || null)} hasEarlier=${!!logged.personaje}
         onClose=${() => setLightbox(null)}
         onChoose=${(item, i) => { setLibCat('personaje'); toggleAssetFor('personaje', item, i); setLightbox(null); setScrollToAsset(item.id); }} />`}
       ${/* CHANGED (Round 14): "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
@@ -944,10 +954,6 @@
         : html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`)}
     </div>`;
 
-    function toggleAssetFor(cat, asset, index) {
-      const current = staged.find((p) => p.cat === cat && p.kind === 'swap');
-      if (index === 0) { if (current) unstageSwap(cat); return; }
-      upsertPill({ kind: 'swap', cat, assetId: asset.id });
-    }
+    function toggleAssetFor(cat, asset) { pickAsset(cat, asset); }   // CHANGED (v1.6): same rule as the library (see pickAsset)
   };
 })();
