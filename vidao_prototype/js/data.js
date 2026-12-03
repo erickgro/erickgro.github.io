@@ -7,14 +7,14 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.4';
+RR.VERSION = 'v1.5';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
    the build step fills window.RR_EMBED with embedded copies of the media. */
 RR.src = (path) => (window.RR_EMBED && window.RR_EMBED[path]) || path;
 
-RR.USER_NAME = 'Marco';            // name shown on the client's comments
+RR.USER_NAME = 'Marco';            // client's name (CHANGED v1.5: no longer shown on their own comment cards and replies)
 RR.DESIGN_NOTIFICATIONS = 3;       // badge on "Diseño" in the side menu
 
 RR.DAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -93,8 +93,9 @@ RR.REPLACE = {
   editTitle: 'Editando comentario anterior',      // title of the edit sheet opened by "Cambiar y editar comentario"
   replacedLabel: 'Anterior',      // CHANGED (v1.2, was "Reemplazado"): shown after a crossed-out choice on a comment card
   // NEW (v1.4), used when RR.REPLACE_MODE is 'undo' (see below):
-  ahead: (name) => `Reemplaza tu elección anterior: ${name}`,   // gray line under a tag in the text box, before sending
-  aheadScript: 'Reemplaza tu edición anterior del guion',        // same, for the edited script
+  // CHANGED (v1.5, was "Reemplaza tu elección anterior: …"): reads as a continuation of the tag above it ("→ Rodrigo")
+  ahead: (name) => `En lugar de ${name}`,                      // gray line under a tag in the text box, before sending
+  aheadScript: 'En lugar de tu edición anterior del guion',      // same, for the edited script
   done: (oldName, newName) => `Se cambió ${oldName} por ${newName}`,   // toast after sending, e.g. "Se cambió Mateo por Toño"
   doneScript: 'Se reemplazó tu edición del guion',                // toast, edited script
   doneMany: (n) => `Se cambiaron ${n} elecciones anteriores`,     // toast, several at once (rare)

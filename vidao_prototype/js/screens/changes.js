@@ -138,9 +138,11 @@
       return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
     }).filter(Boolean);
     const aheadText = (cf) => (cf.pill.kind === 'script' ? RR.REPLACE.aheadScript : RR.REPLACE.ahead(RR.tagLabel(cf.oldTag)));
+    /* CHANGED (v1.5): the line starts with the element's own icon (person, music note…) instead of the ⇄ arrows,
+       so with two waiting tags it's clear which one each line belongs to. Wording: RR.REPLACE.ahead ("En lugar de Ximena"). */
     const aheadLines = (list, cls = 'px-3 pt-2') => list.length > 0 && html`<div class=${cx('flex flex-col gap-1', cls)}>
       ${list.map((cf) => html`<p key=${cf.pill.cat} class="flex items-start gap-1.5 text-[13px] leading-snug text-muted">
-        <span class="shrink-0 text-[10px]" style=${{ marginTop: 3 }}><${Icon} name="arrow-right-arrow-left" /></span><span class="min-w-0 wrap-any">${aheadText(cf)}</span></p>`)}
+        <span class="inline-flex shrink-0 justify-center text-[11px]" style=${{ marginTop: 2, width: 12 }}><${Icon} name=${RR.category(cf.pill.cat).icon} /></span><span class="min-w-0 wrap-any">${aheadText(cf)}</span></p>`)}
     </div>`;
     // Keyboard layout (list / library step aside). It follows the REAL visible area (kbVisible, defined just below),
     // not just the tap on the text box, so the screen never gets rearranged before the keyboard has actually
@@ -184,6 +186,7 @@
     // Shown only when there are comments AND the list is hidden (keyboard open or a library open).
     const showCommentsBtn = (hideWorkspace || libVisible) && comments.length > 0;
     const chipRowRef = useRef(null);
+    const dockRef = useRef(null);   // NEW (v1.5): the chips panel above the composer (now outside the scrolling list)
     RR.useChipPeek(chipRowRef);
 
     /* NEW: the chip row keeps its sideways scroll position.
@@ -334,11 +337,17 @@
     }, [flashId]);
 
     // After choosing in the lightbox, bring that card into view in the grid
+    // CHANGED (v1.5): scrollToAsset can be { id, pop: true } (tapping a tag in the text box): the item also gets a small "pop"
     useEffect(() => {
       if (!scrollToAsset) return;
+      const id = scrollToAsset.id || scrollToAsset;
       const tm = setTimeout(() => {
-        const el = scrollRef.current && scrollRef.current.querySelector(`[data-asset="${scrollToAsset}"]`);
-        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        const el = scrollRef.current && scrollRef.current.querySelector(`[data-asset="${id}"]`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          // the pop waits until the scroll has (mostly) finished, so it's seen
+          if (scrollToAsset.pop) setTimeout(() => { el.classList.remove('lib-pop'); void el.offsetWidth; el.classList.add('lib-pop'); setTimeout(() => el.classList.remove('lib-pop'), 600); }, 320);
+        }
         setScrollToAsset(null);
       }, 60);
       return () => clearTimeout(tm);
@@ -409,6 +418,18 @@
       if (text.trim()) addCatPill(cat);
       if (focused && inputRef.current) inputRef.current.blur();
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    };
+    /* NEW (v1.5): tapping a tag in the text box (not its "x") takes you to that element:
+       - a choice (e.g. "→ Rodrigo")  -> opens its library, scrolls to the chosen item and gives it a small "pop"
+       - a topic tag (e.g. "Música")  -> opens its library at the top
+       - "Guion editado"              -> reopens the script editor with the edited text
+       The keyboard closes, as when tapping a chip. */
+    const openFromTag = (p) => {
+      if (inputRef.current) inputRef.current.blur();
+      if (p.kind === 'script') { setLibCat(null); setScriptEdit({ target: 'stage', text: latestScript }); return; }
+      setLibCat(p.cat);
+      if (p.kind === 'swap') setScrollToAsset({ id: p.assetId, pop: true });
+      else if (scrollRef.current) scrollRef.current.scrollTop = 0;
     };
     const onType = (val) => {
       setText(val);
@@ -586,7 +607,9 @@
     const openMenu = (e, commentId, replyId) => {
       const r = e.currentTarget.getBoundingClientRect();           // the "..." button
       const area = scrollRef.current.getBoundingClientRect();      // top edge = bottom of the video
-      const floor = composerRef.current ? composerRef.current.getBoundingClientRect().top : area.bottom;   // top of the composer
+      // CHANGED (v1.5): the chips now sit outside the list, so the menu stays above the whole bottom panel (chips + composer)
+      const floorEl = dockRef.current || composerRef.current;
+      const floor = floorEl ? floorEl.getBoundingClientRect().top : area.bottom;
       const h = (replyId ? 2 : 3) * MENU_ITEM_H + 10;               // menu height (rows + padding + border)
       let top = r.bottom + 4;                                       // preferred: just below the button
       if (top + h > floor) top = r.top - h - 4;                     // no room below: open upwards
@@ -604,8 +627,9 @@
       setMenu(null);
       // CHANGED (v1.4): deleting a comment can bring an earlier card back (see restorePrev), so it isn't the "last" one then
       const last = !r && comments.length === 1 && !c.tags.some((tg) => tg.prev && !tg.replaced && !tg.prev.kept);
+      // CHANGED (v1.5): the whole card is a "cambio" (like "Tus cambios" / "Enviar cambio"); "comentario" is only its written text
       setDialog({
-        title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este comentario?',
+        title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este cambio?',
         body: last ? 'Es el único cambio de este reel, así que volverá a quedar pendiente.' : 'No podrás recuperarlo.',
         actions: [
           { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
@@ -709,8 +733,10 @@
        darkest colour so they stand out. The chips shown on top of an open library are not part of the dock.
        CHANGED (Round 11): only the text box stays dark (recessed = "type here"); the chips are now raised (see .rr-chip). */
     const DOCK_TOP = { borderTop: '1px solid rgb(var(--border))', boxShadow: '0 -10px 24px -6px rgba(0,0,0,0.6)' };
-    const chips = (position) => html`<div style=${position === 'bottom' ? DOCK_TOP : null}
-      class=${cx('px-4', position === 'top' ? 'bg-background border-b border-border py-2' : 'sticky bottom-0 z-[5] rounded-t-2xl bg-surface pb-2 pt-3', hideWorkspace && 'pb-2 pt-2')}>
+    /* CHANGED (v1.5): the chips are no longer inside the scrolling area (they used to be stuck to its top or bottom edge),
+       so its scrollbar now starts below the chips (library) or stops above them (comments) instead of running through them. */
+    const chips = (position) => html`<div ref=${position === 'bottom' ? dockRef : null} style=${position === 'bottom' ? DOCK_TOP : null}
+      class=${cx('relative z-[5] shrink-0 px-4', position === 'top' ? 'bg-background border-b border-border py-2' : 'rounded-t-2xl bg-surface pb-2 pt-3', hideWorkspace && 'pb-2 pt-2')}>
       ${position === 'bottom' && !hideWorkspace && html`<p class="mb-2 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>`}
       <div class="flex items-center">
         ${showCommentsBtn && html`
@@ -739,16 +765,20 @@
     </div>`;
 
     /* Mode 2A — one comment card */
+    const hasHead = (c) => c.tags.length > 0 || c.time != null;   // NEW (v1.5): does the card have tags or a time for its top row?
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
       return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
         ${/* CHANGED (v1.4): no outline around the card (was "border border-border"); the lighter fill is enough */''}
+        ${/* CHANGED (v1.5): no author name ("Marco") on the client's own cards: the card now starts with the change itself
+             (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
         <div class="flex items-start gap-2">
-          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <p class="mr-0.5 text-[15px] font-semibold">${RR.USER_NAME}</p>
-            ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
-            ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
-          </div>
+          ${hasHead(c)
+            ? html`<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
+                ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
+              </div>`
+            : html`<p class="wrap-any min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
           <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
           ${!readOnly && html`<div class="relative -mr-2 -mt-2.5">
             <${IconButton} icon="ellipsis-vertical" label="Opciones del comentario" onClick=${(e) => openMenu(e, c.id)} size="h-10 w-10" />
@@ -759,18 +789,19 @@
             ]} />`}
           </div>`}
         </div>
-        ${c.text && html`<p class="wrap-any mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
+        ${hasHead(c) && c.text && html`<p class="wrap-any mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
         ${/* NEW: no written comment -> say the replacement in words (gray italic, so it doesn't read as Marco's own text).
              Generated from the tags, never put into the edit box. Wording: RR.SWAP_SENTENCE in data.js. */''}
         ${!c.text && RR.swapSentence(c.tags) && html`<p class="wrap-any mt-1 text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(c.tags)}</p>`}
         ${c.replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
           ${c.replies.map((r) => {
             const rOpen = menu && menu.replyId === r.id;
+            // CHANGED (v1.5): no author name on replies either; the reply text sits on the same row as its time and "..." menu
             return html`<div key=${r.id}>
-              <div class="flex items-center gap-2">
-                <p class="flex-1 text-[14px] font-semibold">${RR.USER_NAME}</p>
-                <span class="text-[13px] text-muted">${RR.timeAgo(r.createdAt)}</span>
-                ${!readOnly && html`<div class="relative -mr-2">
+              <div class="flex items-start gap-2">
+                <p class="wrap-any min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
+                <span class="whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
+                ${!readOnly && html`<div class="relative -mr-2" style=${{ marginTop: -7 }}>
                   <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c.id, r.id)} size="h-9 w-9" />
                   ${rOpen && html`<${CardMenu} pos=${menu} items=${[
                     { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setSheet({ type: 'editReply', commentId: c.id, replyId: r.id, text: r.text }); } },
@@ -778,7 +809,6 @@
                   ]} />`}
                 </div>`}
               </div>
-              <p class="wrap-any text-[14px] leading-relaxed">${r.text}</p>
             </div>`;
           })}
         </div>`}
@@ -801,10 +831,8 @@
     if (scriptEdit) {
       middle = html`<${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} />`;
     } else if (libVisible) {
+      // CHANGED (v1.5): the chips row is drawn above the scrolling area (see "chipsAbove" in the layout below), not inside it
       middle = html`
-        <div class="sticky top-0 z-[5] bg-background">
-          ${chips('top')}
-        </div>
         <div class="pt-2 drawer-in">
           <${RR.LibraryPanel} cat=${libCat} staged=${staged} logged=${logged}
             onToggleAsset=${toggleAsset} onPreview=${preview}
@@ -816,10 +844,11 @@
       // Mode 2A. While the keyboard is open the list is replaced by the round comments button on the video.
       middle = html`
         ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in">${header}</div>`}
-        ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${comments.map(card)}</div>`}
-        <div class="flex-1"></div>
-        ${!readOnly && chips('bottom')}`;
+        ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${comments.map(card)}</div>`}`;
+      // CHANGED (v1.5): the chips panel is drawn below the scrolling area (see "chipsBelow" in the layout below), not inside it
     }
+    const chipsAbove = libVisible ? chips('top') : null;
+    const chipsBelow = !libVisible && !scriptEdit && !readOnly ? chips('bottom') : null;
 
     /* Zone 4 — composer */
     /* Text box hint changes with what's staged (see RR.HINTS in data.js) */
@@ -852,7 +881,8 @@
           <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
-              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
+              ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
+              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}
             ${/* NEW (v1.4): says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
             ${undoMode && aheadLines(conflictsNow)}
@@ -887,9 +917,11 @@
 
     return html`<div ref=${rootRef} style=${{ paddingTop: padTop }} class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
       ${zone1}
+      ${chipsAbove}
       <div ref=${scrollRef} onScroll=${(e) => { if (!hideWorkspace && !libVisible && !scriptEdit) savedScroll.current = e.target.scrollTop; }}
         class=${cx('relative flex min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain',
           (libVisible || scriptEdit) ? 'flex-1' : (hideWorkspace || fillMode) ? 'shrink-0' : 'shrink')}>${middle}</div>
+      ${chipsBelow}
       ${zone4}
 
       ${debug && html`<pre class="pointer-events-none absolute bottom-[215px] left-1 z-[60] whitespace-pre-wrap rounded bg-black/80 p-1.5 font-mono text-[10px] leading-snug text-green-400">${dbg}</pre>`}

@@ -151,6 +151,14 @@
       <span class="rr-tag-name min-w-0 truncate" style=${size === 'sm' ? null : { maxWidth: 240 }}>${RR.tagLabel(tag)}</span>
       ${tag.replaced && html`<span class="shrink-0 text-muted">${RR.REPLACE.replacedLabel}</span>`}`;
     const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg text-foreground shrink-0', staged ? 'rr-tag-staged' : 'bg-surface-2', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop', (struck || tag.replaced) && 'rr-tag-replaced');
+    /* NEW (v1.5): a tag can be tappable AND removable (tags waiting in the text box): the name opens the element,
+       the "x" removes the tag. Two separate buttons side by side. */
+    if (onClick && onRemove) return html`<span class=${base}>
+      <button type="button" aria-label=${`Abrir ${cat.label}: ${RR.tagLabel(tag)}`} onMouseDown=${(e) => e.preventDefault()} onClick=${onClick}
+        class="inline-flex h-full min-w-0 items-center gap-1.5">${content}</button>
+      <button type="button" aria-label="Quitar etiqueta" onClick=${onRemove}
+        class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
+    </span>`;
     if (onClick) return html`<button type="button" class=${RR.cx(base, 'hover:bg-surface-2/70')} onClick=${onClick}>${content}</button>`;
     return html`<span class=${base}>
       ${content}

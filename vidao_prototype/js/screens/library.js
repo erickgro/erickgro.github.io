@@ -26,7 +26,8 @@
       ${items.map((a, i) => {
         const selected = selectedId ? selectedId === a.id : i === 0;
         const playing = playingId === a.id;
-        return html`<div key=${a.id} role="button" tabIndex="0" aria-label=${`${playing ? 'Detener' : 'Escuchar'} ${a.name}`}
+        // CHANGED (v1.5): data-asset lets a tapped tag in the text box scroll to this row
+        return html`<div key=${a.id} data-asset=${a.id} style=${{ scrollMarginTop: 8 }} role="button" tabIndex="0" aria-label=${`${playing ? 'Detener' : 'Escuchar'} ${a.name}`}
           onClick=${() => onPreview(a)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPreview(a))}
           class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-1 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
           <span aria-hidden="true"
@@ -61,7 +62,8 @@
     return html`<div ref=${gridRef} class="grid grid-cols-3 gap-x-2.5 gap-y-4">
       ${RR.CHARACTERS.map((c, i) => {
         const selected = selectedId ? selectedId === c.id : i === 0;
-        return html`<div key=${c.id} data-asset=${c.id} class="min-w-0 scroll-mt-16">
+        // CHANGED (v1.5): small scroll margin (was scroll-mt-16, for chips that used to sit on top of the grid)
+        return html`<div key=${c.id} data-asset=${c.id} class="min-w-0" style=${{ scrollMarginTop: 8 }}>
           <div class="relative">
             <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir a ${c.name}`} onClick=${() => onToggle(c, i)}
               class=${cx('peek-img block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'rr-sel-ring' : '')}>

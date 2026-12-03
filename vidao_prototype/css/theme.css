@@ -144,6 +144,8 @@ html, body {
   100% { transform: scale(1);   background-color: rgb(var(--surface-2)); }
 }
 .pill-pop { animation: rr-pop-pill 380ms cubic-bezier(.2,.8,.2,1); }
+/* NEW (v1.5): library item reached by tapping its tag in the text box (same pop as a comment card, without the flash) */
+.lib-pop { animation: rr-pop-card 420ms cubic-bezier(.2,.8,.2,1); }
 @keyframes rr-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .slide-up { animation: rr-up 220ms cubic-bezier(.2,.8,.2,1); }
 @keyframes rr-left { from { transform: translateX(-100%); } to { transform: translateX(0); } }
@@ -162,7 +164,7 @@ html, body {
 .drawer-in { animation: rr-drawer 220ms cubic-bezier(.2,.8,.2,1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .flash, .flash-pop, .pill-pop, .toast-in, .slide-up, .slide-right, .fade-in, .drawer-in, .reel-from-right, .reel-from-left { animation: none; }
+  .flash, .flash-pop, .pill-pop, .lib-pop, .toast-in, .slide-up, .slide-right, .fade-in, .drawer-in, .reel-from-right, .reel-from-left { animation: none; }
 }
 
 /* Visible keyboard focus everywhere */
