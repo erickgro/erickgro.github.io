@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.3';
+RR.VERSION = 'v1.4';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -53,7 +53,7 @@ RR.CATEGORIES = [
 /* Text box hints (placeholders) in the "Pedir cambios" composer.
    Hints never end in "..." so they all read the same way. */
 RR.HINTS = {
-  default: 'Describe qué quieres cambiar del reel',                        // nothing staged, no library open
+  default: 'Escribe tu comentario',   // CHANGED (v1.4, was 'Describe qué quieres cambiar del reel'): nothing staged, no library open
   noteAbout: (about) => `Escribe tu comentario sobre ${about}`,           // one topic tag, e.g. "...sobre la música"
   noteAboutMany: (abouts) => `Escribe tu comentario sobre ${RR.joinList(abouts)}`,   // e.g. "...sobre la música y la voz"
   swapReady: (newAbout) => `Comenta ${newAbout} (opcional)`,              // one replacement picked, e.g. "Comenta la nueva voz (opcional)"
@@ -92,7 +92,21 @@ RR.REPLACE = {
   confirm: 'Cambiar',                             // the earlier comment had no text (its old choice is just removed)
   editTitle: 'Editando comentario anterior',      // title of the edit sheet opened by "Cambiar y editar comentario"
   replacedLabel: 'Anterior',      // CHANGED (v1.2, was "Reemplazado"): shown after a crossed-out choice on a comment card
+  // NEW (v1.4), used when RR.REPLACE_MODE is 'undo' (see below):
+  ahead: (name) => `Reemplaza tu elección anterior: ${name}`,   // gray line under a tag in the text box, before sending
+  aheadScript: 'Reemplaza tu edición anterior del guion',        // same, for the edited script
+  done: (oldName, newName) => `Se cambió ${oldName} por ${newName}`,   // toast after sending, e.g. "Se cambió Mateo por Toño"
+  doneScript: 'Se reemplazó tu edición del guion',                // toast, edited script
+  doneMany: (n) => `Se cambiaron ${n} elecciones anteriores`,     // toast, several at once (rare)
+  undo: 'Deshacer',                                               // toast button
 };
+
+/* NEW (v1.4): what happens when a new change replaces an earlier choice (e.g. a second character for the same reel).
+   'undo'  = (current) no question. A gray line under the tag says what will be replaced; after sending, the earlier
+             card is highlighted and a toast offers "Deshacer".
+   'sheet' = the v1.3 behaviour: a "¿Cambiar … otra vez?" bottom sheet asks first.
+   To go back to the v1.3 behaviour, change 'undo' to 'sheet' below. Nothing else needs to change. */
+RR.REPLACE_MODE = 'undo';
 
 /* Sentence shown (gray, italic) on a comment card that has a replacement but no written comment, e.g.
    "Cambiar la voz por Valeria y la música por Ritmo Urbano". Edit the words between the backticks/quotes. */

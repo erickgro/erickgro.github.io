@@ -109,8 +109,18 @@
       // "discarded" = the team redoes the reel from scratch. NEW: keeps the optional reason (redoReason).
       case 'DISCARD': return patchVideo(state, a.key, (v) => ({ ...v, discarded: true, redoReason: a.reason || '' }));
       case 'RESTORE': return patchVideo(state, a.key, (v) => ({ ...v, discarded: false, redoReason: '' }));
-      case 'ADD_COMMENT':
-        return patchVideo(state, a.key, (v) => ({ ...v, comments: [...v.comments, { id: a.id || newId('c'), text: a.text, time: a.time, tags: a.tags, createdAt: Date.now(), replies: [] }] }));
+      case 'ADD_COMMENT': {
+        // CHANGED (v1.4): a comment can be put back with its original date (createdAt); it then goes back to its place in the list
+        const c = { id: a.id || newId('c'), text: a.text, time: a.time, tags: a.tags, createdAt: a.createdAt || Date.now(), replies: [] };
+        return patchVideo(state, a.key, (v) => {
+          if (!a.createdAt) return { ...v, comments: [...v.comments, c] };
+          const i = v.comments.findIndex((x) => x.createdAt > c.createdAt);
+          const list = [...v.comments]; list.splice(i < 0 ? list.length : i, 0, c);
+          return { ...v, comments: list };
+        });
+      }
+      // NEW (v1.4): "Deshacer" after a replacement puts the comments and the script back exactly as they were
+      case 'RESTORE_COMMENTS': return patchVideo(state, a.key, (v) => ({ ...v, comments: a.comments, script: a.script }));
       case 'UPDATE_COMMENT':
         return patchVideo(state, a.key, (v) => patchComment(v, a.id, (c) => ({ ...c, ...a.changes })));
       case 'DELETE_COMMENT':

@@ -109,6 +109,13 @@ html, body {
 .rr-tag-replaced .rr-tag-name { text-decoration: line-through; }
 .rr-radio-on { background: rgb(var(--selected)); border-color: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
 
+/* NEW (v1.4): a tag waiting in the text box (chosen, not sent yet). A faint tint of the accent colour plus a thin
+   accent outline; icon and arrow in the accent, the name stays white for easy reading. Never a solid fill, so
+   "Enviar cambio" stays the only filled element. Follows --selected (and so --primary) automatically.
+   Make it stronger or weaker by changing the two numbers after the "/" (.16 = 16% tint, .45 = 45% outline). */
+.rr-tag-staged { background: rgb(var(--selected) / .16); box-shadow: inset 0 0 0 1px rgb(var(--selected) / .45); }
+.rr-tag-accent { color: rgb(var(--selected)); }
+
 /* NEW: text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 

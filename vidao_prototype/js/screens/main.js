@@ -90,9 +90,11 @@
       { t: 'rect', a: { x: 3, y: 11, width: 18, height: 11, rx: 2 }, m: 'fill', c: WHITE },
       { t: 'path', a: { d: 'M12 15.5v3' }, m: 'cut', c: BG, w: 2.2, halo: false },
     ],
-    /* NEW: "por revisar" (only used in the summary sheet; thumbnails show no icon for it): an empty gray ring */
+    /* "por revisar" (only used in the summary sheet; thumbnails show no icon for it).
+       CHANGED (v1.4): a neutral clock (was an empty gray ring) */
     pending: [
-      { t: 'circle', a: { cx: 12, cy: 12, r: 9 }, m: 'stroke', c: GRAY, w: 2.4 },
+      { t: 'circle', a: { cx: 12, cy: 12, r: 9 }, m: 'stroke', c: GRAY, w: 2.2 },
+      { t: 'path', a: { d: 'M12 7.5V12l3 2' }, m: 'stroke', c: GRAY, w: 2.2 },
     ],
   };
 

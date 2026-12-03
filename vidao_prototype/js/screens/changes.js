@@ -115,7 +115,13 @@
     const [scriptView, setScriptView] = useState(null);
     const [flashId, setFlashId] = useState(null);
     const [scrollToAsset, setScrollToAsset] = useState(null);
+    const [flashExtra, setFlashExtra] = useState([]);   // NEW (v1.4): earlier cards highlighted together with the new one
     const scrollRef = useRef(null);
+    /* NEW (v1.4): toast shown just above the text box ("Se cambió Mateo por Toño · Deshacer") */
+    const [toast, setToast] = useState(null);
+    const toastTimer = useRef(null);
+    const showToast = (tt) => { clearTimeout(toastTimer.current); setToast({ ...tt, id: Date.now() }); toastTimer.current = setTimeout(() => setToast(null), 6000); };
+    useEffect(() => () => clearTimeout(toastTimer.current), []);
 
     /* ----- Derived ----- */
     const logged = {};
@@ -124,6 +130,18 @@
     const dirty = text.trim().length > 0 || staged.length > 0;
     // Saving needs text or a real replacement; category tags alone aren't enough
     const canSend = text.trim().length > 0 || staged.some((p) => p.kind === 'swap' || p.kind === 'script');
+    /* NEW (v1.4): which staged choices replace an earlier one still in force (one per element per reel).
+       Worked out on every redraw so the text box, the "leave" sheet and Send all agree. */
+    const undoMode = RR.REPLACE_MODE !== 'sheet';
+    const conflictsNow = staged.filter(isAssetPill).map((pill) => {
+      const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isLiveAsset(tg)));
+      return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
+    }).filter(Boolean);
+    const aheadText = (cf) => (cf.pill.kind === 'script' ? RR.REPLACE.aheadScript : RR.REPLACE.ahead(RR.tagLabel(cf.oldTag)));
+    const aheadLines = (list, cls = 'px-3 pt-2') => list.length > 0 && html`<div class=${cx('flex flex-col gap-1', cls)}>
+      ${list.map((cf) => html`<p key=${cf.pill.cat} class="flex items-start gap-1.5 text-[13px] leading-snug text-muted">
+        <span class="shrink-0 text-[10px]" style=${{ marginTop: 3 }}><${Icon} name="arrow-right-arrow-left" /></span><span class="min-w-0 wrap-any">${aheadText(cf)}</span></p>`)}
+    </div>`;
     // Keyboard layout (list / library step aside). It follows the REAL visible area (kbVisible, defined just below),
     // not just the tap on the text box, so the screen never gets rearranged before the keyboard has actually
     // changed the screen size (that mismatch made the video stretch for a moment). See "Keyboard handling".
@@ -276,6 +294,8 @@
     }, [staged]);
 
     /* ----- Effects ----- */
+    // NEW (v1.4): once a new draft starts, "Deshacer" would overwrite it, so the undo toast goes away
+    useEffect(() => { if (dirty && toast && toast.undo) setToast(null); }, [dirty]);
     useEffect(() => () => RR.audio.stop(), []);
     useEffect(() => { RR.audio.stop(); }, [libCat]);
     // When a music preview ends, give the video its sound back
@@ -301,13 +321,15 @@
     // Scroll to and flash a newly saved card
     useEffect(() => {
       if (!flashId) return;
-      const el = document.getElementById('cm-' + flashId);
+      // CHANGED (v1.4): after a replacement, scroll so the EARLIER card sits at the top of the list (the new card is below it)
+      const earlier = flashExtra.map((id) => document.getElementById('cm-' + id)).find(Boolean);
+      const el = earlier || document.getElementById('cm-' + flashId);
       const sc = scrollRef.current;
       if (el && sc) {
         const r = el.getBoundingClientRect(); const sr = sc.getBoundingClientRect();
-        sc.scrollTo({ top: sc.scrollTop + (r.top - sr.top) - sr.height / 3, behavior: 'smooth' });
+        sc.scrollTo({ top: sc.scrollTop + (r.top - sr.top) - (earlier ? 12 : sr.height / 3), behavior: 'smooth' });
       }
-      const tm = setTimeout(() => setFlashId(null), 700);
+      const tm = setTimeout(() => { setFlashId(null); setFlashExtra([]); }, 700);
       return () => clearTimeout(tm);
     }, [flashId]);
 
@@ -400,10 +422,7 @@
       const body = text.trim();
       if (!canSend) return;
       // Single-override rule: one replacement per category per video (only choices still in force count)
-      const conflicts = staged.filter(isAssetPill).map((pill) => {
-        const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isLiveAsset(tg)));
-        return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
-      }).filter(Boolean);
+      const conflicts = conflictsNow;   // CHANGED (v1.4): worked out once per redraw (see conflictsNow above)
       /* CHANGED (Round 15): ONE rule for every replacement: the newest choice always goes on its own NEW comment card
          (with the text just written, or with the gray sentence "Cambiar el personaje por Valentina" if there's none).
          The earlier comment:
@@ -419,7 +438,8 @@
         g.items.push(cf);
       });
       const hasWords = (c) => !!c.text || c.replies.length > 0;
-      if (conflicts.length && !opts.replace) {
+      // CHANGED (v1.4): the sheet below is only used when RR.REPLACE_MODE is 'sheet' (data.js); 'undo' skips it
+      if (conflicts.length && !opts.replace && !undoMode) {
         // A bottom sheet that SHOWS what changes. CHANGED (Round 15): tags on top, the comment's text below (same order as a comment card)
         const W = RR.REPLACE;
         // CHANGED (v1.3): the caption sits ABOVE the box(es), once: "Tu comentario anterior:" or, with more than one
@@ -458,18 +478,29 @@
         return;
       }
       let flash = null;
+      // NEW (v1.4): a snapshot of everything as it was, for "Deshacer"
+      const before = { comments, script: video.script, text, staged, stagedScript, tsOn };
+      const earlierKept = [];
       groups.forEach(({ comment, items }) => {
         const replaces = (tg) => isLiveAsset(tg) && items.some((cf) => cf.pill.cat === tg.cat);
         if (hasWords(comment)) {
           dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags: comment.tags.map((tg) => (replaces(tg) ? { ...tg, replaced: true } : tg)) } });   // keep, cross out
+          earlierKept.push(comment.id);
         } else {
           const tags = comment.tags.filter((tg) => !replaces(tg));                                                  // remove
           if (tags.length === 0) dispatch({ type: 'DELETE_COMMENT', key, id: comment.id });
-          else dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } });
+          else { dispatch({ type: 'UPDATE_COMMENT', key, id: comment.id, changes: { tags } }); earlierKept.push(comment.id); }
         }
       });
       // Every staged choice goes on the new comment
-      const rest = staged.map(toTag);
+      /* NEW (v1.4): a choice that replaces an earlier one remembers it ("prev"), so deleting this new comment later
+         brings the earlier choice back (un-crossed, or its card restored if it had been removed). */
+      const rest = staged.map((p) => {
+        const tag = toTag(p);
+        const cf = conflicts.find((x) => x.pill === p);
+        if (cf) tag.prev = { commentId: cf.comment.id, tag: cf.oldTag, kept: hasWords(cf.comment), time: cf.comment.time, createdAt: cf.comment.createdAt };
+        return tag;
+      });
       if (body || rest.length) {
         const id = RR.newId('c');
         dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest });
@@ -480,6 +511,19 @@
       setLibCat(null);
       if (inputRef.current) inputRef.current.blur();
       setFlashId(flash);
+      /* NEW (v1.4), 'undo' mode: highlight the earlier card(s) too and offer "Deshacer" (not when leaving the screen) */
+      if (undoMode && conflicts.length && !opts.thenClose) {
+        setFlashExtra(earlierKept);
+        const W = RR.REPLACE;
+        const one = conflicts[0];
+        const msg = conflicts.length > 1 ? W.doneMany(conflicts.length)
+          : one.pill.kind === 'script' ? W.doneScript : W.done(RR.tagLabel(one.oldTag), RR.tagLabel(one.pill));
+        showToast({ text: msg, action: W.undo, undo: true, onAction: () => {
+          dispatch({ type: 'RESTORE_COMMENTS', key, comments: before.comments, script: before.script });
+          setText(before.text); setStaged(before.staged); setStagedScript(before.stagedScript); setTsOn(before.tsOn);
+          seenPills.current = new Set(before.staged.map(pillKey));   // the tags come back without the "pop"
+        } });
+      }
       // NEW (v1.1): "Reemplazar y editar mi comentario" -> once saved, open the earlier comment in the edit sheet
       // CHANGED (v1.2): the sheet is titled "Editando comentario anterior" so it isn't mistaken for the comment just sent
       if (opts.editAfter) setSheet({ type: 'edit', commentId: opts.editAfter.id, text: opts.editAfter.text || '', title: RR.REPLACE.editTitle });
@@ -496,7 +540,9 @@
       if (canSend && !readOnly) {
         // Shows what is pending: the draft text and its tags
         const pending = html`<div class="mt-3 flex flex-col gap-2 rounded-xl bg-background p-3">
-          ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" />`)}</div>`}
+          ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" staged=${true} />`)}</div>`}
+          ${/* NEW (v1.4): "Enviar y salir" no longer opens a second sheet; this line says what gets replaced instead */''}
+          ${undoMode && aheadLines(conflictsNow, '')}
           ${text.trim() && html`<p class="wrap-any text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
           ${/* NEW (Round 15): no text -> the same gray sentence a comment card shows, e.g. "Cambiar el personaje por Toño" */''}
           ${!text.trim() && RR.swapSentence(staged) && html`<p class="wrap-any text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(staged)}</p>`}
@@ -556,7 +602,8 @@
     };
     const confirmDelete = (c, r) => {
       setMenu(null);
-      const last = !r && comments.length === 1;
+      // CHANGED (v1.4): deleting a comment can bring an earlier card back (see restorePrev), so it isn't the "last" one then
+      const last = !r && comments.length === 1 && !c.tags.some((tg) => tg.prev && !tg.replaced && !tg.prev.kept);
       setDialog({
         title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este comentario?',
         body: last ? 'Es el único cambio de este reel, así que volverá a quedar pendiente.' : 'No podrás recuperarlo.',
@@ -565,11 +612,33 @@
           { label: 'Eliminar', variant: 'danger', onClick: () => {
             setDialog(null);
             if (r) dispatch({ type: 'DELETE_REPLY', key, commentId: c.id, id: r.id });
-            else dispatch({ type: 'DELETE_COMMENT', key, id: c.id });
+            else { restorePrev(c); dispatch({ type: 'DELETE_COMMENT', key, id: c.id }); }
           } },
         ],
       });
     };
+    /* NEW (v1.4), FIX: deleting a comment whose choice replaced an earlier one brings that earlier choice back.
+       Before, the earlier choice stayed crossed out and the reel silently went back to "Actual".
+       - earlier comment still there with the choice crossed out -> un-cross it
+       - earlier comment still there but the choice was removed (it had no text) -> put the choice back on it
+       - earlier comment gone because it only held that choice -> put the card back where it was */
+    function restorePrev(c) {
+      c.tags.forEach((tg) => {
+        if (!tg.prev || tg.replaced) return;
+        const pv = tg.prev;
+        const P = comments.find((x) => x.id === pv.commentId && x.id !== c.id);
+        if (P) {
+          if (P.tags.some((t) => t.cat === tg.cat && t.replaced)) {
+            dispatch({ type: 'UPDATE_COMMENT', key, id: P.id, changes: { tags: P.tags.map((t) => (t.cat === tg.cat && t.replaced ? { ...t, replaced: false } : t)) } });
+          } else if (!pv.kept) {
+            dispatch({ type: 'UPDATE_COMMENT', key, id: P.id, changes: { tags: [...P.tags, pv.tag] } });
+          } else return;
+        } else if (!pv.kept) {
+          dispatch({ type: 'ADD_COMMENT', key, id: pv.commentId, text: '', time: pv.time != null ? pv.time : null, tags: [pv.tag], createdAt: pv.createdAt });
+        } else return;
+        if (tg.kind === 'script' && pv.tag.text != null) dispatch({ type: 'SET_SCRIPT', key, text: pv.tag.text });
+      });
+    }
     const submitSheet = (val, time) => {
       const s = sheet; setSheet(null);
       // CHANGED: editing also saves the time tag (null = the user removed it)
@@ -672,7 +741,8 @@
     /* Mode 2A — one comment card */
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
-      return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('relative min-w-0 rounded-2xl border border-border bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
+      return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
+        ${/* CHANGED (v1.4): no outline around the card (was "border border-border"); the lighter fill is enough */''}
         <div class="flex items-start gap-2">
           <div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             <p class="mr-0.5 text-[15px] font-semibold">${RR.USER_NAME}</p>
@@ -718,10 +788,11 @@
     /* Title */
     // CHANGED: "Pedir cambios" -> "Tus cambios" (a name for the list, not an action), plus the gray
     // comment-count icon right after it, so it matches the comments button in the chip row.
+    // CHANGED (v1.4): the count icon now sits BEFORE the title (was after it)
     const header = html`<div class="px-4 pb-1 pt-4">
       <h2 class="flex items-center gap-2 text-[19px] font-semibold tracking-tight">
-        ${readOnly ? 'Cambios enviados' : 'Tus cambios'}
         <${RR.CommentCount} n=${comments.length} muted=${true} />
+        ${readOnly ? 'Cambios enviados' : 'Tus cambios'}
       </h2>
     </div>`;
 
@@ -767,14 +838,24 @@
         </div>`
       : html`<div ref=${composerRef} style=${libVisible ? DOCK_TOP : null}
           class=${cx('relative z-[5] shrink-0 bg-surface px-4 pb-3', libVisible ? 'rounded-t-2xl pt-3' : 'pt-1')}>
+          ${/* NEW (v1.4): toast just above the dock (same light style as the main screen's toasts) */''}
+          ${toast && html`<div class="pointer-events-none absolute inset-x-0 z-20 px-3" style=${{ bottom: 'calc(100% + 8px)' }}>
+            <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
+              <p class="min-w-0 truncate text-[13px] font-medium">${toast.text}</p>
+              ${toast.action && html`<button type="button" onMouseDown=${(e) => e.preventDefault()} onClick=${() => { const f = toast.onAction; clearTimeout(toastTimer.current); setToast(null); if (f) f(); }}
+                class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>`}
+            </div>
+          </div>`}
           ${/* CHANGED (dock): the composer is the lower half of the dock (lighter surface). With a library open the chips
                sit at the top of the library instead, so the composer becomes the whole dock (rounded top + line + shadow).
                The text box is now the darkest colour (was the lighter surface), so it stands out inside the dock. */''}
           <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
-              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
+              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onRemove=${() => removePill(p)} />`)}
             </div>`}
+            ${/* NEW (v1.4): says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
+            ${undoMode && aheadLines(conflictsNow)}
             <textarea ref=${inputRef} rows="1" value=${text} placeholder=${placeholder} aria-label="Describe los cambios"
               onChange=${(e) => onType(e.target.value)} onFocus=${() => { setFocused(true); if (RR.isTouch) { kbSeen.current = false; setKbOpen(true); } }}
               onBlur=${() => {

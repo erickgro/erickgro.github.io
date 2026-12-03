@@ -9,7 +9,7 @@
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
     // CHANGED: each row now uses the same icon as the day thumbnails ("glyph", drawn by RR.StatusIcon in main.js):
-    // check circle, comment bubble, trash can; "Por revisar" = empty ring.
+    // check circle, comment bubble, trash can; "Por revisar" = clock (CHANGED v1.4, was an empty ring).
     // CHANGED: all drawn in white only (mono), no green or gray.
     const rows = [
       { label: 'Aprobados', glyph: 'approved', days: stats.approved },
@@ -33,8 +33,13 @@
           <div class="min-w-0 flex-1">
             <p class="text-[15px] font-medium">${r.label} <span class="text-muted">(${r.days.length})</span></p>
             ${r.days.length > 0 && html`<div class="mt-2 flex flex-wrap gap-1.5">
-              ${r.days.map((d) => html`<button key=${d} type="button" onClick=${() => onJump(d)}
-                class="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[13px] hover:bg-surface-2">${RR.DAY_SHORT[d]} ${week.dates[d]}</button>`)}
+              ${/* NEW (v1.4): a day whose reel hasn't been watched yet gets the same red "new" dot as its thumbnail */''}
+              ${r.days.map((d) => {
+                const isNew = r.glyph === 'pending' && RR.getVideo(state, state.weekIdx, d).status === 'new';
+                return html`<button key=${d} type="button" onClick=${() => onJump(d)} aria-label=${isNew ? `${RR.DAY_SHORT[d]} ${week.dates[d]}, nuevo` : undefined}
+                  class="relative inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[13px] hover:bg-surface-2">${RR.DAY_SHORT[d]} ${week.dates[d]}
+                  ${isNew && html`<span aria-hidden="true" class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full bg-danger" style=${{ boxShadow: '0 0 0 2px rgb(var(--surface))' }}></span>`}</button>`;
+              })}
             </div>`}
           </div>
         </div>`)}

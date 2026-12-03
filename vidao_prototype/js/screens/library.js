@@ -19,18 +19,20 @@
   /* ---------- Música / Voz ---------- */
   function AudioList({ cat, selectedId, loggedId, playingId, onToggle, onPreview }) {
     const items = RR.libraryFor(cat);
-    return html`<div class="flex flex-col gap-2">
+    /* CHANGED (v1.4): tapping a row now PLAYS its sample (listening is what people do most here, and a name alone
+       says little about how a track sounds). Choosing is done with the round selector on the right, which has a
+       44px tap area. Before, tapping anywhere on the row chose it, which made accidental choices easy. */
+    return html`<div role="radiogroup" aria-label=${RR.category(cat).label} class="flex flex-col gap-2">
       ${items.map((a, i) => {
         const selected = selectedId ? selectedId === a.id : i === 0;
         const playing = playingId === a.id;
-        return html`<div key=${a.id} role="radio" aria-checked=${selected} tabIndex="0"
-          onClick=${() => onToggle(a, i)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && onToggle(a, i)}
-          class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-3 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
-          <button type="button" aria-label=${playing ? 'Detener muestra' : 'Escuchar muestra'}
-            onClick=${(e) => { e.stopPropagation(); onPreview(a); }}
-            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground hover:bg-background">
+        return html`<div key=${a.id} role="button" tabIndex="0" aria-label=${`${playing ? 'Detener' : 'Escuchar'} ${a.name}`}
+          onClick=${() => onPreview(a)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPreview(a))}
+          class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-1 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
+          <span aria-hidden="true"
+            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
             <${Icon} name=${playing ? 'pause' : 'play'} class=${playing ? '' : 'ml-0.5'} />
-          </button>
+          </span>
           <div class="min-w-0 flex-1">
             ${/* CHANGED (long names): the name may use 2 lines before it is cut with "…" (was 1) */''}
             <div class="flex items-start gap-2">
@@ -41,7 +43,11 @@
             ${/* CHANGED (Round 12): voices show only their description (the "Muestra de voz, " prefix was removed) */''}
             <p class="truncate text-[13px] text-muted">${a.meta}</p>
           </div>
-          <${Radio} on=${selected} />
+          <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir ${a.name}`}
+            onClick=${(e) => { e.stopPropagation(); onToggle(a, i); }}
+            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full">
+            <${Radio} on=${selected} />
+          </button>
         </div>`;
       })}
     </div>`;
@@ -126,13 +132,43 @@
     }, [index]);
     const isCurrent = index === 0;
     const isSelected = selectedId ? selectedId === item.id : isCurrent;
+    /* NEW (v1.4): swipe the big photo. Left / right = next / previous character (carousel only); down = close.
+       The photo follows the finger while dragging; a short or mostly-vertical move left/right does nothing. */
+    const [drag, setDrag] = useState(null);   // { x, y, dx, dy, axis }
+    const last = RR.CHARACTERS.length - 1;
+    const onDown = (e) => { if (e.pointerType === 'mouse' && e.button !== 0) return; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } setDrag({ x: e.clientX, y: e.clientY, dx: 0, dy: 0, axis: null }); };
+    const onMove = (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x; const dy = e.clientY - drag.y;
+      let axis = drag.axis;
+      if (!axis && Math.hypot(dx, dy) > 10) axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      if (axis === 'x' && mode !== 'carousel') axis = 'none';
+      setDrag({ ...drag, dx, dy, axis });
+    };
+    const onUp = () => {
+      if (!drag) return;
+      const { dx, dy, axis } = drag;
+      setDrag(null);
+      if (axis === 'x' && Math.abs(dx) > 50) setIndex((i) => Math.max(0, Math.min(last, i + (dx < 0 ? 1 : -1))));
+      else if (axis === 'y' && dy > 90) onClose();
+    };
+    let imgStyle = { transition: drag ? 'none' : 'transform .2s ease, opacity .2s ease' };
+    if (drag && drag.axis === 'x') {
+      // resist at the first / last photo
+      const edge = (index === 0 && drag.dx > 0) || (index === last && drag.dx < 0);
+      imgStyle = { ...imgStyle, transform: `translateX(${edge ? drag.dx / 4 : drag.dx}px)` };
+    } else if (drag && drag.axis === 'y' && drag.dy > 0) {
+      imgStyle = { ...imgStyle, transform: `translateY(${drag.dy}px) scale(${1 - Math.min(drag.dy, 300) / 1500})`, opacity: 1 - Math.min(drag.dy, 300) / 600 };
+    }
     return html`<div class="absolute inset-0 z-50 flex flex-col bg-black fade-in" role="dialog" aria-modal="true" aria-label=${item.name}>
       <div class="flex items-center justify-between px-4 py-2">
         <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="badge-caps ml-2 text-[12px] font-medium text-white/60">Actual</span>`}</p>
         <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} class="text-white hover:bg-white/10" />
       </div>
-      <div class="flex min-h-0 flex-1 items-center justify-center px-4">
-        <img src=${RR.src(item.file)} alt=${item.name} class="max-h-full max-w-full rounded-xl object-contain" />
+      <div class="flex min-h-0 flex-1 select-none items-center justify-center px-4" style=${{ touchAction: 'none' }}
+        onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${() => setDrag(null)}>
+        <img key=${item.id} src=${RR.src(item.file)} alt=${item.name} draggable="false" style=${imgStyle}
+          class="pointer-events-none max-h-full max-w-full rounded-xl object-contain" />
       </div>
       ${mode === 'carousel' && html`
         ${/* FIXED (Round 12): 4px padding above and below the strip so the selection ring isn't cut off

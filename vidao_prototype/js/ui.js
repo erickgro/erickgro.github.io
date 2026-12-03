@@ -140,14 +140,17 @@
      with "…"; badges in the composer may grow to 240px (was 160px for both). */
   /* CHANGED (Round 14): a replaced tag (tag.replaced) is faded, its name crossed out, followed by "Anterior" (RR.REPLACE.replacedLabel).
      "struck" gives the same faded + crossed-out look without the word (used in the replace sheet's preview). */
-  RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false, struck = false }) {
+  /* CHANGED (v1.4): staged={true} = a tag waiting in the text box (not sent yet). It gets a faint tint of the accent colour,
+     with the icon and arrow in the accent, so it reads as "what you just chose". Once sent, the same tag on a comment card is
+     neutral gray again. Colours in css/theme.css (.rr-tag-staged). */
+  RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false, struck = false, staged = false }) {
     const cat = RR.category(tag.cat);
     const content = html`
-      <${Icon} name=${cat.icon} class="text-[11px] opacity-80" />
-      ${tag.kind === 'swap' && html`<${Icon} name="arrow-right" class="text-[10px] opacity-60" />`}
+      <${Icon} name=${cat.icon} class=${staged ? 'rr-tag-accent text-[11px]' : 'text-[11px] opacity-80'} />
+      ${tag.kind === 'swap' && html`<${Icon} name="arrow-right" class=${staged ? 'rr-tag-accent text-[10px]' : 'text-[10px] opacity-60'} />`}
       <span class="rr-tag-name min-w-0 truncate" style=${size === 'sm' ? null : { maxWidth: 240 }}>${RR.tagLabel(tag)}</span>
       ${tag.replaced && html`<span class="shrink-0 text-muted">${RR.REPLACE.replacedLabel}</span>`}`;
-    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg bg-surface-2 text-foreground shrink-0', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop', (struck || tag.replaced) && 'rr-tag-replaced');
+    const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg text-foreground shrink-0', staged ? 'rr-tag-staged' : 'bg-surface-2', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop', (struck || tag.replaced) && 'rr-tag-replaced');
     if (onClick) return html`<button type="button" class=${RR.cx(base, 'hover:bg-surface-2/70')} onClick=${onClick}>${content}</button>`;
     return html`<span class=${base}>
       ${content}
@@ -331,7 +334,7 @@
      shorter (as little as possible, between -ROW_SHRINK and +ROW_GROW) until the edge lands inside a row with at
      least ROW_PEEK_MIN px of it visible and ROW_PEEK_HIDDEN px hidden.
      gridRef = the grid; each card is a direct child; the photo inside each card has class "peek-img".
-     Runs after every render and whenever the scrolling area changes size. */
+     CHANGED (v1.4): runs once when the gallery opens (plus once its slide-in ends), then only if the width changes. */
   const ROW_PEEK_MIN = 44, ROW_PEEK_HIDDEN = 56, ROW_GROW = 40, ROW_SHRINK = 24;
   RR.useRowPeek = (gridRef) => {
     React.useLayoutEffect(() => {
@@ -371,12 +374,18 @@
         }
       };
       fit();
-      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
+      /* FIXED (v1.4): the photos are sized once when the gallery opens, and again only if the screen WIDTH changes
+         (e.g. the phone is rotated). Before, they were re-sized every time the gallery got shorter, so picking a
+         character (which adds the "→ Toño" tag above the text box) made every photo jump to a new height. */
+      let lastW = scroller.clientWidth;
+      const onResize = () => { if (Math.abs(scroller.clientWidth - lastW) < 2) return; lastW = scroller.clientWidth; fit(); };
+      const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
       if (ro) ro.observe(scroller);
       // The gallery slides in (".drawer-in"); measure again once that animation ends, when it sits in its real place
-      scroller.addEventListener('animationend', fit);
-      return () => { if (ro) ro.disconnect(); scroller.removeEventListener('animationend', fit); };
-    });
+      const onAnim = (e) => { if (e.target.classList && e.target.classList.contains('drawer-in')) fit(); };
+      scroller.addEventListener('animationend', onAnim);
+      return () => { if (ro) ro.disconnect(); scroller.removeEventListener('animationend', onAnim); };
+    }, []);   // CHANGED (v1.4): was "after every render", which re-sized the photos each time a character was picked
   };
 
   /* Text area that grows with its content up to maxPx, then scrolls */
