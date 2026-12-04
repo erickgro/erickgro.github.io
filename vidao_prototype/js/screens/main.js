@@ -361,7 +361,8 @@
 
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
     const n = video.comments.length;
-    const wrap = (children) => html`<div class="flex items-center gap-2 border-t border-border bg-background px-4 py-3">${children}</div>`;
+    // CHANGED (v1.11): rr-bottom-bar (css/theme.css) keeps the bar the same height in every state
+    const wrap = (children) => html`<div class="rr-bottom-bar flex items-center gap-2 border-t border-border bg-background px-4 py-3">${children}</div>`;
     const calm = (icon, text, action) => wrap(html`
       <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name=${icon} class="text-muted" />${text}</p>
       ${action}`);
@@ -537,6 +538,7 @@
         <div key=${state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', state.view === 'semana' && slideRef.current.slide)}>${body}</div>
       </div>
       ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
+      ${/* CHANGED (v1.11): the "Rehacer reel" button is white (variant inverse), not green: green means "approve / go". */''}
       ${confirmDiscard && html`<${RR.Dialog}
         title=${RR.REDO.title}
         body=${RR.REDO.body}
@@ -548,7 +550,7 @@
         onClose=${() => setConfirmDiscard(false)}
         actions=${[
           { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmDiscard(false) },
-          { label: RR.REDO.confirm, variant: 'primary', onClick: () => { setConfirmDiscard(false); dispatch({ type: 'DISCARD', key: video.key, reason: redoReason.trim() }); } },
+          { label: RR.REDO.confirm, variant: 'inverse', onClick: () => { setConfirmDiscard(false); dispatch({ type: 'DISCARD', key: video.key, reason: redoReason.trim() }); } },
         ]} />`}
       ${/* NEW: reason sheet. Editable until the week is sent; read-only after that. */''}
       ${reasonSheet && video.status === 'discarded' && html`<${RedoReasonSheet}

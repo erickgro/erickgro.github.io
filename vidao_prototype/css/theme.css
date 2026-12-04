@@ -131,10 +131,21 @@ html, body {
 /* NEW (v1.11): background of the "something new" dots and counters. Use this, never bg-danger, for notifications. */
 .rr-notify { background-color: rgb(var(--notify)); }
 
-/* NEW (v1.11): 2px border in the page colour around the round selector on top of a character photo, so it stays
-   readable over light or busy photos (same idea as the status icons on the day thumbnails).
-   Only on photos: in the Música / Voz lists the selector sits on a plain card and needs no border. */
+/* NEW (v1.11): 2px border in the page colour around the SELECTED (green) round selector on top of a character photo,
+   so the solid green disc stands apart from light or busy photos (same idea as the status icons on the day thumbnails).
+   Not on the empty selector: it already has its own white ring and dark fill, so a third ring looked heavy.
+   Not in the Música / Voz lists: there the selector sits on a plain card and needs no border. */
 .rr-radio-halo { box-shadow: 0 0 0 2px rgb(var(--background)); }
+
+/* NEW (v1.11): strong NEUTRAL button: white with dark text. For a confirm button whose action is not a positive
+   "go" (e.g. "Rehacer reel"): green would read as "approve", and red would be too alarming for something that can be undone. */
+.rr-btn-inverse { background-color: rgb(var(--foreground)); color: rgb(var(--background)); }
+@media (hover: hover) { .rr-btn-inverse:hover { background-color: rgb(var(--foreground) / .9); } }
+
+/* NEW (v1.11): the bottom bar of the main screen keeps the same height in every state (73px = 48px button row
+   + 12px padding top and bottom + 1px top line). Before, one-line states ("Aprobado y enviado al equipo",
+   "Se rehará por completo") made it shorter, so the video above jumped in size when moving between days. */
+.rr-bottom-bar { min-height: 73px; }
 
 /* NEW (v1.11): solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
    take the calmer --primary-fill. Text stays dark (--primary-fg). */

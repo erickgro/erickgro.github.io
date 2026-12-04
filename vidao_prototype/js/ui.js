@@ -222,7 +222,7 @@
   };
 
   /* ---------- Button ----------
-     variant: primary | secondary | ghost | outline | danger | success
+     variant: primary | secondary | ghost | outline | danger | dangerGhost | inverse | success
      size: md | sm | icon */
   const VARIANTS = {
     primary: 'rr-btn-fill',   // CHANGED (v1.11): calmer green fill + dark text, see .rr-btn-fill in css/theme.css (was bg-primary)
@@ -231,6 +231,7 @@
     ghost: 'bg-transparent text-foreground hover:bg-surface-2',
     danger: 'bg-danger text-white hover:bg-danger/90',
     dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // NEW: red text, no fill (quiet destructive choice)
+    inverse: 'rr-btn-inverse',   // NEW (v1.11): white with dark text, a strong but neutral confirm (e.g. "Rehacer reel")
     success: 'rr-btn-fill',   // CHANGED (v1.11): same green and dark text as primary (was a second green with white text)
   };
   const SIZES = { md: 'h-12 px-4 text-[15px]', sm: 'h-9 px-3 text-sm', icon: 'h-12 w-12' };
