@@ -58,6 +58,112 @@
     el.controls = false;
   };
 
+  /* =====================================================================================================
+     NEW (v1.9): SAMSUNG INTERNET VIDEO WORKAROUND. READ THIS BEFORE REMOVING OR "SIMPLIFYING" IT.
+     (Notes for people and AI assistants. Also summarised in README.md → "Workarounds" and in AGENTS.md.)
+
+     WHAT IT DOES
+       In Samsung Internet only, the reel's real <video> is hidden (display: none) and what the viewer sees is
+       a copy of it painted frame by frame onto a <canvas> (RR.ReelCanvas, below). Sound, timing, play/pause,
+       seeking and every video event still come from the real, hidden <video>; nothing else in the app changes.
+       Every other browser (iPhone / iPad Safari, Chrome, desktop) gets the plain <video>, exactly as before.
+
+     WHY
+       Samsung Internet's "Video assistant" puts its own floating buttons (blue "fullscreen", gray "pop-up
+       player") on top of any visible <video>. They cover the prototype's own controls and often get stuck
+       where the video used to be after the layout changes (keyboard, library, character preview).
+       Websites cannot turn this off: Samsung only lets the phone's owner do it (Settings → Useful features →
+       Video assistant). RR.lockVideo above (disablePictureInPicture, controlsList…) only greys out the pop-up
+       button; it does not hide the buttons.
+
+     EVIDENCE (Dec 2026, Samsung Internet 31.0, Android 10), with samsung-test.html in this folder:
+       1. Plain <video> (what the app did before)                          → buttons appeared
+       2. Plain <video> under an invisible tap layer                       → buttons appeared
+       3. Hidden <video> + <canvas> copy  (the approach used here)          → no buttons; smooth, with sound
+       4. <video> parked off-screen + <canvas> copy                         → no buttons; smooth, with sound
+       Version 3 was picked over 4 because the video stays in its normal place in the page, so the safety
+       net below can show it again instantly without reloading it.
+
+     SAFETY NET
+       If the canvas has painted nothing ~1.2 s after the reel starts playing (e.g. a future Samsung Internet
+       version stops giving frames of hidden videos), RR.ReelCanvas calls onFallback: the player shows the
+       real <video> again (Samsung's buttons come back, but the reel always plays) and RR.canvasFailed keeps
+       every later reel on the plain <video> for the rest of the visit.
+
+     SWITCHES FOR TESTING (add to the end of the address)
+       #nocanvas → plain <video> even in Samsung Internet (to see the buttons again)
+       #canvas   → canvas mode in any browser (to check it on a computer)
+
+     BEFORE REMOVING IT
+       Open samsung-test.html in the newest Samsung Internet with Video assistant ON. If version 1 shows no
+       buttons any more, this workaround can go: delete RR.ReelCanvas / RR.CANVAS_VIDEO and their uses in
+       js/screens/main.js and js/screens/changes.js (search for "ReelCanvas"), and .rr-video-hidden /
+       .rr-reel-box in css/theme.css.
+     ===================================================================================================== */
+  RR.isSamsungInternet = /SamsungBrowser\//i.test(navigator.userAgent);
+  RR.CANVAS_VIDEO = /(^|[#&,])canvas\b/.test(window.location.hash)
+    || (RR.isSamsungInternet && !/nocanvas/.test(window.location.hash));
+  RR.canvasFailed = false;   // set by the safety net; once true, every reel uses the plain <video>
+
+  /* The canvas copy of a reel (only used when RR.CANVAS_VIDEO is on; see the note above).
+     videoRef: ref to the hidden <video>.  poster: image shown until the first frame is painted.
+     fit: 'contain' or 'cover', same as the video it replaces.  onFallback: called by the safety net. */
+  RR.ReelCanvas = function ReelCanvas({ videoRef, poster, fit = 'contain', onFallback }) {
+    const canvasRef = useRef(null);
+    const [painted, setPainted] = useState(false);
+    useEffect(() => {
+      const video = videoRef.current; const canvas = canvasRef.current;
+      if (!video || !canvas) return undefined;
+      const ctx = canvas.getContext('2d');
+      let raf = 0; let netTimer = 0; let didPaint = false; let gone = false;
+      const size = () => {
+        if (video.videoWidth && (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight)) {
+          canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+        }
+      };
+      const fail = () => { if (gone) return; gone = true; RR.canvasFailed = true; if (onFallback) onFallback(); };
+      const paint = () => {
+        if (video.readyState < 2) return;
+        size();
+        try { ctx.drawImage(video, 0, 0, canvas.width, canvas.height); } catch (e) { fail(); return; }
+        if (!didPaint) { didPaint = true; setPainted(true); }
+      };
+      const loop = () => { paint(); if (!video.paused && !video.ended) raf = requestAnimationFrame(loop); };
+      // Did the canvas really receive a picture? A canvas that got nothing is fully transparent.
+      const hasPicture = () => {
+        try {
+          const w = Math.max(1, canvas.width >> 2); const h = Math.max(1, canvas.height >> 2);
+          const d = ctx.getImageData((canvas.width - w) >> 1, (canvas.height - h) >> 1, w, h).data;
+          for (let i = 3; i < d.length; i += 4 * 7) if (d[i] !== 0) return true;
+          return false;
+        } catch (e) { return true; }   // can't read it (shouldn't happen with our own files): trust it
+      };
+      const onPlay = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); };
+      const onPlaying = () => {
+        clearTimeout(netTimer);
+        netTimer = setTimeout(() => { if (!video.paused && (!didPaint || !hasPicture())) fail(); }, 1200);
+      };
+      const onStill = () => requestAnimationFrame(paint);   // after a jump or once the first frame is ready
+      video.addEventListener('play', onPlay);
+      video.addEventListener('playing', onPlaying);
+      video.addEventListener('seeked', onStill);
+      video.addEventListener('loadeddata', onStill);
+      video.addEventListener('loadedmetadata', size);
+      size();
+      if (video.currentTime > 0) onStill();      // e.g. "Pedir cambios" opens at the moment the reel was at
+      if (!video.paused) { onPlay(); onPlaying(); }
+      return () => {
+        gone = true; cancelAnimationFrame(raf); clearTimeout(netTimer);
+        video.removeEventListener('play', onPlay); video.removeEventListener('playing', onPlaying);
+        video.removeEventListener('seeked', onStill); video.removeEventListener('loadeddata', onStill);
+        video.removeEventListener('loadedmetadata', size);
+      };
+    }, []);
+    return html`<canvas ref=${canvasRef} aria-hidden="true" class="pointer-events-none absolute inset-0 block h-full w-full" style=${{ objectFit: fit }}></canvas>
+      ${!painted && poster && html`<img src=${poster} alt="" draggable="false" aria-hidden="true"
+        class="pointer-events-none absolute inset-0 h-full w-full" style=${{ objectFit: fit }} />`}`;
+  };
+
   /* ---------- Libraries & tags ---------- */
   RR.category = (id) => RR.CATEGORIES.find((c) => c.id === id);
   RR.libraryFor = (cat) => (cat === 'musica' ? RR.MUSIC : cat === 'voz' ? RR.VOICES : cat === 'personaje' ? RR.CHARACTERS : []);

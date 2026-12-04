@@ -136,6 +136,12 @@ html, body {
 .rr-badge-tight { letter-spacing: 0 !important; padding-left: 4px !important; padding-right: 4px !important; }
 .rr-badge-tighter { font-size: 10px !important; }
 
+/* NEW (v1.9): Samsung Internet video workaround (see the note above RR.ReelCanvas in js/ui.js before removing).
+   .rr-video-hidden hides the real <video> while a <canvas> copy shows the picture (canvas mode only).
+   .rr-reel-box:fullscreen is the main player's frame when "Pantalla completa" is used in canvas mode. */
+.rr-video-hidden { display: none !important; }
+.rr-reel-box:fullscreen { background: #000; border-radius: 0; }
+
 /* Video scrubber */
 .scrubber { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }
 .scrubber::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right, rgb(var(--foreground)) var(--pct, 0%), rgb(var(--foreground) / .25) var(--pct, 0%)); }

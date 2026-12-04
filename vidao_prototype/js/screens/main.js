@@ -234,6 +234,10 @@
 
   function Player({ video, videoRef, autoPlay, onSeen }) {
     const ref = useRef(null);
+    const boxRef = useRef(null);   // NEW (v1.9): the reel's frame, used for fullscreen in canvas mode
+    /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
+       read the note there before removing). Falls back to the plain <video> if the canvas gets no picture. */
+    const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
     const [playing, setPlaying] = useState(false);
     const [t, setT] = useState(0);
     const [dur, setDur] = useState(0);
@@ -265,6 +269,9 @@
     const seek = (s) => { if (ref.current) { ref.current.currentTime = s; setT(s); } };
     const fullscreen = () => {
       const v = ref.current; if (!v) return;
+      // CHANGED (v1.9): in canvas mode the <video> is hidden, so the reel's frame (with the canvas) goes fullscreen
+      const box = boxRef.current;
+      if (useCanvas && box && box.requestFullscreen) { box.requestFullscreen().catch(() => {}); return; }
       if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
     };
@@ -273,15 +280,18 @@
 
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
       <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">
-        <div class="relative h-full max-w-full aspect-[9/16] overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
+        ${/* CHANGED (v1.9): the frame has a ref + "rr-reel-box" (fullscreen look in canvas mode); in canvas mode the
+             <video> gets "rr-video-hidden" and RR.ReelCanvas shows the picture. See the note in js/ui.js. */''}
+        <div ref=${boxRef} class="rr-reel-box relative h-full max-w-full aspect-[9/16] overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
           <video ref=${setRef} src=${src} poster=${RR.src(video.media.poster)}
-            playsInline=${true} preload="auto" class="h-full w-full object-contain"
+            playsInline=${true} preload="auto" class=${cx('h-full w-full object-contain', useCanvas && 'rr-video-hidden')}
             onLoadStart=${() => setBuffering(true)} onWaiting=${() => setBuffering(true)}
             onCanPlay=${() => setBuffering(false)} onPlaying=${() => setBuffering(false)} onError=${() => setBuffering(false)}
             onSuspend=${(e) => { if (e.target.readyState < 3) setBuffering(false); }}
             onCanPlayThrough=${() => RR.videoCache.release()}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
+          ${useCanvas && html`<${RR.ReelCanvas} videoRef=${ref} poster=${RR.src(video.media.poster)} fit="contain" onFallback=${() => setUseCanvas(false)} />`}
           ${buffering && html`<span role="status" aria-label="Cargando reel" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
             class="pointer-events-none absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70">
             <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-white"></span></span>`}

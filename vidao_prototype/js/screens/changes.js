@@ -93,6 +93,9 @@
 
     /* ----- Zone 1 player state ----- */
     const vRef = useRef(null);
+    /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
+       read the note there before removing). Falls back to the plain <video> if the canvas gets no picture. */
+    const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
     const [videoSrc] = useState(() => RR.videoCache.src(video.media.file));   // downloaded copy if the main screen already has it
     const [playing, setPlaying] = useState(false);
     const [t, setT] = useState(startTime);
@@ -719,10 +722,12 @@
           class=${cx('relative shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface aspect-[9/16]', flexZone ? 'h-full max-w-full' : 'mt-2')}
           style=${flexZone ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
           <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
-            class="h-full w-full object-cover"
+            class=${cx('h-full w-full object-cover', useCanvas && 'rr-video-hidden')}
             onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startTime) e.target.currentTime = startTime; }}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
+          ${/* NEW (v1.9): canvas copy of the reel in Samsung Internet (see the note in js/ui.js) */''}
+          ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit="cover" onFallback=${() => setUseCanvas(false)} />`}
         </div>
         ${!playing && html`<button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label="Reproducir"
           style=${{ top: flexZone ? '50%' : 'calc(50% + 4px)' }}
