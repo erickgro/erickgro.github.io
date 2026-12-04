@@ -4,7 +4,7 @@
    character preview.
    ===================================================================== */
 (function () {
-  const { useState, useRef, useEffect } = React;
+  const { useState, useRef, useEffect, useLayoutEffect } = React;
   const { html, cx, Icon, Button } = RR;
 
   /* CHANGED: badges are now in capitals with a little letter spacing (class "badge-caps" in css/theme.css) */
@@ -16,6 +16,31 @@
   const Radio = ({ on, class: className = '' }) => html`<span aria-hidden="true"
     class=${cx('inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2', on ? 'rr-radio-on' : 'border-foreground/50 bg-black/30', className)}>
     ${on && html`<${Icon} name="check" class="text-[11px]" />`}</span>`;
+
+  /* NEW (v1.8): progress ring around the play / pause circle of the sample that is playing.
+     A faint full circle (the track) with a white arc that grows as the sample plays, starting at the top.
+     It is white (--foreground), NOT the accent colour, so "playing" is never mistaken for "selected"
+     (selection = accent outline on the card + filled round selector). Styles: .rr-play-ring in css/theme.css.
+     The arc is moved directly on screen every frame (no React re-render), so it stays smooth. */
+  const RING_R = 20.5;                       // ring sits on the edge of the 44px circle (stroke 3px)
+  const RING_LEN = 2 * Math.PI * RING_R;
+  function PlayRing() {
+    const arcRef = useRef(null);
+    useEffect(() => {
+      let raf = 0;
+      const tick = () => {
+        if (arcRef.current) arcRef.current.style.strokeDashoffset = String(RING_LEN * (1 - RR.audio.progress()));
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+      return () => cancelAnimationFrame(raf);
+    }, []);
+    return html`<svg class="rr-play-ring" viewBox="0 0 44 44" aria-hidden="true">
+      <circle class="rr-play-ring-track" cx="22" cy="22" r=${RING_R} />
+      <circle ref=${arcRef} class="rr-play-ring-arc" cx="22" cy="22" r=${RING_R}
+        style=${{ strokeDasharray: RING_LEN, strokeDashoffset: RING_LEN }} />
+    </svg>`;
+  }
 
   /* ---------- Música / Voz ---------- */
   function AudioList({ cat, selectedId, loggedId, playingId, onToggle, onPreview }) {
@@ -31,9 +56,11 @@
         return html`<div key=${a.id} data-asset=${a.id} style=${{ scrollMarginTop: 8 }} role="button" tabIndex="0" aria-label=${`${playing ? 'Detener' : 'Escuchar'} ${a.name}`}
           onClick=${() => onPreview(a)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPreview(a))}
           class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-1 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
+          ${/* CHANGED (v1.8): the circle is now "relative" so the progress ring can sit on top of it while playing */''}
           <span aria-hidden="true"
-            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
+            class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
             <${Icon} name=${playing ? 'pause' : 'play'} class=${playing ? '' : 'ml-0.5'} />
+            ${playing && html`<${PlayRing} />`}
           </span>
           <div class="min-w-0 flex-1">
             ${/* CHANGED (long names): the name may use 2 lines before it is cut with "…" (was 1) */''}
@@ -55,6 +82,40 @@
     </div>`;
   }
 
+  /* NEW (v1.8): badge on a character photo ("EN EL REEL" / "ELEGIDO").
+     Problem it fixes: when a label breaks into 2 lines, browsers keep the box as wide as the space it is
+     allowed, not as wide as its longest line, which left an empty dark strip on the right ("EN EL ▮▮▮ / REEL").
+     Now the browser breaks the lines as usual, then the box is measured and narrowed to the longest line.
+     If a single word is wider than the space (e.g. "ELEGIDO" on most phones), it first loses its letter spacing
+     and some padding (.rr-badge-tight in css/theme.css), and only on very narrow phones also gets 10px text
+     (.rr-badge-tighter), instead of spilling out of the box.
+     It re-measures when the grid changes width and once the app's font has loaded.
+     The space limit (100% - 46px) keeps the badge clear of the round selector at the top-right. */
+  function GridBadge({ text }) {
+    const ref = useRef(null);
+    useLayoutEffect(() => {
+      const el = ref.current;
+      if (!el) return undefined;
+      const textWidth = () => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().width; };
+      const pad = () => { const cs = getComputedStyle(el); return parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight); };
+      const overflows = () => textWidth() > el.clientWidth - pad() + 0.5;
+      const fit = () => {
+        el.style.width = '';
+        el.classList.remove('rr-badge-tight', 'rr-badge-tighter');
+        if (overflows()) el.classList.add('rr-badge-tight');      // 1st try: no letter spacing, less padding
+        if (overflows()) el.classList.add('rr-badge-tighter');    // 2nd try: also 10px text
+        el.style.width = `${Math.ceil(textWidth() + pad())}px`;
+      };
+      fit();
+      const ro = window.ResizeObserver ? new ResizeObserver(fit) : null;
+      if (ro && el.parentElement) ro.observe(el.parentElement);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+      return () => { if (ro) ro.disconnect(); };
+    }, [text]);
+    return html`<span ref=${ref} class="badge-caps pointer-events-none absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white"
+      style=${{ maxWidth: 'calc(100% - 46px)' }}>${text}</span>`;
+  }
+
   /* ---------- Personaje grid ---------- */
   function CharacterGrid({ selectedId, loggedId, onToggle, onZoom }) {
     // NEW: the bottom edge always cuts a row in the middle, so part of the next row peeks (RR.useRowPeek in ui.js)
@@ -74,8 +135,8 @@
             ${/* CHANGED: the ACTUAL / ELEGIDO badge now sits on the photo (top-left), so the name below gets the full width */''}
             ${/* CHANGED (v1.6): "EN EL REEL" is longer than "ACTUAL", so on the grid the badge may wrap to 2 lines ("EN EL / REEL");
                  its width stops before the round selector at the top-right, so the two never overlap on any phone */''}
-            ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<span class="badge-caps pointer-events-none absolute left-2 top-2 rounded-md bg-black/65 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-white"
-              style=${{ maxWidth: 'calc(100% - 46px)' }}>${i === 0 ? RR.BADGES.current : RR.BADGES.chosen}</span>`}
+            ${/* CHANGED (v1.8): the badge is now GridBadge (above), so its dark box hugs the text when it breaks into 2 lines */''}
+            ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<${GridBadge} text=${i === 0 ? RR.BADGES.current : RR.BADGES.chosen} />`}
             <button type="button" aria-label=${`Ver a ${c.name} en grande`} onClick=${() => onZoom(i)}
               class="absolute bottom-0 right-0 inline-flex h-11 w-11 items-center justify-center">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white"><${Icon} name="magnifying-glass-plus" class="text-[13px]" /></span>

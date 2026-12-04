@@ -524,6 +524,9 @@
         current = id; emit();
       },
       stop() { if (el) el.pause(); if (current) { current = null; emit(); } },
+      /* NEW (v1.8): how far the sample has played, from 0 to 1 (0 while the length isn't known yet).
+         Used by the progress ring on the Música / Voz play buttons. A looping sample starts again at 0. */
+      progress() { return el && el.duration > 0 && isFinite(el.duration) ? Math.min(1, el.currentTime / el.duration) : 0; },
       get current() { return current; },
       subscribe(f) { subs.add(f); return () => subs.delete(f); },
     };

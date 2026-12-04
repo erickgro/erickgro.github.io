@@ -122,6 +122,20 @@ html, body {
 /* NEW: capitalised badges ("ACTUAL", "ELEGIDO") */
 .badge-caps { text-transform: uppercase; letter-spacing: 0.04em; }
 
+/* NEW (v1.8): progress ring on the play / pause circle of the Música / Voz sample that is playing
+   (js/screens/library.js, PlayRing). White on purpose, not the accent: it means "playing", not "selected".
+   - Ring thickness: stroke-width below (keep it 3 or less, or change RING_R in library.js too).
+   - Track brightness: the "/ .22" on the track (0 = invisible, 1 = as bright as the arc). */
+.rr-play-ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.rr-play-ring circle { fill: none; stroke-width: 3; }
+.rr-play-ring-track { stroke: rgb(var(--foreground) / .22); }
+.rr-play-ring-arc { stroke: rgb(var(--foreground)); stroke-linecap: round; }
+
+/* NEW (v1.8): character-grid badge when one word doesn't fit the space (e.g. "ELEGIDO").
+   Added automatically by GridBadge in js/screens/library.js: first "tight", then "tighter" if still too wide. */
+.rr-badge-tight { letter-spacing: 0 !important; padding-left: 4px !important; padding-right: 4px !important; }
+.rr-badge-tighter { font-size: 10px !important; }
+
 /* Video scrubber */
 .scrubber { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }
 .scrubber::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right, rgb(var(--foreground)) var(--pct, 0%), rgb(var(--foreground) / .25) var(--pct, 0%)); }

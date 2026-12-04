@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.7';
+RR.VERSION = 'v1.8';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
