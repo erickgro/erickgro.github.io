@@ -39,7 +39,7 @@
                 return html`<button key=${d} type="button" onClick=${() => onJump(d)} aria-label=${isNew ? `${RR.DAY_SHORT[d]} ${week.dates[d]}, nuevo` : undefined}
                   class="relative inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[13px] hover:bg-surface-2">${RR.DAY_SHORT[d]} ${week.dates[d]}
                   ${/* CHANGED (v1.6): 3px border around the dot (was 2px), like the day thumbnails */''}
-                  ${isNew && html`<span aria-hidden="true" class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full bg-danger" style=${{ boxShadow: '0 0 0 3px rgb(var(--surface))' }}></span>`}</button>`;
+                  ${isNew && html`<span aria-hidden="true" class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--surface))' }}></span>`}</button>`;
               })}
             </div>`}
           </div>

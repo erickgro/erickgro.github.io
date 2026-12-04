@@ -13,7 +13,7 @@
       <div class="flex items-center">
         <button type="button" onClick=${onMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
           <${Icon} name="bars" class="text-[18px]" />
-          <span class="absolute right-2 top-2.5 h-2 w-2 rounded-full bg-danger ring-2 ring-background"></span>
+          <span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>
         </button>
         <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Reels</h1>
       </div>
@@ -162,7 +162,7 @@
             ${icon && html`<${StatusGlyph} ...${icon} />`}
             ${/* "new" dot: centred on the thumbnail's rounded top-right corner (its centre sits on the curve, 2.5px in from each edge) */''}
             ${/* CHANGED (v1.6): the border around the dot is 3px (was 2px), in the background colour */''}
-            ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full bg-danger" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+            ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
           </div>
           <span class=${cx('text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground' : 'text-muted')}>
             ${RR.DAY_SHORT[day]} ${week.dates[day]}</span>

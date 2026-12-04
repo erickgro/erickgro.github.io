@@ -41,6 +41,10 @@
      here and ask for it to be wired to those icons. */
   /* CHANGED (v1.11): approved = the brand green (was a second, almost identical green 34 197 94) */
   --success: var(--primary);   /* approve confirmation + "approved" status icon */
+  /* NEW (v1.11): red of the "something new" dots and counters (menu button, day thumbnails, summary sheet, menu badge).
+     Its own setting so the client can change it without touching the destructive red (--danger). A tiny dot needs a
+     punchier red than text does, so it keeps the original 239 68 68. */
+  --notify: 239 68 68;
   --danger: 248 113 113;       /* discard / delete (CHANGED v1.11, was 239 68 68: softer red, easier to read as text on dark) */
 
   /* Shape and type */
@@ -123,6 +127,14 @@ html, body {
 .rr-tag-replaced { opacity: .6; }
 .rr-tag-replaced .rr-tag-name { text-decoration: line-through; }
 .rr-radio-on { background: rgb(var(--selected)); border-color: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
+
+/* NEW (v1.11): background of the "something new" dots and counters. Use this, never bg-danger, for notifications. */
+.rr-notify { background-color: rgb(var(--notify)); }
+
+/* NEW (v1.11): 2px border in the page colour around the round selector on top of a character photo, so it stays
+   readable over light or busy photos (same idea as the status icons on the day thumbnails).
+   Only on photos: in the Música / Voz lists the selector sits on a plain card and needs no border. */
+.rr-radio-halo { box-shadow: 0 0 0 2px rgb(var(--background)); }
 
 /* NEW (v1.11): solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
    take the calmer --primary-fill. Text stays dark (--primary-fg). */

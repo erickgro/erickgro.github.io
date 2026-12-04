@@ -12,7 +12,8 @@
   const ActualBadge = () => html`<span class="badge-caps shrink-0 whitespace-nowrap rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">${RR.BADGES.current}</span>`;
   const SentBadge = () => html`<span class="badge-caps shrink-0 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">${RR.BADGES.chosen}</span>`;
 
-  /* Radio indicator: filled when selected */
+  /* Radio indicator: filled when selected.
+     NEW (v1.11): on character photos it also gets the class rr-radio-halo (a 2px page-colour border, css/theme.css) */
   const Radio = ({ on, class: className = '' }) => html`<span aria-hidden="true"
     class=${cx('inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2', on ? 'rr-radio-on' : 'border-foreground/50 bg-black/30', className)}>
     ${on && html`<${Icon} name="check" class="text-[11px]" />`}</span>`;
@@ -131,7 +132,7 @@
               class=${cx('peek-img block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'rr-sel-ring' : '')}>
               <img src=${RR.src(c.file)} alt="" loading="lazy" draggable="false" class="h-full w-full object-cover" />
             </button>
-            <${Radio} on=${selected} class="pointer-events-none absolute right-2 top-2" />
+            <${Radio} on=${selected} class="rr-radio-halo pointer-events-none absolute right-2 top-2" />
             ${/* CHANGED: the ACTUAL / ELEGIDO badge now sits on the photo (top-left), so the name below gets the full width */''}
             ${/* CHANGED (v1.6): "EN EL REEL" is longer than "ACTUAL", so on the grid the badge may wrap to 2 lines ("EN EL / REEL");
                  its width stops before the round selector at the top-right, so the two never overlap on any phone */''}
