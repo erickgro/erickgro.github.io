@@ -22,8 +22,10 @@
      ("Enviar cambio", "Guardar", ...) AND every selection (selected chip) follow, because
      --selected points to it. --primary-fg is the text on top of a main button: keep it readable
      on the new colour (dark text on light colours, white text on dark colours). */
-  --primary: 250 250 250;      /* primary button background = client accent */
-  --primary-fg: 24 24 27;      /* primary button text */
+  /* CHANGED (v1.10): client accent is now green #00C149 (was white 250 250 250), matched to the client's reference
+     "Siguiente" button. Text on it stays dark, as in the reference. White icons (--foreground) are unchanged. */
+  --primary: 0 193 73;         /* primary button background = client accent (#00C149) */
+  --primary-fg: 24 24 27;      /* primary button text (dark, readable on the green) */
   --selected: var(--primary);  /* NEW: label + icon of a selected chip. Follows --primary automatically */
   /* RESERVED (not used yet): secondary brand colour for icons that are white today
      (back / close / play ...). When the client gives it, add e.g. "--secondary: 250 250 250;"
