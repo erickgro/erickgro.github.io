@@ -67,7 +67,7 @@
               En <span class="font-mono">${RR.formatTime(shownTime)}</span>
             </button>`}
             <button type="button" disabled=${!canSubmit} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), tsOn ? shownTime : null)}
-              class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">${action}</button>
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${action}</button>
           </div>
         </div>
       </div>
@@ -927,7 +927,7 @@
               </button>
               <div class="flex items-center gap-1">
                 <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
-                  class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">
+                  class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">
                   ${RR.SAVE_LABEL}
                 </button>
               </div>

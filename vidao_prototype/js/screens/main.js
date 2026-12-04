@@ -352,7 +352,7 @@
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           ${editable && html`<div class="flex justify-end px-2 pb-2">
             <button type="button" disabled=${!changed} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
-              class="inline-flex h-10 items-center justify-center rounded-xl bg-primary px-4 text-[14px] font-semibold text-primary-fg transition-opacity disabled:opacity-30">Guardar</button>
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
           </div>`}
         </div>
       </div>

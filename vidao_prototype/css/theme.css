@@ -6,16 +6,18 @@
    ===================================================================== */
 :root {
   /* Surfaces (darkest to lightest) */
-  --background: 9 9 11;        /* page background */
-  --surface: 24 24 27;         /* cards, sheets, inputs */
-  --surface-2: 39 39 42;       /* chips, secondary buttons, hover */
-  --surface-3: 63 63 70;       /* NEW: selected chip (one step lighter than a resting chip) */
-  --border: 39 39 42;          /* hairlines and outlines */
+  /* CHANGED (v1.11): all grays now lean very slightly green (were zinc, slightly blue), so the green accent
+     sits inside the palette instead of floating on top of it. Old values in the comments. */
+  --background: 9 11 9;        /* page background (was 9 9 11) */
+  --surface: 22 24 22;         /* cards, sheets, inputs (was 24 24 27) */
+  --surface-2: 33 36 33;       /* chips, secondary buttons, hover (was 39 39 42) */
+  --surface-3: 47 51 48;       /* pressed / hover step above surface-2 (was 63 63 70) */
+  --border: 40 43 40;          /* hairlines and outlines (was 39 39 42) */
   --player: 0 0 0;             /* area behind the video */
 
   /* Text */
-  --foreground: 250 250 250;   /* main text */
-  --muted: 161 161 170;        /* secondary text */
+  --foreground: 245 247 246;   /* main text (CHANGED v1.11, was 250 250 250) */
+  --muted: 161 166 162;        /* secondary text (CHANGED v1.11, was 161 161 170) */
 
   /* Actions
      BRAND SWAP: --primary is the client's accent colour. Change it here and every main button
@@ -26,12 +28,20 @@
      "Siguiente" button. Text on it stays dark, as in the reference. White icons (--foreground) are unchanged. */
   --primary: 0 193 73;         /* primary button background = client accent (#00C149) */
   --primary-fg: 24 24 27;      /* primary button text (dark, readable on the green) */
-  --selected: var(--primary);  /* NEW: label + icon of a selected chip. Follows --primary automatically */
+  /* NEW (v1.11): calmer shade of the same green for SOLID buttons ("Enviar cambio", "Guardar", "Enviar y salir", ...).
+     Saturated green on a dark page seems to glow, more so on big areas; this is the same hue, slightly softer.
+     Small marks (checks, icons, waiting tags) keep the client's exact --primary. To go back: set it to var(--primary). */
+  --primary-fill: 42 180 78;   /* #2AB44E */
+  --selected: var(--primary);  /* "your choice" marks: radio check, waiting tags. Follows --primary automatically */
+  /* NEW (v1.11): "you are here" colour: the open tab and the ring around the photo being looked at. White on purpose:
+     green means "your decision", never "where you are". */
+  --current: var(--foreground);
   /* RESERVED (not used yet): secondary brand colour for icons that are white today
      (back / close / play ...). When the client gives it, add e.g. "--secondary: 250 250 250;"
      here and ask for it to be wired to those icons. */
-  --success: 34 197 94;        /* approve confirmation */
-  --danger: 239 68 68;         /* discard / delete */
+  /* CHANGED (v1.11): approved = the brand green (was a second, almost identical green 34 197 94) */
+  --success: var(--primary);   /* approve confirmation + "approved" status icon */
+  --danger: 248 113 113;       /* discard / delete (CHANGED v1.11, was 239 68 68: softer red, easier to read as text on dark) */
 
   /* Shape and type */
   --radius: 12px;
@@ -94,22 +104,30 @@ html, body {
 .rr-chip { background: rgb(var(--surface-2)); border: 1px solid transparent; color: rgb(var(--foreground)); }
 .rr-chip-icon { color: rgb(var(--muted)); }
 .rr-chip.is-dimmed { color: rgb(var(--muted)); }
-/* CHANGED (Round 12): the selected chip also gets a border in the accent colour (was transparent) */
-.rr-chip.is-selected { background: rgb(var(--surface-3)); color: rgb(var(--selected)); border-color: rgb(var(--selected)); }
+/* CHANGED (v1.11): the open chip is a white pill with dark text (was gray with a green label and green border).
+   Chips are navigation ("you are here"), so they use --current, not the green, and no longer compete with "Enviar cambio". */
+.rr-chip.is-selected { background: rgb(var(--current)); color: rgb(var(--background)); border-color: transparent; }
 .rr-chip.is-selected .rr-chip-icon { color: inherit; }
-.rr-chip:active { background: rgb(var(--surface-3)); }
+.rr-chip:not(.is-selected):active { background: rgb(var(--surface-3)); }
 @media (hover: hover) { .rr-chip:not(.is-selected):hover { background: rgb(var(--surface-3) / .6); } }
 
 /* NEW (Round 12): one selection look for every selected item in "Pedir cambios", all in the accent colour (--selected):
    - .rr-sel-border: outline of a selected card (Música / Voz lists)
    - .rr-sel-ring:   2px ring around a selected image (Personaje grid and the preview's thumbnails)
    - .rr-radio-on:   filled radio circle of the selected item */
-.rr-sel-border { border-color: rgb(var(--selected)) !important; }
-.rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--selected)); }
+/* CHANGED (v1.11): one green signal per selected item (the filled radio check). The card outline is now a soft white
+   (was green) and the photo ring is white with a thin dark gap (was green, which clashed with green in the photos). */
+.rr-sel-border { border-color: rgb(var(--foreground) / .28) !important; }
+.rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--current)); }
 /* NEW (Round 14): a replaced choice on a comment tag: faded, name crossed out */
 .rr-tag-replaced { opacity: .6; }
 .rr-tag-replaced .rr-tag-name { text-decoration: line-through; }
 .rr-radio-on { background: rgb(var(--selected)); border-color: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
+
+/* NEW (v1.11): solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
+   take the calmer --primary-fill. Text stays dark (--primary-fg). */
+.rr-btn-fill { background-color: rgb(var(--primary-fill)); color: rgb(var(--primary-fg)); }
+@media (hover: hover) { .rr-btn-fill:hover { background-color: rgb(var(--primary-fill) / .9); } }
 
 /* NEW (v1.4): a tag waiting in the text box (chosen, not sent yet). A faint tint of the accent colour plus a thin
    accent outline; icon and arrow in the accent, the name stays white for easy reading. Never a solid fill, so
