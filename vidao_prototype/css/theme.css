@@ -276,3 +276,36 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* CHANGED: gray version, next to the "Tus cambios" heading in "Pedir cambios" (was an outline version, too heavy).
    Same size and black number as the filled one; only the bubble colour changes (--muted, the secondary-text gray). */
 .comment-count.is-muted { color: rgb(var(--muted)); }
+
+/* ===================== NEW (v2.0): "Diseño" section (js/screens/design.js) ===================== */
+/* Tabs (Imprimibles / Identidad / Por aprobar): a hairline under the row, and a 2px bar under the open tab.
+   The bar is --current (white = "you are here"), like the open chip. */
+.rr-dtabs { border-bottom: 1px solid rgb(var(--border)); }
+.rr-dtab.is-on { font-weight: 600; }
+.rr-dtab.is-on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: rgb(var(--current)); }
+/* Count on "Por aprobar": a small red circle at the top-right of the word (same red as the other "new" counters) */
+.rr-dtab-badge {
+  position: absolute; top: -9px; right: -16px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; color: #fff;
+  box-shadow: 0 0 0 2px rgb(var(--background));
+}
+/* CHANGED (v2.1): zoom button on the design viewer (+ / −). Dark fill, thin light outline and a soft shadow,
+   so it stays visible over white designs, dark designs and the black background around them. */
+.rr-zoom-btn { background: rgb(0 0 0 / .72); box-shadow: 0 0 0 1px rgb(255 255 255 / .28), 0 2px 8px rgb(0 0 0 / .35); }
+/* Layout helpers the Diseño screens use that are not in the pre-built css/tailwind.css (same meaning as in Tailwind) */
+.aspect-square { aspect-ratio: 1 / 1; }
+.bottom-3 { bottom: 12px; }
+.top-10 { top: 40px; }
+.w-44 { width: 176px; }
+.mx-4 { margin-left: 16px; margin-right: 16px; }
+.mb-1\.5 { margin-bottom: 6px; }
+.gap-x-3 { column-gap: 12px; }
+.overflow-auto { overflow: auto; }
+.pb-2\.5 { padding-bottom: 10px; }
+.pt-2\.5 { padding-top: 10px; }
+.pb-8 { padding-bottom: 32px; }
+.pt-6 { padding-top: 24px; }
+.px-14 { padding-left: 56px; padding-right: 56px; }
+.py-12 { padding-top: 48px; padding-bottom: 48px; }
+.pr-11 { padding-right: 44px; }   /* NEW (v2.2): room for the "clear" button inside the search box */
+.focus\:border-foreground\/50:focus { border-color: rgb(var(--foreground) / .5); }

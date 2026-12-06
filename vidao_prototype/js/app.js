@@ -8,14 +8,16 @@
   const { html, cx, Icon } = RR;
 
   /* ---------- Side menu ---------- */
-  function SideMenu({ onClose, onReset }) {
+  // CHANGED (v2.0): the menu now switches between "Reels" and "Diseño" (section) and shows the designs still to review
+  // CHANGED (v2.1): Reels gets the same count badge as Diseño (reels still to review in weeks not yet sent)
+  function SideMenu({ section, onSection, reelsBadge, designBadge, onClose, onReset }) {
     RR.useBack(true, onClose);   // NEW: the phone's Back key closes the menu
     RR.usePauseVideos();         // NEW (v1.7): the menu covers the reel, so it pauses it (see ui.js)
-    const item = (icon, label, active, badge) => html`<button type="button" onClick=${onClose}
+    const item = (id, icon, label, badge) => { const active = section === id; return html`<button type="button" onClick=${() => (active ? onClose() : onSection(id))} aria-current=${active}
       class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}>
       <${Icon} name=${icon} class="w-5 text-muted" /><span class="flex-1">${label}</span>
-      ${badge && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
-    </button>`;
+      ${badge > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
+    </button>`; };
     return html`<div class="absolute inset-0 z-50">
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
       <nav aria-label="Menú principal" class="slide-right absolute inset-y-0 left-0 flex w-[80%] max-w-[320px] flex-col border-r border-border bg-surface p-3">
@@ -23,8 +25,8 @@
           <p class="text-[17px] font-semibold">Menú</p>
           <${RR.IconButton} icon="xmark" label="Cerrar menú" onClick=${onClose} />
         </div>
-        ${item('film', 'Reels', true)}
-        ${item('palette', 'Diseño', false, RR.DESIGN_NOTIFICATIONS)}
+        ${item('reels', 'film', 'Reels', reelsBadge)}
+        ${item('diseno', 'palette', 'Diseño', designBadge)}
         <div class="flex-1"></div>
         <button type="button" onClick=${onReset} class="flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted hover:bg-surface-2/60">
           ${/* FIXED (v1.2): icon + label left-aligned together again (text-left); the version stays on the right */''}
@@ -95,10 +97,17 @@
     };
     const changesVideo = changes && RR.getVideo(state, changes.weekIdx, changes.day);
 
+    const hideToast = () => { clearTimeout(toastTimer.current); setToast(null); };
+    // NEW (v2.0): Menu → Reels / Diseño. Only the open section is on screen (leaving Reels stops the video).
+    const isDesign = state.section === 'diseno';
+    const goSection = (section) => { setMenu(false); setChanges(null); setSummary(false); hideToast(); dispatch({ type: 'SET_SECTION', section }); };
+
     return html`<div class="app-shell">
-      <${RR.MainScreen} state=${state} dispatch=${dispatch} videoRef=${videoRef}
+      ${isDesign
+        ? html`<${RR.DesignScreen} state=${state} dispatch=${dispatch} showToast=${showToast} hideToast=${hideToast} openMenu=${() => setMenu(true)} />`
+        : html`<${RR.MainScreen} state=${state} dispatch=${dispatch} videoRef=${videoRef}
         showToast=${showToast} openChanges=${openChanges} changesOpen=${!!changes}
-        openSummary=${() => setSummary(true)} openMenu=${() => setMenu(true)} />
+        openSummary=${() => setSummary(true)} openMenu=${() => setMenu(true)} />`}
       <${RR.Toast} toast=${toast} onAction=${onToastAction} />
       ${changesVideo && changesVideo.key && html`<${RR.ChangesScreen} key=${changesVideo.key} video=${changesVideo}
         dispatch=${dispatch} startTime=${changes.startTime} onClose=${closeChanges} />`}
@@ -110,7 +119,7 @@
           setSummary(false);
           showToast({ icon: 'check', text: 'Revisión enviada al equipo' });
         }} />`}
-      ${menu && html`<${SideMenu} onClose=${() => setMenu(false)}
+      ${menu && html`<${SideMenu} section=${isDesign ? 'diseno' : 'reels'} onSection=${goSection} reelsBadge=${RR.reelsPending(state)} designBadge=${RR.designsPending(state)} onClose=${() => setMenu(false)}
         onReset=${() => { dispatch({ type: 'RESET' }); setMenu(false); setChanges(null); showToast({ icon: 'rotate-left', text: 'Prototipo reiniciado' }); }} />`}
     </div>`;
   }

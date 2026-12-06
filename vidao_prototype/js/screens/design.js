@@ -1,0 +1,641 @@
+/* =====================================================================
+   NEW (v2.0): "DISEÑO" SECTION
+   A library of the client's design assets (posters, banners, business cards...) and a "Por aprobar" tab
+   where new designs are reviewed. The review reuses the reels patterns on purpose (same bottom bar states,
+   same "Pedir cambios" look), without video: a design is a still image.
+   Content (names, sizes, chips, images) lives in js/data.js → "DISEÑO" SECTION.
+   - RR.DesignScreen   the section itself: header, tabs, chips, grid
+   - DesignDetail      tap a design in the library: big image (tap to zoom, swipe to the next one) + details
+   - DesignReview      tap a design in "Por aprobar": Aprobar / Pedir cambios / Rehacer, like a reel
+   - DesignChanges     "Pedir cambios" for a design: plain written comments (no element chips, no time)
+   ===================================================================== */
+(function () {
+  const { useState, useRef, useEffect } = React;
+  const { html, cx, Icon, Button, IconButton } = RR;
+
+  const tabLabel = (id) => (RR.DESIGN_TABS.find((t) => t.id === id) || {}).label;
+  const chipLabel = (tab, id) => ((RR.DESIGN_CHIPS[tab] || []).find((c) => c.id === id) || {}).label;
+  const metaLine = (d) => [d.format, d.size, chipLabel(d.tab, d.cat)].filter(Boolean).join(' · ');
+  // CHANGED (v2.2): "Aprobado hace 2 h" / "Aprobado ayer" / "Aprobado el 7 de noviembre" (was "Actualizado hace N días")
+  const approvedText = (d) => (d.approvedAt ? `Aprobado ${RR.dateStamp(d.approvedAt)}` : 'Aprobado recientemente');
+
+  /* Library of one tab: designs approved in "Por aprobar" first (newest), then the rest from RR.DESIGNS */
+  // CHANGED (v2.2): each design carries approvedAt (a time), for the "Aprobado …" line
+  RR.designLibrary = (state, tab) => [
+    ...RR.DESIGN_REVIEW.filter((d) => d.tab === tab && state.designs[d.id] && state.designs[d.id].approved)
+      .map((d) => ({ ...d, approvedAt: state.designs[d.id].approvedAt })).sort((a, b) => (b.approvedAt || 0) - (a.approvedAt || 0)),
+    ...RR.DESIGNS.filter((d) => d.tab === tab).map((d) => ({ ...d, approvedAt: RR.agoToTime(d.approvedAgo) })),
+  ];
+
+  /* ---------- Swipe + zoom image (shared by the detail screen and the review) ----------
+     CHANGED (v2.1): real zoom instead of a 2.5× scrolling copy of the image.
+     - Not zoomed: left / right swipe = next / previous design (the image follows the finger).
+     - Tap, or the round button: zoom to 2.5× on that spot / zoom back out. The button shows "+" or "−" so zooming out
+       is never hidden behind a gesture.
+     - Pinch with two fingers: zoom anywhere between 1× and 4× around the fingers; letting go near 1× snaps back.
+     - Zoomed: one finger drags the image around (it can't be dragged past its own edges).
+     The parent only knows "zoomed or not" (for the phone's Back key: it zooms out first). */
+  const Z_TAP = 2.5, Z_MAX = 4;
+  const NO_ZOOM = { s: 1, x: 0, y: 0 };
+  function SwipeImage({ src, alt, onPrev, onNext, zoomed, setZoomed }) {
+    const [view, setViewRaw] = useState(NO_ZOOM);   // scale + offset from the centre, in px
+    const [drag, setDrag] = useState(null);         // swipe to the next design: { dx }
+    const [live, setLive] = useState(false);        // a finger is moving the image: no easing
+    const boxRef = useRef(null);
+    const g = useRef({ pts: new Map(), start: null });   // gesture bookkeeping (not drawn)
+
+    // Keep the offset inside the image's own edges (approximated by the box: the image fills it on one side)
+    const clamp = (v) => {
+      const el = boxRef.current;
+      if (!el || v.s <= 1) return NO_ZOOM;
+      const mx = ((v.s - 1) * el.clientWidth) / 2, my = ((v.s - 1) * el.clientHeight) / 2;
+      return { s: v.s, x: Math.max(-mx, Math.min(mx, v.x)), y: Math.max(-my, Math.min(my, v.y)) };
+    };
+    const setView = (v) => { const c = clamp(v); setViewRaw(c); if ((c.s > 1) !== zoomed) setZoomed(c.s > 1); };
+    // The parent zoomed out (Back key, another design): follow it
+    useEffect(() => { if (!zoomed && view.s > 1) setViewRaw(NO_ZOOM); }, [zoomed]);
+    // A point on screen, relative to the centre of the box
+    const rel = (p) => { const r = boxRef.current.getBoundingClientRect(); return { x: p.x - r.left - r.width / 2, y: p.y - r.top - r.height / 2 }; };
+    const zoomAt = (p, s) => { const c = rel(p); setView({ s, x: c.x - ((c.x - view.x) / view.s) * s, y: c.y - ((c.y - view.y) / view.s) * s }); };
+
+    const onDown = (e) => {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const pts = g.current.pts;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const list = [...pts.values()];
+      if (list.length === 2) {
+        const mid = { x: (list[0].x + list[1].x) / 2, y: (list[0].y + list[1].y) / 2 };
+        g.current.start = { pinch: true, dist: Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y), mid: rel(mid), view };
+        setDrag(null);
+      } else if (list.length === 1) {
+        g.current.start = { x: e.clientX, y: e.clientY, t: Date.now(), view, axis: null, moved: false };
+      }
+      setLive(true);
+    };
+    const onMove = (e) => {
+      const pts = g.current.pts, st = g.current.start;
+      if (!pts.has(e.pointerId) || !st) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const list = [...pts.values()];
+      if (st.pinch && list.length >= 2) {
+        const dist = Math.hypot(list[0].x - list[1].x, list[0].y - list[1].y);
+        const mid = rel({ x: (list[0].x + list[1].x) / 2, y: (list[0].y + list[1].y) / 2 });
+        const s = Math.max(1, Math.min(Z_MAX, st.view.s * (dist / st.dist)));
+        // The spot that was under the fingers stays under the fingers
+        setView({ s, x: mid.x - ((st.mid.x - st.view.x) / st.view.s) * s, y: mid.y - ((st.mid.y - st.view.y) / st.view.s) * s });
+        return;
+      }
+      if (st.pinch) return;
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) st.moved = true;
+      if (st.view.s > 1) { setView({ ...st.view, x: st.view.x + dx, y: st.view.y + dy }); return; }   // pan
+      if (!st.axis && st.moved) st.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      // No design on that side: the image only moves a little (rubber band)
+      const blocked = (dx > 0 && !onPrev) || (dx < 0 && !onNext);
+      if (st.axis === 'x') setDrag({ dx: blocked ? dx / 4 : dx });
+    };
+    const onUp = (e) => {
+      const pts = g.current.pts, st = g.current.start;
+      pts.delete(e.pointerId);
+      if (!st) return;
+      if (st.pinch) {
+        // One finger left after a pinch: wait for it to lift; then snap back if it ended close to 1×
+        if (pts.size === 0) { g.current.start = null; setLive(false); if (view.s < 1.1) setView(NO_ZOOM); }
+        return;
+      }
+      g.current.start = null; setLive(false);
+      if (drag && drag.dx < -60 && onNext) onNext();
+      else if (drag && drag.dx > 60 && onPrev) onPrev();
+      else if (!st.moved && Date.now() - st.t < 400) {
+        if (view.s > 1) setView(NO_ZOOM); else zoomAt({ x: e.clientX, y: e.clientY }, Z_TAP);
+      }
+      setDrag(null);
+    };
+    const onCancel = () => { g.current.pts.clear(); g.current.start = null; setLive(false); setDrag(null); };
+    const onButton = () => {
+      if (view.s > 1) { setView(NO_ZOOM); return; }
+      const r = boxRef.current.getBoundingClientRect();
+      zoomAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, Z_TAP);
+    };
+
+    const tx = view.x + (drag ? drag.dx : 0);
+    return html`<div class="absolute inset-0 overflow-hidden">
+      <div ref=${boxRef} class="absolute inset-0 flex items-center justify-center p-4" style=${{ touchAction: 'none', cursor: view.s > 1 ? 'grab' : 'zoom-in' }}
+        onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onCancel}>
+        <img src=${RR.src(src)} alt=${alt} draggable="false"
+          style=${{ transform: `translate(${tx}px, ${view.y}px) scale(${view.s})`, transition: live ? 'none' : 'transform 220ms ease-out' }}
+          class="max-h-full max-w-full select-none rounded-lg object-contain" />
+      </div>
+      ${/* CHANGED (v2.1): a real button (was a decorative icon), "+" to zoom in and "−" to zoom out. Dark fill with a
+           thin light outline and a shadow, so it stays visible over white and black designs alike. */''}
+      <button type="button" onClick=${onButton} aria-label=${view.s > 1 ? 'Alejar' : 'Acercar'}
+        class="rr-zoom-btn absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-white">
+        <${Icon} name=${view.s > 1 ? 'magnifying-glass-minus' : 'magnifying-glass-plus'} class="text-[16px]" />
+      </button>
+    </div>`;
+  }
+
+  /* Slide direction when moving to another design (same animation as the reels) */
+  function useSlide(index) {
+    const prev = useRef(index);
+    const ref = useRef({ index, slide: '' });
+    if (ref.current.index !== index) ref.current = { index, slide: index > prev.current ? 'reel-from-right' : 'reel-from-left' };
+    useEffect(() => { prev.current = index; }, [index]);
+    return ref.current.slide;
+  }
+
+  /* Top bar of the full-screen views: back arrow, name, "2 de 9" */
+  function TopBar({ title, index, total, onBack }) {
+    return html`<div class="flex shrink-0 items-center gap-1 px-2 py-1">
+      <${IconButton} icon="arrow-left" label="Volver" onClick=${onBack} />
+      <h2 class="min-w-0 flex-1 truncate text-[17px] font-semibold">${title}</h2>
+      ${total > 1 && html`<span class="shrink-0 pr-2 text-[14px] text-muted">${index + 1} de ${total}</span>`}
+    </div>`;
+  }
+
+  /* ---------- Library: detail screen ---------- */
+  function DesignDetail({ items, index: startIndex, onClose, showToast }) {
+    const [index, setIndex] = useState(startIndex);
+    const [zoomed, setZoomed] = useState(false);
+    RR.useBack(true, () => (zoomed ? setZoomed(false) : onClose()));
+    const slide = useSlide(index);
+    const d = items[index];
+    const go = (i) => { setZoomed(false); setIndex(i); };
+    return html`<div class="absolute inset-0 z-30 flex flex-col bg-background slide-up">
+      <${TopBar} title=${d.name} index=${index} total=${items.length} onBack=${onClose} />
+      <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
+        <div key=${index} class=${cx('absolute inset-0', slide)}>
+          <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
+            onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < items.length - 1 ? () => go(index + 1) : null} />
+        </div>
+      </div>
+      <div class="rr-bottom-bar shrink-0 border-t border-border bg-background px-4 pb-3 pt-3">
+        <p class="truncate text-[15px] font-medium">${metaLine(d)}</p>
+        <p class="mt-0.5 text-[13px] text-muted">${approvedText(d)}</p>
+        <div class="mt-3 flex gap-2">
+          ${/* No real files in the prototype: both buttons only confirm with a toast */''}
+          <${Button} class="flex-1" onClick=${() => showToast({ icon: 'download', text: 'Descargando', sub: `${d.name}.${d.format.toLowerCase()}` })}>
+            <${Icon} name="download" />Descargar<//>
+          <${Button} variant="secondary" class="flex-1" onClick=${() => showToast({ icon: 'link', text: 'Enlace copiado' })}>
+            <${Icon} name="share-nodes" />Compartir<//>
+        </div>
+      </div>
+    </div>`;
+  }
+
+  /* ---------- Review: bottom bar (same states as the reels' bar in js/screens/main.js) ---------- */
+  function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
+    const n = d.comments.length;
+    const wrap = (children) => html`<div class="rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3">${children}</div>`;
+    if (d.status === 'discarded') {
+      return wrap(html`
+        <button type="button" onClick=${onOpenReason} class="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl text-left">
+          <${Icon} name="trash-can" class="shrink-0 text-muted" />
+          <span class="min-w-0 truncate text-[15px] font-medium">${RR.REDO.status}</span>
+          <${Icon} name="chevron-right" class="shrink-0 text-[13px] text-muted" />
+        </button>
+        <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
+    }
+    if (d.status === 'approved' && !approving) {
+      return wrap(html`
+        <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="check" class="text-muted" />${RR.DESIGN_WORDS.approved}</p>
+        <${Button} variant="secondary" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer<//>`);
+    }
+    if (n > 0) {
+      return wrap(html`
+        <button type="button" onClick=${onOpenChanges}
+          class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
+          <${RR.CommentCount} n=${n} /><span class="flex-1 truncate">Ver cambios</span>
+        </button>
+        <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
+    }
+    return wrap(html`
+      <button type="button" onClick=${onOpenChanges}
+        class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
+        <${RR.CommentCount} n=${0} outline=${true} muted=${true} /><span class="truncate">Pedir cambios</span>
+      </button>
+      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
+        <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}
+      <//>
+      <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
+        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
+        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
+      </button>`);
+  }
+
+  /* ---------- Review: one design at a time, swipe between all designs of "Por aprobar" ---------- */
+  function DesignReview({ state, dispatch, startId, onClose, showToast, onOpenChanges }) {
+    const list = RR.DESIGN_REVIEW;
+    const [index, setIndex] = useState(Math.max(0, list.findIndex((d) => d.id === startId)));
+    const [zoomed, setZoomed] = useState(false);
+    const [approving, setApproving] = useState(false);
+    const [confirmRedo, setConfirmRedo] = useState(false);
+    const [redoReason, setRedoReason] = useState('');
+    const [reasonSheet, setReasonSheet] = useState(false);
+    const stateRef = useRef(state);
+    stateRef.current = state;
+    RR.useBack(true, () => (zoomed ? setZoomed(false) : onClose()));
+    const slide = useSlide(index);
+    const d = RR.getDesign(state, list[index].id);
+
+    // A design counts as "seen" (red dot gone) after it has been on screen for 1.5 seconds
+    useEffect(() => {
+      setApproving(false); setReasonSheet(false);
+      const t = setTimeout(() => dispatch({ type: 'D_SEEN', id: d.id }), 1500);
+      return () => clearTimeout(t);
+    }, [d.id]);
+
+    const go = (i) => { setZoomed(false); setIndex(i); };
+    // Next design still to review after position i (wraps around), or -1
+    const nextPending = (s, i) => {
+      for (let k = 1; k < list.length; k++) {
+        const j = (i + k) % list.length;
+        if (RR.isPending(RR.getDesign(s, list[j].id).status)) return j;
+      }
+      return -1;
+    };
+    const approve = () => {
+      const id = d.id, at = index;
+      setApproving(true);
+      setTimeout(() => {
+        dispatch({ type: 'D_APPROVE', id });
+        const s = stateRef.current;
+        const sim = { ...s, designs: { ...s.designs, [id]: { ...s.designs[id], approved: true } } };
+        const next = nextPending(sim, at);
+        if (next >= 0) go(next);
+        showToast({
+          icon: 'check', text: RR.DESIGN_WORDS.approvedToast(d.name), sub: next < 0 ? RR.DESIGN_WORDS.allDone : null, action: 'Deshacer',
+          onAction: () => { dispatch({ type: 'D_UNAPPROVE', id }); go(at); },
+        });
+        setApproving(false);
+      }, 600);
+    };
+    const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
+
+    return html`<div class="absolute inset-0 z-30 flex flex-col bg-background slide-up">
+      <${TopBar} title=${d.name} index=${index} total=${list.length} onBack=${onClose} />
+      <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
+        <div key=${index} class=${cx('absolute inset-0', slide)}>
+          <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
+            onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < list.length - 1 ? () => go(index + 1) : null} />
+        </div>
+      </div>
+      <p class="shrink-0 truncate px-4 pt-2.5 text-[13px] text-muted">${tabLabel(d.tab)} · ${metaLine(d)}</p>
+      <${ReviewBar} d=${d} approving=${approving}
+        onApprove=${approve}
+        onUndoApprove=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })}
+        onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }}
+        onRestore=${() => dispatch({ type: 'D_RESTORE', id: d.id })}
+        onOpenChanges=${() => {
+          /* NEW (v2.3): "Pedir cambios" (no changes yet) opens with the keyboard up, because the text box is the only
+             thing to do there. "Ver cambios" (changes already sent) doesn't: the person came to read the list.
+             primeKeyboard must run here, inside the tap (iPhone workaround, see js/ui.js). */
+          const typeNow = d.comments.length === 0;
+          if (typeNow) RR.primeKeyboard();
+          onOpenChanges(d.id, typeNow);
+        }}
+        onOpenReason=${() => setReasonSheet(true)}
+        onNext=${onNext} />
+      ${confirmRedo && html`<${RR.Dialog}
+        title=${RR.DESIGN_WORDS.redoTitle}
+        body=${RR.DESIGN_WORDS.redoBody}
+        extra=${html`<div class="mt-4">
+          <label for="d-redo-reason" class="mb-1.5 block text-[14px] font-medium">${RR.REDO.reasonLabel}</label>
+          <textarea id="d-redo-reason" rows="3" value=${redoReason} onChange=${(e) => setRedoReason(e.target.value)} placeholder=${RR.REDO.reasonHint}
+            class="block w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
+        </div>`}
+        onClose=${() => setConfirmRedo(false)}
+        actions=${[
+          { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmRedo(false) },
+          { label: RR.DESIGN_WORDS.redoConfirm, variant: 'inverse', onClick: () => { setConfirmRedo(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: redoReason.trim() }); } },
+        ]} />`}
+      ${reasonSheet && d.status === 'discarded' && html`<${RR.RedoReasonSheet}
+        reason=${d.redoReason} editable=${true}
+        onClose=${() => setReasonSheet(false)}
+        onSave=${(val) => { setReasonSheet(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: val }); }} />`}
+    </div>`;
+  }
+
+  /* ---------- "Pedir cambios" for a design ----------
+     Same layout as the reels' version (image on top, "Tus cambios" list, composer docked at the bottom),
+     but a comment is only text: no element chips, no libraries, no time stamp. Comments are saved right away. */
+  function EditCommentSheet({ text: start, onSave, onClose }) {
+    const [val, setVal] = useState(start);
+    const ref = useRef(null);
+    RR.useAutosize(ref, val, 168);
+    useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
+    return html`<${RR.Sheet} onClose=${onClose} z="z-50">
+      <div class="flex shrink-0 items-center justify-between gap-2 pb-1 pl-4 pr-2">
+        <p class="text-[16px] font-semibold">Editar cambio</p>
+        <${IconButton} icon="xmark" label="Cerrar" onClick=${onClose} />
+      </div>
+      <div class="min-h-0 overflow-y-auto px-4 pb-3">
+        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+          <textarea ref=${ref} value=${val} rows="3" onChange=${(e) => setVal(e.target.value)} placeholder=${RR.HINTS.edit} aria-label="Editar cambio"
+            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+          <div class="flex justify-end px-2 pb-2">
+            <button type="button" disabled=${!val.trim() || val.trim() === start.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
+          </div>
+        </div>
+      </div>
+    <//>`;
+  }
+
+  function DesignChanges({ d, dispatch, onClose, typeNow = false }) {
+    const [text, setText] = useState('');
+    const [menu, setMenu] = useState(null);       // comment id whose "⋮" menu is open
+    const [edit, setEdit] = useState(null);       // comment being edited
+    const [dialog, setDialog] = useState(null);
+    const [flashId, setFlashId] = useState(null);
+    const inputRef = useRef(null);
+    const listRef = useRef(null);
+    RR.useAutosize(inputRef, text, 72);   // max 3 rows, then it scrolls inside
+    // NEW (v2.3): opened from "Pedir cambios": put the cursor in the text box (the keyboard was opened during the tap)
+    useEffect(() => { if (typeNow) RR.takeKeyboard(inputRef.current); }, []);
+    const tryClose = () => {
+      if (!text.trim()) { onClose(); return; }
+      setDialog({
+        title: '¿Descartar tu comentario?', body: 'Todavía no lo has enviado.',
+        actions: [
+          { label: 'Seguir escribiendo', variant: 'secondary', onClick: () => setDialog(null) },
+          { label: 'Descartar', variant: 'inverse', onClick: () => { setDialog(null); onClose(); } },
+        ],
+      });
+    };
+    RR.useBack(true, tryClose);
+    const prevCount = useRef(d.comments.length);
+    useEffect(() => {
+      // A new comment: scroll it into view and give it the same "pop" as in the reels
+      if (d.comments.length > prevCount.current) {
+        const last = d.comments[d.comments.length - 1];
+        setFlashId(last.id);
+        requestAnimationFrame(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; });
+      }
+      prevCount.current = d.comments.length;
+    }, [d.comments.length]);
+    const send = () => { if (!text.trim()) return; dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: text.trim() }); setText(''); };
+    const confirmDelete = (c) => {
+      setMenu(null);
+      setDialog({
+        title: '¿Eliminar este cambio?', body: 'El equipo ya no lo verá.',
+        actions: [
+          { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
+          { label: 'Eliminar', variant: 'danger', onClick: () => { setDialog(null); dispatch({ type: 'D_DELETE_COMMENT', id: d.id, commentId: c.id }); } },
+        ],
+      });
+    };
+
+    const card = (c) => html`<div key=${c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
+      <div class="flex items-start gap-2">
+        <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>
+        <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
+        <div class="relative -mr-2 -mt-2.5">
+          <${IconButton} icon="ellipsis-vertical" label="Opciones del cambio" onClick=${() => setMenu(menu === c.id ? null : c.id)} size="h-10 w-10" />
+          ${menu === c.id && html`<div role="menu" class="absolute right-0 top-10 z-20 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in">
+            <button type="button" role="menuitem" onClick=${() => { setMenu(null); setEdit(c); }}
+              class="flex h-11 w-full items-center gap-3 px-3 text-left text-[15px] hover:bg-surface-2"><${Icon} name="pen" class="w-4 text-muted" />Editar</button>
+            <button type="button" role="menuitem" onClick=${() => confirmDelete(c)}
+              class="flex h-11 w-full items-center gap-3 px-3 text-left text-[15px] text-danger hover:bg-surface-2"><${Icon} name="trash-can" variant="regular" class="w-4" />Eliminar</button>
+          </div>`}
+        </div>
+      </div>
+    </div>`;
+
+    return html`<div class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
+      <div class="relative flex min-h-0 flex-1 flex-col bg-player" style=${{ minHeight: 180 }}>
+        <button type="button" onClick=${tryClose} aria-label="Cerrar"
+          class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10">
+          <${Icon} name="xmark" class="text-[18px]" />
+        </button>
+        ${/* NEW (v2.3): tapping the design closes the keyboard, so the image gets its full size back */''}
+        <div class="flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${() => { if (inputRef.current) inputRef.current.blur(); }}>
+          <img src=${RR.src(d.img)} alt=${d.name} draggable="false" class="max-h-full max-w-full rounded-lg object-contain" />
+        </div>
+      </div>
+      <div ref=${listRef} class="relative flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
+        ${d.comments.length > 0 && html`<div class="px-4 pb-1 pt-4">
+          <h2 class="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
+            <${RR.CommentCount} n=${d.comments.length} muted=${true} />Tus cambios
+          </h2>
+        </div>
+        <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${d.comments.map(card)}</div>`}
+      </div>
+      <div class="relative z-[5] shrink-0 rounded-t-2xl bg-surface px-4 pb-3 pt-3">
+        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+          <textarea ref=${inputRef} rows="1" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
+            onChange=${(e) => setText(e.target.value)}
+            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+          <div class="flex items-center justify-end px-2 pb-2">
+            <button type="button" disabled=${!text.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${send}
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>
+          </div>
+        </div>
+      </div>
+      ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
+      ${edit && html`<${EditCommentSheet} text=${edit.text} onClose=${() => setEdit(null)}
+        onSave=${(val) => { dispatch({ type: 'D_UPDATE_COMMENT', id: d.id, commentId: edit.id, text: val }); setEdit(null); }} />`}
+      ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
+    </div>`;
+  }
+
+  /* ---------- Grid tile ---------- */
+  function Tile({ d, status, onClick }) {
+    const [loaded, setLoaded] = useState(false);
+    const icon = status && RR.STATUS_ICON[status];
+    return html`<button type="button" onClick=${onClick} class="flex min-w-0 flex-col text-left">
+      <div class="relative w-full aspect-square rounded-lg">
+        <div class="absolute inset-0 overflow-hidden rounded-lg bg-surface">
+          ${!loaded && html`<div class="absolute inset-0 flex items-center justify-center text-muted/60"><${Icon} name="image" variant="regular" class="text-[18px]" /></div>`}
+          <img src=${RR.src(d.img)} alt="" loading="lazy" draggable="false" onLoad=${() => setLoaded(true)}
+            class=${cx('absolute inset-0 h-full w-full object-cover', !loaded && 'opacity-0', status === 'discarded' && 'opacity-35 grayscale')} />
+        </div>
+        ${icon && html`<${RR.StatusGlyph} ...${icon} />`}
+        ${status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+      </div>
+      <span class="mt-1.5 w-full truncate text-[13px] leading-tight">${d.name}</span>
+    </button>`;
+  }
+  const grid = (children) => html`<div class="grid grid-cols-3 gap-x-3 gap-y-4 px-4">${children}</div>`;
+
+  function Empty({ icon, title, body }) {
+    return html`<div class="flex flex-col items-center px-10 py-12 text-center">
+      <span class="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-muted"><${Icon} name=${icon} class="text-xl" /></span>
+      <h2 class="text-[17px] font-semibold">${title}</h2>
+      ${body && html`<p class="mt-2 max-w-[30ch] text-[15px] leading-relaxed text-muted">${body}</p>`}
+    </div>`;
+  }
+
+  /* ---------- NEW (v2.2): search ----------
+     Searches the whole Diseño section (Imprimibles, Identidad and Por aprobar), not only the open tab.
+     It matches the name, the category, the tab, the size and the format; accents and capitals don't matter
+     ("tipografia" finds "Tipografía"). */
+  const fold = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const haystack = (d) => fold([d.name, chipLabel(d.tab, d.cat), tabLabel(d.tab), d.size, d.format].join(' '));
+  RR.searchDesigns = (state, query) => {
+    const words = fold(query).split(/\s+/).filter(Boolean);
+    const hit = (d) => words.every((w) => haystack(d).includes(w));
+    return [
+      { id: 'imprimibles', items: RR.designLibrary(state, 'imprimibles').filter(hit) },
+      { id: 'identidad', items: RR.designLibrary(state, 'identidad').filter(hit) },
+      // An approved design already shows in its library tab, so it isn't listed a second time under Por aprobar
+      { id: 'review', items: RR.DESIGN_REVIEW.filter(hit).map((d) => RR.getDesign(state, d.id)).filter((d) => d.status !== 'approved') },
+    ].filter((g) => g.items.length);
+  };
+  // Recent searches: last 5, newest first, kept in this browser
+  const RECENT_KEY = 'rr-design-searches';
+  const loadRecent = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { return []; } };
+  const saveRecent = (list) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ } };
+
+  /* The search takes over the whole screen (like Gmail): no tabs, no chips, only the box and what it finds. */
+  function SearchScreen({ state, onClose, onOpenLibrary, onOpenReview }) {
+    const [query, setQuery] = useState('');
+    const [recent, setRecent] = useState(loadRecent);
+    const inputRef = useRef(null);
+    RR.useBack(true, onClose);
+    useEffect(() => { if (inputRef.current) inputRef.current.focus(); }, []);
+    const remember = (t) => {
+      const v = t.trim();
+      if (!v) return;
+      const next = [v, ...recent.filter((r) => fold(r) !== fold(v))].slice(0, 5);
+      setRecent(next); saveRecent(next);
+    };
+    const forget = (t) => { const next = recent.filter((r) => r !== t); setRecent(next); saveRecent(next); };
+    const run = (t) => { setQuery(t); remember(t); if (inputRef.current) inputRef.current.blur(); };
+    const q = query.trim();
+    const groups = q ? RR.searchDesigns(state, q) : [];
+    const total = groups.reduce((n, g) => n + g.items.length, 0);
+    const label = 'px-4 pb-2.5 text-[14px] font-medium text-muted';
+    // Every category of every tab, as shortcuts before typing
+    const shortcuts = Object.keys(RR.DESIGN_CHIPS).reduce((all, tab) => all.concat(RR.DESIGN_CHIPS[tab]), []);
+
+    let body;
+    if (!q) {
+      body = html`<div class="pb-8 pt-3">
+        ${recent.length > 0 && html`<p class=${label}>Recientes</p>
+          <div class="pb-4">${recent.map((r) => html`<div key=${r} class="flex items-center pr-2">
+            <button type="button" onClick=${() => run(r)} class="flex h-12 min-w-0 flex-1 items-center gap-3 px-4 text-left text-[15px]">
+              <${Icon} name="clock-rotate-left" class="w-5 shrink-0 text-muted" /><span class="truncate">${r}</span>
+            </button>
+            <${IconButton} icon="xmark" label=${`Quitar ${r}`} onClick=${() => forget(r)} class="text-muted" />
+          </div>`)}</div>`}
+        <p class=${label}>Explorar</p>
+        <div class="flex flex-wrap gap-2 px-4">
+          ${shortcuts.map((c) => html`<button key=${c.id} type="button" onClick=${() => run(c.label)}
+            class="rr-chip inline-flex h-9 items-center rounded-xl px-3.5 text-[14px] font-medium">${c.label}</button>`)}
+        </div>
+      </div>`;
+    } else if (!total) {
+      body = html`<${Empty} icon="magnifying-glass" title="Sin resultados" body=${`Nada coincide con “${q}”. Prueba con el nombre, una medida o una categoría.`} />`;
+    } else {
+      body = html`<div class="pb-8 pt-3">
+        ${groups.map((g, gi) => html`<section key=${g.id} class=${gi > 0 ? 'pt-6' : ''}>
+          <p class=${label}>${tabLabel(g.id)} · ${g.items.length}</p>
+          ${grid(g.items.map((d, i) => html`<${Tile} key=${d.id} d=${d} status=${g.id === 'review' ? d.status : null}
+            onClick=${() => { remember(q); if (g.id === 'review') onOpenReview(d.id); else onOpenLibrary(g.items, i); }} />`))}
+        </section>`)}
+      </div>`;
+    }
+
+    return html`<div class="flex h-full flex-col fade-in">
+      <header class="flex items-center gap-1 px-3 pt-2 pb-2">
+        <${IconButton} icon="arrow-left" label="Cerrar búsqueda" onClick=${onClose} />
+        <div class="relative min-w-0 flex-1">
+          <input ref=${inputRef} type="text" enterkeyhint="search" value=${query} onChange=${(e) => setQuery(e.target.value)}
+            onKeyDown=${(e) => { if (e.key === 'Enter') run(query); }}
+            placeholder="Buscar en Diseño" aria-label="Buscar en Diseño"
+            class="h-11 w-full rounded-xl border border-border bg-surface pl-3 pr-11 text-[16px] text-foreground outline-none placeholder:text-muted focus:border-foreground/50" />
+          ${query && html`<button type="button" aria-label="Borrar búsqueda" onMouseDown=${(e) => e.preventDefault()}
+            onClick=${() => { setQuery(''); if (inputRef.current) inputRef.current.focus(); }}
+            class="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center text-muted"><${Icon} name="circle-xmark" class="text-[16px]" /></button>`}
+        </div>
+      </header>
+      ${q && total > 0 && html`<p class="shrink-0 px-4 pt-1 text-[13px] text-muted">${total} ${total === 1 ? 'resultado' : 'resultados'}</p>`}
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">${body}</div>
+    </div>`;
+  }
+
+  /* ---------- The section ---------- */
+  RR.DesignScreen = function DesignScreen({ state, dispatch, showToast, hideToast, openMenu }) {
+    const [tab, setTab] = useState('imprimibles');
+    const [chips, setChips] = useState({});          // chosen chip per tab (none = "Todas")
+    const [search, setSearch] = useState(false);     // CHANGED (v2.2): full-screen search (was a filter on the open tab)
+    const [detail, setDetail] = useState(null);      // { items, index }
+    const [review, setReview] = useState(null);      // id of the design opened in "Por aprobar"
+    const [changes, setChanges] = useState(null);    // design in "Pedir cambios": { id, typeNow } (CHANGED v2.3, was the id)
+    const chipRowRef = useRef(null);
+    RR.useChipPeek(chipRowRef);
+    const pending = RR.designsPending(state);
+    const chip = chips[tab] || null;
+
+    let body;
+    if (tab === 'review') {
+      const all = RR.DESIGN_REVIEW.map((d) => RR.getDesign(state, d.id));
+      const todo = all.filter((d) => RR.isPending(d.status));
+      const done = all.filter((d) => !RR.isPending(d.status));
+      const tiles = (list) => grid(list.map((d) => html`<${Tile} key=${d.id} d=${d} status=${d.status} onClick=${() => setReview(d.id)} />`));
+      /* CHANGED (v2.2): the count is a pill like the reels' "1 de 6 reels aprobados" (was the text "Para revisar (N)").
+         It says what's left ("3 por revisar"), not "N of N", because designs have no batch to finish and send.
+         When nothing is left it turns into "Todo revisado" (replaces the big empty state). It isn't tappable: unlike
+         the reels pill, there is no summary sheet behind it. */
+      body = html`<div class="pb-8 pt-3">
+        <div class="px-4 pb-3">
+          <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium">
+            ${todo.length ? `${todo.length} por revisar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}
+          </span>
+          ${!todo.length && html`<p class="mt-2 text-[14px] leading-relaxed text-muted">${RR.DESIGN_WORDS.allDoneBody}</p>`}
+        </div>
+        ${todo.length > 0 && tiles(todo)}
+        ${done.length > 0 && html`<p class=${cx('px-4 pb-2.5 text-[14px] font-medium text-muted', todo.length > 0 && 'pt-6')}>Revisados</p>${tiles(done)}`}
+      </div>`;
+    } else {
+      const items = RR.designLibrary(state, tab).filter((d) => !chip || d.cat === chip);
+      const chipBtn = (id, label) => html`<button key=${id || 'all'} type="button" aria-pressed=${chip === id} onClick=${() => setChips({ ...chips, [tab]: id })}
+        class=${cx('rr-chip peek-chip inline-flex h-9 shrink-0 items-center justify-center rounded-xl px-3.5 text-[14px] font-medium', chip === id && 'is-selected')}>${label}</button>`;
+      // CHANGED (v2.1): chips sized by RR.useChipPeek (same as Pedir cambios), so when they don't all fit,
+      // the last visible one is always cut through the middle (a cue that the row scrolls)
+      body = html`<div class="pb-8">
+        <div ref=${chipRowRef} class="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3 pt-3">
+          ${chipBtn(null, 'Todas')}
+          ${RR.DESIGN_CHIPS[tab].map((c) => chipBtn(c.id, c.label))}
+        </div>
+        ${items.length
+          ? grid(items.map((d, i) => html`<${Tile} key=${d.id} d=${d} onClick=${() => setDetail({ items, index: i })} />`))
+          : html`<${Empty} icon="image" title="Aún no hay diseños aquí" body="Cuando apruebes un diseño de esta categoría aparecerá aquí." />`}
+      </div>`;
+    }
+
+    const changesDesign = changes && RR.getDesign(state, changes.id);
+    return html`<div class="flex h-full flex-col">
+      ${search
+        ? html`<${SearchScreen} state=${state} onClose=${() => setSearch(false)}
+            onOpenLibrary=${(items, index) => setDetail({ items, index })} onOpenReview=${(id) => setReview(id)} />`
+        : html`
+          <header class="flex items-center justify-between px-3 pt-2 pb-1">
+            <div class="flex items-center">
+              <button type="button" onClick=${openMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
+                <${Icon} name="bars" class="text-[18px]" />
+                ${/* CHANGED (v2.1): the dot only shows when another section (Reels) has something waiting */''}
+                ${RR.reelsPending(state) > 0 && html`<span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>`}
+              </button>
+              <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Diseño</h1>
+            </div>
+            <${IconButton} icon="magnifying-glass" label="Buscar" onClick=${() => setSearch(true)} />
+          </header>
+          <div role="tablist" class="rr-dtabs mx-4 flex">
+            ${RR.DESIGN_TABS.map((t) => html`<button key=${t.id} type="button" role="tab" aria-selected=${tab === t.id} onClick=${() => setTab(t.id)}
+              class=${cx('rr-dtab relative flex h-12 flex-1 items-center justify-center text-[15px] font-medium', tab === t.id ? 'is-on text-foreground' : 'text-muted')}>
+              <span class="relative">${t.label}
+                ${t.id === 'review' && pending > 0 && html`<span class="rr-dtab-badge rr-notify">${pending}</span>`}
+              </span>
+            </button>`)}
+          </div>
+          <div key=${tab} class="min-h-0 flex-1 overflow-y-auto overscroll-contain fade-in">${body}</div>`}
+
+      ${detail && html`<${DesignDetail} items=${detail.items} index=${detail.index} showToast=${showToast} onClose=${() => setDetail(null)} />`}
+      ${review && html`<${DesignReview} state=${state} dispatch=${dispatch} startId=${review} showToast=${showToast}
+        onClose=${() => setReview(null)} onOpenChanges=${(id, typeNow) => { hideToast(); setChanges({ id, typeNow }); }} />`}
+      ${changesDesign && html`<${DesignChanges} d=${changesDesign} typeNow=${changes.typeNow} dispatch=${dispatch} onClose=${() => setChanges(null)} />`}
+    </div>`;
+  };
+})();

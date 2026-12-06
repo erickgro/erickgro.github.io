@@ -35,13 +35,29 @@
     });
     const week = RR.WEEKS[RR.START_WEEK];
     const firstPending = week.videos.findIndex((v, d) => v != null && !(videos[RR.videoKey(week.id, d)] && videos[RR.videoKey(week.id, d)].approved) && !(videos[RR.videoKey(week.id, d)] && videos[RR.videoKey(week.id, d)].comments.length));
-    return { weekIdx: RR.START_WEEK, day: Math.max(0, firstPending), view: 'semana', weeks, videos };
+    // CHANGED (v2.0): + section (which part of the app is open) and designs (state of the "Por aprobar" designs)
+    return { weekIdx: RR.START_WEEK, day: Math.max(0, firstPending), view: 'semana', weeks, videos, section: 'reels', designs: buildDesigns() };
+  }
+
+  /* NEW (v2.0): starting state of each design waiting for approval (from RR.DESIGN_REVIEW in data.js) */
+  function buildDesigns() {
+    const now = Date.now();
+    const out = {};
+    RR.DESIGN_REVIEW.forEach((d) => {
+      const seed = d.seed || {};
+      out[d.id] = {
+        seen: !!seed.seen, approved: !!seed.approved, discarded: !!seed.discarded, redoReason: '',
+        comments: (seed.comments || []).map((c) => ({ id: c.id, text: c.text, createdAt: now - (c.minutesAgo || 0) * 60000, replies: [] })),
+      };
+    });
+    return out;
   }
 
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      // CHANGED (v2.0): progress saved by v1.x has no "Diseño" state yet: add it, keep the reels progress
+      if (raw) { const s = JSON.parse(raw); return { section: 'reels', ...s, designs: { ...buildDesigns(), ...(s.designs || {}) } }; }
     } catch (e) { /* storage unavailable: start fresh */ }
     return buildInitial();
   }
@@ -94,7 +110,23 @@
     return null;
   };
 
+  /* NEW (v2.0): a design waiting for approval, with its status (same rules as a reel, see RR.getVideo) */
+  RR.getDesign = (state, id) => {
+    const info = RR.DESIGN_REVIEW.find((d) => d.id === id);
+    const d = state.designs[id];
+    let status = 'new';
+    if (d.discarded) status = 'discarded';
+    else if (d.approved) status = 'approved';
+    else if (d.comments.length) status = 'changes';
+    else if (d.seen) status = 'pending';
+    return { ...info, ...d, status };
+  };
+  /* NEW (v2.1): reels still to review in weeks not yet sent (badge on "Reels" in the menu, dot on Diseño's menu button) */
+  RR.reelsPending = (state) => RR.WEEKS.reduce((n, w, i) => n + (state.weeks[w.id].submitted ? 0 : RR.weekStats(state, i).pending.length), 0);
+  RR.designsPending = (state) => RR.DESIGN_REVIEW.filter((d) => RR.isPending(RR.getDesign(state, d.id).status)).length;
+
   /* ---------- Actions ---------- */
+  const patchDesign = (state, id, fn) => ({ ...state, designs: { ...state.designs, [id]: fn(state.designs[id]) } });
   const patchVideo = (state, key, fn) => ({ ...state, videos: { ...state.videos, [key]: fn(state.videos[key]) } });
   const patchComment = (v, id, fn) => ({ ...v, comments: v.comments.map((c) => (c.id === id ? fn(c) : c)) });
 
@@ -134,7 +166,18 @@
       case 'CLEAR_COMMENTS': return patchVideo(state, a.key, (v) => ({ ...v, comments: [], script: null }));
       case 'SET_SCRIPT': return patchVideo(state, a.key, (v) => ({ ...v, script: a.text }));
       case 'SUBMIT_WEEK': return { ...state, weeks: { ...state.weeks, [a.weekId]: { submitted: true } } };
-      case 'RESET': return buildInitial();
+      /* NEW (v2.0): "Diseño" section */
+      case 'SET_SECTION': return { ...state, section: a.section };
+      case 'D_SEEN': return state.designs[a.id].seen ? state : patchDesign(state, a.id, (d) => ({ ...d, seen: true }));
+      case 'D_APPROVE': return patchDesign(state, a.id, (d) => ({ ...d, approved: true, seen: true, approvedAt: Date.now() }));   // CHANGED (v2.2): + when
+      case 'D_UNAPPROVE': return patchDesign(state, a.id, (d) => ({ ...d, approved: false }));
+      case 'D_DISCARD': return patchDesign(state, a.id, (d) => ({ ...d, discarded: true, redoReason: a.reason || '' }));
+      case 'D_RESTORE': return patchDesign(state, a.id, (d) => ({ ...d, discarded: false, redoReason: '' }));
+      case 'D_ADD_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: [...d.comments, { id: newId('c'), text: a.text, createdAt: Date.now(), replies: [] }] }));
+      case 'D_UPDATE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId ? { ...c, text: a.text } : c)) }));
+      case 'D_DELETE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.filter((c) => c.id !== a.commentId) }));
+      // CHANGED (v2.0): "Reiniciar prototipo" keeps you in the section you are in
+      case 'RESET': return { ...buildInitial(), section: state.section };
       default: return state;
     }
   }

@@ -40,6 +40,59 @@
     return d === 1 ? 'ayer' : `hace ${d} días`;
   };
 
+  /* NEW (v2.2): when something happened, in the way people say it. Recent = relative, older = a date:
+     "hace un momento" · "hace 30 min" · "hace 2 h" (today) · "ayer" · "hace 6 días" · "el 7 de noviembre"
+     · "el 7 de noviembre de 2025" (the year only when it isn't this year, so January never reads as "next November").
+     Used for "Aprobado …" in Diseño. (Comment cards keep RR.timeAgo above.) */
+  const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  RR.dateStamp = (ts) => {
+    const now = new Date(), d = new Date(ts);
+    const m = Math.floor((now - d) / 60000);
+    if (m < 1) return 'hace un momento';
+    if (m < 60) return `hace ${m} min`;
+    const dayStart = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const days = Math.round((dayStart(now) - dayStart(d)) / 86400000);   // calendar days, not 24 h blocks
+    if (days === 0) return `hace ${Math.floor(m / 60)} h`;
+    if (days === 1) return 'ayer';
+    if (days <= 6) return `hace ${days} días`;
+    return `el ${d.getDate()} de ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? ` de ${d.getFullYear()}` : ''}`;
+  };
+  /* '30m' / '2h' / '6d' (RR.DESIGNS → approvedAgo) → a time, counted back from when the prototype opened */
+  const OPENED = Date.now();
+  RR.agoToTime = (ago) => {
+    const n = parseFloat(ago) || 0, unit = String(ago).slice(-1);
+    return OPENED - n * (unit === 'm' ? 60000 : unit === 'h' ? 3600000 : 86400000);
+  };
+  /* ---------- NEW (v2.3): open the phone keyboard for a text box on a screen that isn't on screen yet ----------
+     WORKAROUND (iPhone / iPad Safari): the keyboard only opens if focus happens *during* the tap. A screen that slides
+     in afterwards and then calls .focus() gets a cursor but NO keyboard. So, during the tap, we focus a hidden text
+     field (this opens the keyboard); the new screen then moves the focus to its real text box (RR.takeKeyboard) and
+     the keyboard stays up. Android doesn't need it, but it does no harm there. Don't remove it "to simplify":
+     without it, "Pedir cambios" in Diseño opens without a keyboard on iPhone.
+     How to check it's still needed: remove the RR.primeKeyboard() call in js/screens/design.js and tap "Pedir cambios"
+     on an iPhone. If the keyboard still opens, it isn't. */
+  let primer = null;
+  RR.primeKeyboard = () => {
+    if (!RR.isTouch) return;   // a computer has no on-screen keyboard: nothing to prepare
+    if (!primer) {
+      primer = document.createElement('input');
+      primer.type = 'text';
+      primer.setAttribute('aria-hidden', 'true');
+      primer.tabIndex = -1;
+      // Invisible but "real" (iOS ignores display:none / visibility:hidden). 16px so iOS doesn't zoom the page.
+      primer.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0;pointer-events:none;';
+      document.body.appendChild(primer);
+    }
+    primer.focus({ preventScroll: true });
+  };
+  /* Moves the focus (and the keyboard) from the hidden field to the real text box, cursor at the end */
+  RR.takeKeyboard = (el) => {
+    if (!el) return;
+    el.focus({ preventScroll: true });
+    const n = el.value.length;
+    try { el.setSelectionRange(n, n); } catch (e) { /* ignore */ }
+  };
+
   RR.isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   RR.inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 

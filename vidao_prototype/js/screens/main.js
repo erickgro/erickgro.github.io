@@ -8,12 +8,13 @@
   const { html, cx, Icon, Button, IconButton } = RR;
 
   /* ---------- Header: menu + title + Semana/Mes toggle ---------- */
-  function Header({ view, onView, onMenu }) {
+  function Header({ view, onView, onMenu, dot }) {
     return html`<header class="flex items-center justify-between px-3 pt-2 pb-1">
       <div class="flex items-center">
         <button type="button" onClick=${onMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
           <${Icon} name="bars" class="text-[18px]" />
-          <span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>
+          ${/* CHANGED (v2.1): the dot only shows when another section (Diseño) has something waiting (was always on) */''}
+          ${dot && html`<span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>`}
         </button>
         <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Reels</h1>
       </div>
@@ -131,6 +132,9 @@
       <svg viewBox="0 0 24 24" class="h-4 w-4 overflow-visible" aria-hidden="true">${border}${icon}</svg>
     </span>`;
   }
+  RR.StatusGlyph = StatusGlyph;   // NEW (v2.0): also used on the "Por aprobar" thumbnails in Diseño (js/screens/design.js)
+  RR.STATUS_ICON = STATUS_ICON;
+
   /* Thumbnail locked to a 3:4 box. Shows a placeholder when there's no video
      or the image hasn't loaded, so it never looks like a broken gap. */
   function Thumb({ src, dim, emptyIcon = 'calendar-xmark' }) {
@@ -426,6 +430,8 @@
   }
 
   /* ---------- Screen 1 ---------- */
+  RR.RedoReasonSheet = RedoReasonSheet;   // NEW (v2.0): reused by the design review (js/screens/design.js)
+
   RR.MainScreen = function MainScreen({ state, dispatch, showToast, openChanges, changesOpen, openSummary, openMenu, videoRef }) {
     const [approving, setApproving] = useState(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -530,7 +536,7 @@
     }
 
     return html`<div class="flex h-full flex-col">
-      <${Header} view=${state.view} onView=${(v) => dispatch({ type: 'SET_VIEW', view: v })} onMenu=${openMenu} />
+      <${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${(v) => dispatch({ type: 'SET_VIEW', view: v })} onMenu=${openMenu} />
       ${state.view === 'semana' && html`
         <${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />
         <${DayStrip} state=${state} dispatch=${dispatch} />`}

@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.12';
+RR.VERSION = 'v2.3';   // CHANGED (v2.0): start of version 2, which adds the "Diseño" section
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -15,7 +15,6 @@ RR.VERSION = 'v1.12';
 RR.src = (path) => (window.RR_EMBED && window.RR_EMBED[path]) || path;
 
 RR.USER_NAME = 'Marco';            // client's name (CHANGED v1.5: no longer shown on their own comment cards and replies)
-RR.DESIGN_NOTIFICATIONS = 3;       // badge on "Diseño" in the side menu
 
 RR.DAY_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 RR.DAY_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
@@ -201,6 +200,68 @@ RR.SEED = {
   },
   'w47-5': { approved: true, seen: true },
   'w47-6': { approved: true, seen: true },
+};
+
+/* =====================================================================
+   NEW (v2.0): "DISEÑO" SECTION (library of design assets + designs waiting for approval)
+   Images: placeholders in assets/diseño/, reused on purpose. Swap a file name to show a real design.
+   ===================================================================== */
+const D_IMG = ['assets/diseño/f273893346e46e1d56662adf7afdf960.jpg', 'assets/diseño/003d4481b8f6b05cc6397c800943ca1f.jpg', 'assets/diseño/83d390576f85356755c0e7ef8cadb9af.jpg'];
+
+/* Tabs at the top of "Diseño". "review" is the "Por aprobar" tab (its badge counts the designs still to review). */
+RR.DESIGN_TABS = [
+  { id: 'imprimibles', label: 'Imprimibles' },
+  { id: 'identidad', label: 'Identidad' },
+  { id: 'review', label: 'Por aprobar' },
+];
+/* Filter chips of each library tab ("Todas" is added automatically) */
+RR.DESIGN_CHIPS = {
+  imprimibles: [{ id: 'venta', label: 'Punto de venta' }, { id: 'eventos', label: 'Eventos' }, { id: 'empaque', label: 'Empaque' }],
+  identidad: [{ id: 'logotipo', label: 'Logotipo' }, { id: 'colores', label: 'Colores' }, { id: 'tipografia', label: 'Tipografía' }, { id: 'papeleria', label: 'Papelería' }],
+};
+
+/* The library. tab + cat place it in a tab and chip. size / format show on the detail screen.
+   CHANGED (v2.2): approvedAgo (was updatedDays) = how long ago it was approved, counted back from the moment the prototype
+   opens, so every date style always shows: '30m' (minutes), '2h' (hours), '1d' (ayer), '6d' (hace 6 días), '30d' / '400d'
+   (a date, with the year only if it isn't this year). See RR.dateStamp in js/ui.js. */
+RR.DESIGNS = [
+  { id: 'd1', name: 'Vinil de hielera', tab: 'imprimibles', cat: 'venta', size: '90 × 60 cm', format: 'PDF', img: D_IMG[0], approvedAgo: '30m' },
+  { id: 'd2', name: 'X-Banner 60 × 160 cm', tab: 'imprimibles', cat: 'venta', size: '60 × 160 cm', format: 'PDF', img: D_IMG[1], approvedAgo: '2h' },
+  { id: 'd3', name: 'Lona 1 × 2 m', tab: 'imprimibles', cat: 'eventos', size: '100 × 200 cm', format: 'PDF', img: D_IMG[2], approvedAgo: '1d' },
+  { id: 'd4', name: 'Póster de mostrador', tab: 'imprimibles', cat: 'venta', size: '60 × 90 cm', format: 'PDF', img: D_IMG[1], approvedAgo: '6d' },
+  { id: 'd5', name: 'Mantel para stand', tab: 'imprimibles', cat: 'eventos', size: '180 × 75 cm', format: 'PDF', img: D_IMG[0], approvedAgo: '12d' },
+  { id: 'd6', name: 'Gafete de evento', tab: 'imprimibles', cat: 'eventos', size: '9 × 13 cm', format: 'PDF', img: D_IMG[2], approvedAgo: '20d' },
+  { id: 'd7', name: 'Etiqueta de botella', tab: 'imprimibles', cat: 'empaque', size: '20 × 8 cm', format: 'AI', img: D_IMG[0], approvedAgo: '24d' },
+  { id: 'd8', name: 'Caja para llevar', tab: 'imprimibles', cat: 'empaque', size: '30 × 30 × 10 cm', format: 'PDF', img: D_IMG[1], approvedAgo: '30d' },
+  { id: 'd9', name: 'Bolsa de papel', tab: 'imprimibles', cat: 'empaque', size: '26 × 33 cm', format: 'PDF', img: D_IMG[2], approvedAgo: '41d' },
+  { id: 'i1', name: 'Logotipo principal', tab: 'identidad', cat: 'logotipo', size: 'Vectorial', format: 'SVG', img: D_IMG[2], approvedAgo: '400d' },
+  { id: 'i2', name: 'Logotipo horizontal', tab: 'identidad', cat: 'logotipo', size: 'Vectorial', format: 'SVG', img: D_IMG[1], approvedAgo: '400d' },
+  { id: 'i3', name: 'Isotipo', tab: 'identidad', cat: 'logotipo', size: 'Vectorial', format: 'SVG', img: D_IMG[0], approvedAgo: '400d' },
+  { id: 'i4', name: 'Paleta de colores', tab: 'identidad', cat: 'colores', size: '6 colores', format: 'PDF', img: D_IMG[1], approvedAgo: '90d' },
+  { id: 'i5', name: 'Tipografía de marca', tab: 'identidad', cat: 'tipografia', size: '2 familias', format: 'ZIP', img: D_IMG[2], approvedAgo: '90d' },
+  { id: 'i6', name: 'Tarjeta de presentación', tab: 'identidad', cat: 'papeleria', size: '9 × 5 cm', format: 'PDF', img: D_IMG[0], approvedAgo: '45d' },
+  { id: 'i7', name: 'Hoja membretada', tab: 'identidad', cat: 'papeleria', size: 'Carta', format: 'DOCX', img: D_IMG[2], approvedAgo: '45d' },
+  { id: 'i8', name: 'Sobre', tab: 'identidad', cat: 'papeleria', size: '22 × 11 cm', format: 'PDF', img: D_IMG[1], approvedAgo: '45d' },
+];
+
+/* Designs waiting for the client ("Por aprobar"). Once approved, a design also shows in its library tab (tab + cat).
+   seed (optional) = starting state, same idea as RR.SEED for reels: { seen, approved, discarded, comments: [...] } */
+RR.DESIGN_REVIEW = [
+  { id: 'r1', name: 'Póster promoción diciembre', tab: 'imprimibles', cat: 'venta', size: '60 × 90 cm', format: 'PDF', img: D_IMG[1] },
+  { id: 'r2', name: 'Tarjeta de presentación 2027', tab: 'identidad', cat: 'papeleria', size: '9 × 5 cm', format: 'PDF', img: D_IMG[0] },
+  { id: 'r3', name: 'Lona evento navideño', tab: 'imprimibles', cat: 'eventos', size: '200 × 100 cm', format: 'PDF', img: D_IMG[2] },
+];
+
+/* Wording of the review flow (same pattern as RR.REDO for reels) */
+RR.DESIGN_WORDS = {
+  approved: 'Diseño aprobado',
+  approvedToast: (name) => `${name} aprobado`,
+  redoTitle: '¿Rehacer este diseño por completo?',
+  redoBody: 'El equipo lo volverá a hacer. Puedes deshacerlo desde aquí.',
+  redoConfirm: 'Rehacer diseño',
+  hint: 'Escribe qué quieres cambiar',
+  allDone: 'Revisaste todos los diseños',
+  allDoneBody: 'El equipo ya tiene tus respuestas. Te avisaremos cuando haya diseños nuevos.',
 };
 
 /* NEW: LONG-NAME TEST MODE. Add #largos to the end of the address (e.g. .../index.html#largos) to replace every

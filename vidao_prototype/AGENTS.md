@@ -18,6 +18,11 @@ They look like needless complexity, but each one fixes a real problem on real ph
 
 2. **`RR.lockVideo`** in `js/ui.js`: asks browsers not to add their own video buttons. Keep it on every `<video>`.
 
+3. **`RR.primeKeyboard` / `RR.takeKeyboard`** in `js/ui.js` (v2.3), used by "Pedir cambios" in `js/screens/design.js`:
+   iPhone Safari only opens the keyboard when focus happens during the tap, so the tap focuses a hidden field and the
+   new screen then moves focus to its real text box. Calling `.focus()` alone on the new screen does **not** open the
+   keyboard on iPhone. The note above `RR.primeKeyboard` says how to check whether it's still needed.
+
 ## Other things that break easily
 
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles
