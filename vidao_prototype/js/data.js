@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v1.11';
+RR.VERSION = 'v1.12';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -56,9 +56,10 @@ RR.HINTS = {
   default: 'Escribe tu comentario',   // CHANGED (v1.4, was 'Describe qué quieres cambiar del reel'): nothing staged, no library open
   noteAbout: (about) => `Escribe tu comentario sobre ${about}`,           // one topic tag, e.g. "...sobre la música"
   noteAboutMany: (abouts) => `Escribe tu comentario sobre ${RR.joinList(abouts)}`,   // e.g. "...sobre la música y la voz"
-  swapReady: (newAbout) => `Comenta ${newAbout} (opcional)`,              // one replacement picked, e.g. "Comenta la nueva voz (opcional)"
-  scriptReady: 'Comenta el guion editado (opcional)',                       // edited script staged
-  manyReady: 'Comenta los cambios (opcional)',                              // two or more tags, at least one a replacement
+  // CHANGED (v1.12): replaces swapReady / scriptReady and names every tag, plus the open library (see changes.js),
+  // e.g. "Comenta la nueva voz (opcional)", "Comenta el guion editado (opcional)", "Comenta la nueva música y la voz (opcional)"
+  ready: (abouts) => `Comenta ${RR.joinList(abouts)} (opcional)`,          // at least one replacement / edited script
+  manyReady: 'Comenta los cambios (opcional)',                              // CHANGED (v1.12): only for 4 tags, so the hint stays short
   reply: 'Escribe tu respuesta',                                            // reply sheet
   edit: 'Escribe tu comentario',                                            // edit sheet, if the text is cleared
 };

@@ -15,6 +15,14 @@
   /* NEW: identity of a staged tag. A tag that changes (e.g. [Música] -> [Música → Ritmo Urbano]) gets a new id, so it "pops" again. */
   const pillKey = (p) => p.cat + p.kind + (p.assetId || '');
 
+  /* NEW (v1.12): the box of the "En 0:08" checkbox (edit sheet and composer). The check is an inline SVG drawn
+     in the middle of its own 12x12 grid. The Font Awesome check it replaces sat off-centre: its glyph isn't
+     centred in its icon box, and at 9px inside a 14px space the half-pixel offset rounded the wrong way. */
+  const TimeCheckBox = ({ on }) => html`<span aria-hidden="true"
+    class=${cx('inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border', on ? 'border-foreground bg-foreground text-background' : 'border-muted')}>
+    ${on && html`<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2"
+      stroke-linecap="round" stroke-linejoin="round" style=${{ display: 'block' }}><polyline points="2.5 6.2 5 8.7 9.5 3.5" /></svg>`}</span>`;
+
   /* ---------- Edit / Reply bottom sheet ---------- */
   /* CHANGED:
      - "Cancelar" is gone: an "X" at the top-right closes the sheet without saving (so does the phone's Back key).
@@ -62,8 +70,7 @@
           <div class=${cx('flex items-center px-2 pb-2', isEdit ? 'justify-between' : 'justify-end')}>
             ${isEdit && html`<button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
               class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
-              <span class=${cx('inline-flex h-4 w-4 items-center justify-center rounded border', tsOn ? 'border-foreground bg-foreground text-background' : 'border-muted')}>
-                ${tsOn && html`<${Icon} name="check" class="text-[9px]" />`}</span>
+              <${TimeCheckBox} on=${tsOn} />
               En <span class="font-mono">${RR.formatTime(shownTime)}</span>
             </button>`}
             <button type="button" disabled=${!canSubmit} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), tsOn ? shownTime : null)}
@@ -842,8 +849,10 @@
     // CHANGED: "Pedir cambios" -> "Tus cambios" (a name for the list, not an action), plus the gray
     // comment-count icon right after it, so it matches the comments button in the chip row.
     // CHANGED (v1.4): the count icon now sits BEFORE the title (was after it)
+    // CHANGED (v1.12): 17px (was 19px, the size of a sheet title). It names a list, so it should not compete
+    // with the video for first look; same size as the main screen's empty-state titles.
     const header = html`<div class="px-4 pb-1 pt-4">
-      <h2 class="flex items-center gap-2 text-[19px] font-semibold tracking-tight">
+      <h2 class="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
         <${RR.CommentCount} n=${comments.length} muted=${true} />
         ${readOnly ? 'Cambios enviados' : 'Tus cambios'}
       </h2>
@@ -874,19 +883,30 @@
     const chipsBelow = !libVisible && !scriptEdit && !readOnly ? chips('bottom') : null;
 
     /* Zone 4 — composer */
-    /* Text box hint changes with what's staged (see RR.HINTS in data.js) */
-    const swaps = staged.filter(isAssetPill);
-    const catPills = staged.filter((p) => p.kind === 'cat');
+    /* Text box hint changes with what's staged (see RR.HINTS in data.js)
+       CHANGED (v1.12): once something is tagged, the hint also counts the open library. Typing with a library open
+       adds that library's tag (see onType), so the hint now describes the comment as it will be after the first
+       keystroke. Before, with "→ new song" tagged and Voz open, it said "Comenta la nueva música (opcional)" and
+       a Voz tag then appeared without warning. With nothing tagged, the library keeps its own hint. */
+    const projected = staged.length && libCat && !staged.some((p) => p.cat === libCat)
+      ? [...staged, { kind: 'cat', cat: libCat }] : staged;
+    const swaps = projected.filter(isAssetPill);
+    const catPills = projected.filter((p) => p.kind === 'cat');
+    // "the new music" for a replacement / edited script, "the voice" for a topic tag
+    const aboutOf = (p) => (isAssetPill(p) ? RR.category(p.cat).newAbout : RR.category(p.cat).about);
     let placeholder = RR.HINTS.default;
     if (!swaps.length && catPills.length === 1) placeholder = RR.HINTS.noteAbout(RR.category(catPills[0].cat).about);
     else if (!swaps.length && catPills.length > 1) placeholder = RR.HINTS.noteAboutMany(catPills.map((p) => RR.category(p.cat).about));
-    else if (staged.length > 1) placeholder = RR.HINTS.manyReady;
-    else if (swaps.length === 1) placeholder = swaps[0].kind === 'script' ? RR.HINTS.scriptReady : RR.HINTS.swapReady(RR.category(swaps[0].cat).newAbout);
+    // CHANGED (v1.12): one or more replacements name each element (was "Comenta los cambios" for 2+); 4 stays generic so it fits
+    else if (swaps.length && projected.length <= 3) placeholder = RR.HINTS.ready(projected.map(aboutOf));
+    else if (swaps.length) placeholder = RR.HINTS.manyReady;
     else if (libCat) placeholder = RR.category(libCat).placeholder;
     const zone4 = readOnly ? null : scriptEdit
       ? html`<div class="flex gap-2 border-t border-border bg-background px-4 py-3">
           <${Button} variant="secondary" class="flex-1" onClick=${() => setScriptEdit(null)}>Cancelar<//>
-          <${Button} class="flex-1" onClick=${finishScript}>Listo <${Icon} name="check" /><//>
+          ${/* CHANGED (v1.12): no check icon (was "Listo ✓"). The check is kept for approving a reel and for
+               selection controls (radios, checkboxes, the chosen character), so it keeps one meaning. */''}
+          <${Button} class="flex-1" onClick=${finishScript}>Listo<//>
         </div>`
       : html`<div ref=${composerRef} style=${libVisible ? DOCK_TOP : null}
           class=${cx('relative z-[5] shrink-0 bg-surface px-4 pb-3', libVisible ? 'rounded-t-2xl pt-3' : 'pt-1')}>
@@ -921,8 +941,7 @@
             <div class="flex items-center justify-between px-2 pb-2">
               <button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
                 class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
-                <span class=${cx('inline-flex h-4 w-4 items-center justify-center rounded border', tsOn ? 'border-foreground bg-foreground text-background' : 'border-muted')}>
-                  ${tsOn && html`<${Icon} name="check" class="text-[9px]" />`}</span>
+                <${TimeCheckBox} on=${tsOn} />
                 En <span class="font-mono">${RR.formatTime(t)}</span>
               </button>
               <div class="flex items-center gap-1">
