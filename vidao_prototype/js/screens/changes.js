@@ -1015,7 +1015,7 @@
           : html`<${React.Fragment}>
             ${/* CHANGED (v3.3): title + text box are pinned to the top; only the libraries scroll underneath */''}
             <div class="shrink-0">
-              <h2 class="px-4 pb-3 pt-5 text-[20px] font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
+              <h2 class="rr-panel-title px-4 pb-3 pt-5 font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
               ${!readOnly && html`<div class="px-4 pb-4">
                 ${/* CHANGED (v3.2): the toast sits at the bottom of the panel */''}
                 ${toast && html`<div class="rr-panel-toast pointer-events-none absolute z-50">

@@ -298,7 +298,8 @@
       </div>`}
       ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
       <div class="grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
-        ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
+        ${/* CHANGED (v3.4): desktop has room for "Lun, Mar, Mié…" (RR.DAY_SHORT); the phone keeps the single letters */''}
+        ${(desk ? RR.DAY_SHORT : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
         <div key=${month} class="flex flex-col gap-1 fade-in">
@@ -431,7 +432,6 @@
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
     };
     const pct = dur ? (t / dur) * 100 : 0;
-    const markers = (video.comments || []).filter((c) => c.time != null);
     const desk = RR.useDesktop();   // NEW (v3.0)
 
     const picture = html`
@@ -456,9 +456,7 @@
 
     const controls = html`<div class=${desk ? 'rr-controls' : 'px-5 pb-2 pt-3'}>
         <div class="relative">
-          ${markers.map((c) => html`<button key=${c.id} type="button" aria-label=${`Comentario en ${RR.formatTime(c.time)}`}
-            onClick=${() => seek(c.time)} style=${{ left: `${dur ? (c.time / dur) * 100 : 0}%` }}
-            class="absolute -top-5 -translate-x-1/2 text-[13px] text-foreground"><${Icon} name="comment" /></button>`)}
+          ${/* CHANGED (v3.4): the comment bubbles above the timeline are gone (all breakpoints); comments keep their own time tag in the list */''}
           <input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
             aria-label="Posición del reel" onChange=${(e) => seek(parseFloat(e.target.value))} />
         </div>
@@ -520,6 +518,38 @@
     <//>`;
   }
 
+  /* NEW (v3.4): desktop side panel for a reel (or design) that will be redone from scratch: shows the reason ("¿Por qué?")
+     instead of a button under the picture. Editable until the week is sent (editable=false afterwards: read only). */
+  RR.RedoPanel = function RedoPanel({ reason, editable, onSave, noun = 'reel' }) {
+    const [val, setVal] = useState(reason || '');
+    const ref = useRef(null);
+    RR.useAutosize(ref, val, 200);
+    const changed = val.trim() !== (reason || '').trim();
+    // CHANGED (v3.5): read only and no reason written: nothing to show (an empty, unusable box was confusing)
+    if (!editable) return html`<aside aria-label="Motivo" class="rr-panel flex h-full flex-col bg-background">
+      <h2 class="rr-panel-title shrink-0 px-4 pb-1 pt-5 font-semibold tracking-tight">Se rehará por completo</h2>
+      <p class="shrink-0 px-4 pb-3 text-[14px] text-muted">El equipo volverá a hacer este ${noun} desde cero.</p>
+      ${reason && html`<div class="px-4"><p class="mb-1.5 text-[14px] font-medium">Motivo</p>
+        <p class="wrap-any whitespace-pre-line rounded-2xl bg-surface px-3.5 py-3 text-[15px] leading-relaxed">${reason}</p></div>`}
+    </aside>`;
+    return html`<aside aria-label="Motivo" class="rr-panel flex h-full flex-col bg-background">
+      <h2 class="rr-panel-title shrink-0 px-4 pb-1 pt-5 font-semibold tracking-tight">Se rehará por completo</h2>
+      <p class="shrink-0 px-4 pb-3 text-[14px] text-muted">El equipo volverá a hacer este ${noun} desde cero.</p>
+      <div class="px-4">
+        <label for="redo-panel-reason" class="mb-1.5 block text-[14px] font-medium">${editable ? RR.REDO.reasonLabel : 'Motivo'}</label>
+        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+          <textarea id="redo-panel-reason" ref=${ref} value=${val} rows="3" readOnly=${!editable} onChange=${(e) => setVal(e.target.value)}
+            placeholder=${editable ? RR.REDO.reasonHint : 'Sin motivo'}
+            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+          ${editable && html`<div class="flex justify-end px-2 pb-2">
+            <button type="button" disabled=${!changed} onClick=${() => onSave(val.trim())}
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
+          </div>`}
+        </div>
+      </div>
+    </aside>`;
+  };
+
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
     const n = video.comments.length;
     const desk = RR.useDesktop();   // NEW (v3.0)
@@ -533,6 +563,7 @@
     if (video.locked) {
       if (video.status === 'approved') return calm('check', 'Aprobado y enviado al equipo');
       // CHANGED: if a reason was written, tapping the row opens it (read only) in a sheet
+      if (video.status === 'discarded' && desk) return calm('trash-can', RR.REDO.statusSent);   // NEW (v3.4): the reason is in the side panel
       if (video.status === 'discarded') return wrap(html`
         <button type="button" disabled=${!video.redoReason} onClick=${onOpenReason}
           class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[15px] font-medium disabled:pointer-events-none">
@@ -545,6 +576,12 @@
         ${n > 0 && !desk && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
     }
     // State D: "rehacer por completo" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
+    if (video.status === 'discarded' && desk) {
+      // NEW (v3.4): desktop: the reason lives in the side panel (RR.RedoPanel), so there is no button here, only the status and "Deshacer"
+      return wrap(html`
+        <p class="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="trash-can" class="shrink-0 text-muted" /><span class="truncate">${RR.REDO.status}</span></p>
+        <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
+    }
     if (video.status === 'discarded') {
       return wrap(html`
         ${/* CHANGED: the reason is no longer shown under the title. The whole row is a button that opens it
@@ -563,8 +600,9 @@
     }
     // State B: has comments
     if (n > 0) {
-      // NEW (v3.0): on desktop the comments are in the side panel, so only "Siguiente" is left here
-      if (desk) return wrap(html`<${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
+      // CHANGED (v3.4): desktop: "Siguiente" is gone (the day strip already moves between reels). The comments are in the side panel,
+      // so the bar only says what state this reel is in (keeps the bar's height, so the picture doesn't jump).
+      if (desk) return calm('comment', 'Cambios pedidos');
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
           class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">

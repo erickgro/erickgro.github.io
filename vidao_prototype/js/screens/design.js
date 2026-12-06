@@ -154,13 +154,50 @@
   }
 
   /* ---------- Library: detail screen ---------- */
-  function DesignDetail({ items, index: startIndex, onClose, showToast }) {
+  function DesignDetail({ items, index: startIndex, onClose, showToast, page = false }) {
     const [index, setIndex] = useState(startIndex);
     const [zoomed, setZoomed] = useState(false);
     RR.useBack(true, () => (zoomed ? setZoomed(false) : onClose()));
     const slide = useSlide(index);
     const d = items[index];
     const go = (i) => { setZoomed(false); setIndex(i); };
+    // NEW (v3.5): desktop page: left / right arrow keys move between designs too
+    useEffect(() => {
+      if (!page) return undefined;
+      const h = (e) => {
+        if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+        if (e.key === 'ArrowLeft' && index > 0) go(index - 1);
+        if (e.key === 'ArrowRight' && index < items.length - 1) go(index + 1);
+      };
+      window.addEventListener('keydown', h);
+      return () => window.removeEventListener('keydown', h);
+    }, [index]);
+    /* NEW (v3.4): desktop: a dedicated page (not a modal) that covers the tabs, chips and the other designs: back arrow + the name
+       as a real title, its details under it, the actions on the right, the design on a dark card. No "2 de 9" counter. */
+    if (page) return html`<div class="absolute inset-0 z-30 flex flex-col bg-background slide-up">
+      <div class="flex shrink-0 items-center gap-3 px-6 pb-4 pt-5">
+        <${IconButton} icon="arrow-left" label="Volver" onClick=${onClose} class="-ml-2 shrink-0" />
+        <div class="min-w-0 flex-1">
+          <h1 class="truncate text-[22px] font-semibold leading-tight tracking-tight">${d.name}</h1>
+          <p class="mt-0.5 truncate text-[14px] text-muted">${metaLine(d)} · ${approvedText(d)}</p>
+        </div>
+        <${Button} variant="secondary" class="shrink-0" onClick=${() => showToast({ icon: 'link', text: 'Enlace copiado' })}>
+          <${Icon} name="share-nodes" />Compartir<//>
+        <${Button} class="shrink-0" onClick=${() => showToast({ icon: 'download', text: 'Descargando', sub: `${d.name}.${d.format.toLowerCase()}` })}>
+          <${Icon} name="download" />Descargar<//>
+      </div>
+      <div class="relative mx-6 mb-6 min-h-0 flex-1 overflow-hidden rounded-2xl bg-player">
+        <div key=${index} class=${cx('absolute inset-0', slide)}>
+          <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
+            onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < items.length - 1 ? () => go(index + 1) : null} />
+        </div>
+        ${/* NEW (v3.5): previous / next arrows (hidden at the ends) */''}
+        ${index > 0 && html`<button type="button" onClick=${() => go(index - 1)} aria-label="Diseño anterior"
+          class="rr-zoom-btn absolute left-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white"><${Icon} name="chevron-left" class="text-[16px]" /></button>`}
+        ${index < items.length - 1 && html`<button type="button" onClick=${() => go(index + 1)} aria-label="Diseño siguiente"
+          class="rr-zoom-btn absolute right-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white"><${Icon} name="chevron-right" class="text-[16px]" /></button>`}
+      </div>
+    </div>`;
     return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col bg-background slide-up">
       <${TopBar} title=${d.name} index=${index} total=${items.length} onBack=${onClose} />
       <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
@@ -188,6 +225,12 @@
     const n = d.comments.length;
     // CHANGED (v3.3): desktop (inline review): the bar sits under the picture, no top border, no "Pedir cambios" (the panel is always there)
     const wrap = (children) => html`<div class=${desk ? 'rr-dreview-actions' : 'rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
+    if (d.status === 'discarded' && desk) {
+      // NEW (v3.4): desktop: the reason is in the side panel (RR.RedoPanel), so only the status and "Deshacer" are left here
+      return wrap(html`
+        <p class="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="trash-can" class="shrink-0 text-muted" /><span class="truncate">${RR.REDO.status}</span></p>
+        <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
+    }
     if (d.status === 'discarded') {
       return wrap(html`
         <button type="button" onClick=${onOpenReason} class="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl text-left">
@@ -202,7 +245,8 @@
         <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="check" class="text-muted" />${RR.DESIGN_WORDS.approved}</p>
         <${Button} variant="secondary" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer<//>`);
     }
-    if (n > 0 && desk) return wrap(html`<${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
+    // CHANGED (v3.5): desktop: no "Siguiente" (the strip on top moves between designs); the bar only says the state
+    if (n > 0 && desk) return wrap(html`<p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="comment" class="text-muted" />Cambios pedidos</p>`);
     if (n > 0) {
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
@@ -305,11 +349,14 @@
     if (inline) {
       const todo = list.filter((x) => RR.isPending(RR.getDesign(state, x.id).status)).length;
       return html`<div class="flex min-h-0 flex-1">
-        <div class="flex min-w-0 flex-1 flex-col">
-          <div class="flex shrink-0 items-center gap-4 px-6 pb-3 pt-3">
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+          ${/* CHANGED (v3.4): the status badge sits on its own row above the thumbnails, and the page has side margins (the dark stage is an inset card) */''}
+          <div class="shrink-0 px-6 pb-1 pt-5">
             <span class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium">
               ${todo ? `${todo} por revisar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}</span>
-            <div ref=${stripRef} class="rr-thin-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto" style=${{ padding: '6px 6px 10px' }}>
+          </div>
+          <div class="shrink-0 px-[18px] pb-2">
+            <div ref=${stripRef} class="rr-thin-scroll flex min-w-0 gap-2 overflow-x-auto" style=${{ padding: '6px 6px 10px' }}>
               ${list.map((x, i) => {
                 const dd = RR.getDesign(state, x.id);
                 const icon = RR.STATUS_ICON[dd.status];
@@ -326,7 +373,7 @@
               })}
             </div>
           </div>
-          <div class="flex min-h-0 flex-1 flex-col items-center bg-player px-6 pb-5 pt-4">
+          <div class="mx-6 mb-6 flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             <div class="relative min-h-0 w-full flex-1 overflow-hidden">
               <div key=${index} class=${cx('absolute inset-0', slide)}>
                 <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
@@ -344,7 +391,17 @@
               onNext=${onNext} />
           </div>
         </div>
-        <${RR.PanelWrap}><${DesignChanges} key=${d.id} panel=${true} d=${d} dispatch=${dispatch} onClose=${() => {}} /><//>
+        ${/* CHANGED (v3.4): same rules as the reels' panel: a design to redo shows its reason; an approved one has no text box */''}
+        <${RR.PanelWrap}>${d.status === 'discarded'
+          ? html`<${RR.RedoPanel} key=${d.id + (d.redoReason || '')} reason=${d.redoReason} editable=${true} noun="diseño"
+              onSave=${(val) => dispatch({ type: 'D_DISCARD', id: d.id, reason: val })} />`
+          : d.status === 'approved' && d.comments.length === 0
+            ? html`<aside aria-label="Panel de cambios" class="rr-panel flex h-full flex-col items-center justify-center px-8 text-center">
+                <span class="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-muted"><${Icon} name="check" class="text-xl" /></span>
+                <p class="text-[16px] font-semibold">Este diseño está aprobado</p>
+                <p class="mt-2 max-w-[30ch] text-[14px] leading-relaxed text-muted">Deshaz la aprobación para pedir cambios.</p>
+              </aside>`
+            : html`<${DesignChanges} key=${d.id} panel=${true} d=${d} dispatch=${dispatch} onClose=${() => {}} />`}<//>
         ${dialogs}
       </div>`;
     }
@@ -537,7 +594,7 @@
     <//>`;
     /* NEW (v3.3): desktop panel: title + text box pinned on top, the changes list scrolls under them (same order as the reels' panel) */
     if (panel) return html`<aside aria-label="Pedir cambios" class="rr-panel flex h-full flex-col bg-background">
-      <h2 class="shrink-0 px-4 pb-3 pt-5 text-[20px] font-semibold tracking-tight">Pedir cambios</h2>
+      <h2 class="rr-panel-title shrink-0 px-4 pb-3 pt-5 font-semibold tracking-tight">Pedir cambios</h2>
       <div ref=${composerRef} class="shrink-0 px-4 pb-4">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           <textarea ref=${inputRef} data-rr-composer rows="2" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
@@ -704,8 +761,12 @@
     // that row, through `slot`) and only the results area is replaced, so the layout never changes between states.
     if (desk) return html`<${React.Fragment}>
       ${slot && ReactDOM.createPortal(html`<div class="flex items-center gap-1">${field}<${IconButton} icon="xmark" label="Cerrar búsqueda" onClick=${onClose} /></div>`, slot)}
-      ${q && total > 0 && html`<p class="shrink-0 px-6 pt-3 text-[13px] text-muted">${total} ${total === 1 ? 'resultado' : 'resultados'}</p>`}
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain fade-in">${body}</div>
+      ${/* CHANGED (v3.4): opening the search only swaps the button for the box; the screen underneath stays as it is. The results
+           cover it only once something is typed (the recent searches / shortcuts of the phone are not used on desktop). */''}
+      ${q && html`<div class="absolute inset-0 z-20 flex flex-col bg-background fade-in">
+        ${total > 0 && html`<p class="shrink-0 px-6 pt-3 text-[13px] text-muted">${total} ${total === 1 ? 'resultado' : 'resultados'}</p>`}
+        <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">${body}</div>
+      </div>`}
     <//>`;
     return html`<div class="flex h-full flex-col fade-in">
       <header class="flex items-center gap-1 px-3 pt-2 pb-2">
@@ -779,7 +840,7 @@
             </button>`);
     // CHANGED (v3.2): desktop: no "Diseño" title, the whole width is used, tabs are small and sit on the left (like Gmail's),
     // and the search button is on the same row, on the right. Searching keeps this row (see SearchScreen).
-    if (desk) return html`<div class="rr-design flex h-full flex-col">
+    if (desk) return html`<div class="rr-design relative flex h-full flex-col">
       <h1 class="sr-only">Diseño</h1>
       <div class="rr-dbar">
         <div role="tablist" class="rr-dtabs flex">${tabButtons('rr-dtab-desk')}</div>
@@ -787,15 +848,16 @@
           ${!search && html`<${IconButton} icon="magnifying-glass" label="Buscar" onClick=${() => setSearch(true)} />`}
         </div>
       </div>
-      ${search
-        ? html`<${SearchScreen} desk=${true} slot=${slot} state=${state} onClose=${() => setSearch(false)}
-            onOpenLibrary=${(items, index) => setDetail({ items, index })} onOpenReview=${(id) => { setReviewSel(id); setTab('review'); setSearch(false); }} />`
-        : tab === 'review'
+      <div class="relative flex min-h-0 flex-1 flex-col">
+        ${tab === 'review'
           ? html`<${DesignReview} key=${reviewSel || 'first'} inline=${true} state=${state} dispatch=${dispatch} showToast=${showToast}
               startId=${reviewSel || (RR.DESIGN_REVIEW.find((x) => RR.isPending(RR.getDesign(state, x.id).status)) || RR.DESIGN_REVIEW[0]).id}
               onClose=${() => {}} onOpenChanges=${() => {}} />`
           : html`<div key=${tab} class="min-h-0 flex-1 overflow-y-auto overscroll-contain fade-in">${body}</div>`}
-      ${detail && html`<${DesignDetail} items=${detail.items} index=${detail.index} showToast=${showToast} onClose=${() => setDetail(null)} />`}
+        ${search && html`<${SearchScreen} desk=${true} slot=${slot} state=${state} onClose=${() => setSearch(false)}
+            onOpenLibrary=${(items, index) => setDetail({ items, index })} onOpenReview=${(id) => { setReviewSel(id); setTab('review'); setSearch(false); }} />`}
+      </div>
+      ${detail && html`<${DesignDetail} page=${true} items=${detail.items} index=${detail.index} showToast=${showToast} onClose=${() => setDetail(null)} />`}
       ${changesDesign && html`<${DesignChanges} d=${changesDesign} typeNow=${changes.typeNow} dispatch=${dispatch} onClose=${() => setChanges(null)} />`}
     </div>`;
     return html`<div class="rr-design flex h-full flex-col">

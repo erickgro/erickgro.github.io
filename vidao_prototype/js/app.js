@@ -169,6 +169,9 @@
       let inner;
       if (!pv) inner = empty('hand-pointer', 'Selecciona un reel', 'Elige un día del calendario para pedir cambios.');
       else if (!pv.key) inner = empty('calendar-xmark', 'Sin reel este día', null);
+      // NEW (v3.4): a reel that will be redone shows its reason in the panel (was a button under the picture)
+      else if (pv.status === 'discarded') inner = html`<${RR.RedoPanel} key=${pv.key + (pv.redoReason || '')} reason=${pv.redoReason} editable=${!pv.locked} noun="reel"
+        onSave=${(val) => dispatch({ type: 'DISCARD', key: pv.key, reason: val })} />`;
       else if (pv.comments.length === 0 && (pv.locked || pv.status === 'approved' || pv.status === 'discarded')) {
         inner = empty(pv.locked ? 'lock' : pv.status === 'approved' ? 'check' : 'trash-can', pv.locked ? 'Este reel ya se envió al equipo' : pv.status === 'approved' ? 'Este reel está aprobado' : 'Este reel se rehará por completo',
           pv.locked ? null : pv.status === 'approved' ? 'Deshaz la aprobación para pedir cambios.' : null);

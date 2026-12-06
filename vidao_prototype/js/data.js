@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v3.3';   // CHANGED (v3.3): sticky composer + Tus cambios drawer, inline Por aprobar. CHANGED (v3.2): desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout). CHANGED (v3.1): desktop polish (steady layout, resizable panel). CHANGED (v3.0): responsive update (desktop layout). v2.0 added the "Diseño" section
+RR.VERSION = 'v3.5';   // CHANGED (v3.5): desktop round 4 (day strip scales with screen height, dark stage on reels, arrows on the Diseño detail page). CHANGED (v3.4): desktop review polish round 3 (no "arriba" in hints, no timeline bubbles, Diseño detail as a page). CHANGED (v3.3): sticky composer + Tus cambios drawer, inline Por aprobar. CHANGED (v3.2): desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout). CHANGED (v3.1): desktop polish (steady layout, resizable panel). CHANGED (v3.0): responsive update (desktop layout). v2.0 added the "Diseño" section
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -56,10 +56,11 @@ RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
 RR.CATEGORIES = [
 /* placeholder = hint while that library is open; about = used in "Escribe tu comentario sobre {about}";
    newAbout = used in "Comenta {newAbout} (opcional)" after picking a replacement (watch the gender: el nuevo / la nueva) */
-  { id: 'personaje', label: 'Personaje', icon: 'user', placeholder: 'Comenta el personaje actual o elige otro arriba', about: 'el personaje', newAbout: 'el nuevo personaje' },
-  { id: 'musica', label: 'Música', icon: 'music', placeholder: 'Comenta la música actual o elige otra arriba', about: 'la música', newAbout: 'la nueva música' },
-  { id: 'voz', label: 'Voz', icon: 'microphone', placeholder: 'Comenta la voz actual o elige otra arriba', about: 'la voz', newAbout: 'la nueva voz' },
-  { id: 'guion', label: 'Guion', icon: 'file-lines', placeholder: 'Comenta el guion actual o edítalo arriba', about: 'el guion', newAbout: 'el guion editado' },
+  /* CHANGED (v3.4): hints no longer say "arriba": on desktop the libraries are below the text box, not above it */
+  { id: 'personaje', label: 'Personaje', icon: 'user', placeholder: 'Comenta el personaje actual o elige otro', about: 'el personaje', newAbout: 'el nuevo personaje' },
+  { id: 'musica', label: 'Música', icon: 'music', placeholder: 'Comenta la música actual o elige otra', about: 'la música', newAbout: 'la nueva música' },
+  { id: 'voz', label: 'Voz', icon: 'microphone', placeholder: 'Comenta la voz actual o elige otra', about: 'la voz', newAbout: 'la nueva voz' },
+  { id: 'guion', label: 'Guion', icon: 'file-lines', placeholder: 'Comenta el guion actual o edítalo', about: 'el guion', newAbout: 'el guion editado' },
 ];
 
 /* Text box hints (placeholders) in the "Pedir cambios" composer.

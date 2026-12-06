@@ -347,7 +347,14 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-desk-bar > :nth-child(2) > span { min-width: 148px; }   /* NEW (v3.1): same width for the week and month labels, so the arrows never move */
 
   /* Day strip: small thumbnails, centred (the phone strip stretches across the whole width) */
-  .rr-day-strip { max-width: 440px; margin: 0 auto; padding: 8px 24px 14px; width: 100%; box-sizing: border-box; }
+  /* CHANGED (v3.4): wider strip and 12px between thumbnails (was 440px / 6px): they are easier to tell apart and tap */
+  /* CHANGED (v3.5): the strip follows the window height: 600px / 12px gaps on a 1080px-tall screen, ~440px / 9px on a laptop (800px),
+     never below 400px, so the reel keeps its room on smaller screens */
+  .rr-day-strip.rr-day-strip { max-width: clamp(400px, 55.5vh, 600px); margin: 0 auto; padding: 8px 24px 14px; width: 100%; box-sizing: border-box; column-gap: clamp(6px, 1.1vh, 12px); }
+
+  /* NEW (v3.4): the panel's title is clearly bigger than what is typed under it (22px bold vs a 15px hint) */
+  .rr-panel-title { font-size: 22px; line-height: 1.2; }
+  .rr-panel textarea[data-rr-composer] { font-size: 15px; }
 
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
      96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
@@ -357,7 +364,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
   .rr-desk-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 0 0; box-sizing: border-box; background: transparent; }   /* CHANGED (v3.1): same width as the picture */
-  .rr-desk-wrap { background: rgb(var(--player)); }
+  /* CHANGED (v3.5): the dark stage is an inset rounded card (same as the Diseño review), not edge to edge */
+  .rr-desk-wrap { background: transparent; padding: 0 24px 24px; box-sizing: border-box; }
+  .rr-desk-wrap .bg-player { border-radius: 16px; }
   .rr-approve-desk { flex: 1 1 0; min-width: 0; }
 }
 @media (min-width: 900px) and (max-width: 1099px) {
@@ -398,3 +407,20 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 }
 /* with the "Pedir cambios" panel open, the toast centres over the reel, not over the whole width */
 @media (min-width: 900px) { .rr-content:has(.rr-panel-wrap) > .rr-toast.rr-toast { right: var(--rr-pw); } }
+
+/* NEW (v3.4): utilities the desktop code already used but the pre-built css/tailwind.css doesn't contain (so they did nothing:
+   no side margins on "Por aprobar", no width on the search box, etc.). Only desktop-only markup uses them. */
+.px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+.px-8 { padding-left: 2rem; padding-right: 2rem; }
+.px-\[18px\] { padding-left: 18px; padding-right: 18px; }
+.pt-5 { padding-top: 1.25rem; }
+.pb-5 { padding-bottom: 1.25rem; }
+.pb-6 { padding-bottom: 1.5rem; }
+.mx-6 { margin-left: 1.5rem; margin-right: 1.5rem; }
+.mb-6 { margin-bottom: 1.5rem; }
+.-ml-2 { margin-left: -0.5rem; }
+.-mt-px { margin-top: -1px; }
+.w-3 { width: 0.75rem; }
+.w-\[360px\] { width: 360px; }
+.max-w-\[560px\] { max-width: 560px; }
+.text-\[24px\] { font-size: 24px; }
