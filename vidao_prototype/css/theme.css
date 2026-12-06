@@ -89,6 +89,10 @@ html, body {
 /* Hide scrollbars on horizontal scrollers but keep them scrollable */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+/* NEW (v3.2): thin, dark scrollbar for desktop strips (image viewer thumbnails, Por aprobar) */
+.rr-thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--border)) transparent; }
+.rr-thin-scroll::-webkit-scrollbar { height: 8px; }
+.rr-thin-scroll::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 4px; }
 
 /* CHANGED: chip widths are now set by RR.useChipPeek (js/ui.js), which measures the row so the last visible
    chip is always cut in the middle (it "peeks"), or all chips are fully visible when they fit. */
@@ -324,12 +328,23 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-sidebar { display: flex; flex: none; width: 208px; flex-direction: column; padding: 16px 12px; background: rgb(var(--surface)); border-right: 1px solid rgb(var(--border)); }
   .rr-content { position: relative; flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; display: flex; }
   .rr-content > :first-child { flex: 1 1 0; min-width: 0; }   /* the screen; the "Pedir cambios" panel sits beside it */
-  .rr-panel { flex: none; width: 380px; border-left: 1px solid rgb(var(--border)); min-height: 0; }
+  /* CHANGED (v3.1): the panel sits in a wrapper whose width the viewer can drag (--rr-panel-w, set by js/app.js): 320px min, 560px max,
+     never more than 45% of the content. The grip is the strip on its left border. */
+  .rr-content { --rr-panel-def: 380px; --rr-pw: min(max(var(--rr-panel-w, var(--rr-panel-def)), 320px), 560px, 45%); }
+  /* (not positioned on purpose: the panel's own dialogs, sheets and the image viewer then cover the whole content area, not only the panel) */
+  .rr-panel-wrap { flex: none; width: var(--rr-pw); min-width: 0; display: flex; border-left: 1px solid rgb(var(--border)); padding-top: 12px; box-sizing: border-box; background: rgb(var(--background)); }
+  .rr-panel-wrap > .rr-panel { flex: 1 1 0; width: auto; height: auto; min-width: 0; min-height: 0; }
+  .rr-panel-grip { position: absolute; right: calc(var(--rr-pw) - 4px); top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 30; touch-action: none; outline: none; }
+  .rr-panel-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s; }
+  .rr-panel-grip:hover::after, .rr-panel-grip:focus-visible::after, .rr-resizing .rr-panel-grip::after { background: rgb(var(--foreground) / .45); }
+  .rr-panel-toast { bottom: 12px; right: 12px; width: calc(var(--rr-pw) - 24px); }
+  .rr-resizing, .rr-resizing * { cursor: col-resize !important; user-select: none; }
 
   /* Top row of "Reels": toggle left, week arrows centre, status pill right */
   .rr-desk-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 16px 24px 8px; }
   .rr-desk-bar > :first-child { justify-self: start; }
   .rr-desk-bar > :last-child { justify-self: end; white-space: nowrap; }
+  .rr-desk-bar > :nth-child(2) > span { min-width: 148px; }   /* NEW (v3.1): same width for the week and month labels, so the arrows never move */
 
   /* Day strip: small thumbnails, centred (the phone strip stretches across the whole width) */
   .rr-day-strip { max-width: 440px; margin: 0 auto; padding: 8px 24px 14px; width: 100%; box-sizing: border-box; }
@@ -337,18 +352,17 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
      96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 24px) * 9 / 16)); }
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 60px - 24px) * 9 / 16)); }   /* CHANGED (v3.1): 60px = the action bar, now inside the column */
   .rr-reel-col .rr-controls { padding: 8px 0 0; }
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
-  .rr-desk-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; padding: 4px 24px 20px; box-sizing: border-box; background: transparent; }
+  .rr-desk-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 0 0; box-sizing: border-box; background: transparent; }   /* CHANGED (v3.1): same width as the picture */
   .rr-desk-wrap { background: rgb(var(--player)); }
-  .rr-approve-desk { min-width: 160px; }
-  .rr-more-menu { position: absolute; right: 0; bottom: calc(100% + 8px); width: 208px; }
+  .rr-approve-desk { flex: 1 1 0; min-width: 0; }
 }
 @media (min-width: 900px) and (max-width: 1099px) {
   .rr-sidebar { width: 184px; }
-  .rr-panel { width: 340px; }
+  .rr-content { --rr-panel-def: 340px; }
 }
 /* the sidebar and desktop-only bits stay out of the phone layout */
 @media (max-width: 899px) { .rr-sidebar { display: none; } }
@@ -357,9 +371,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* NEW (v3.0): Diseño on desktop. Content is centred in a column (max 1120px); tiles fill as many columns as fit;
    the detail / review / changes screens open as a centred panel over a dimmed background instead of full screen. */
 @media (min-width: 900px) {
-  .rr-design > header { padding-inline: max(12px, calc((100% - 1120px) / 2 + 12px)); }
-  .rr-design > .rr-dtabs { margin-inline: max(16px, calc((100% - 1120px) / 2 + 16px)); }
-  .rr-design > .overflow-y-auto > div { max-width: 1120px; margin-inline: auto; }
+  /* CHANGED (v3.2): Diseño uses all the width (no 1120px column). Top row: small tabs left, search right, one hairline under both. */
+  .rr-dbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px 0; border-bottom: 1px solid rgb(var(--border)); }
+  .rr-dbar .rr-dtabs { border-bottom: 0; }
+  .rr-dtab-desk { min-width: 168px; padding: 0 20px; justify-content: flex-start; }   /* Gmail-style: left aligned, fixed width, underline spans the tab (no icons) */
+  .rr-dbar .rr-dtab.is-on::after { bottom: 0; }
+  .rr-dreview-actions { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; flex: none; padding-top: 12px; }   /* NEW (v3.3): buttons under the design in Por aprobar */
+  .rr-dslot { display: flex; align-items: center; justify-content: flex-end; min-height: 48px; }
   .rr-design .rr-dgrid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); column-gap: 16px; row-gap: 20px; padding-inline: 24px; }
   .rr-design .rr-dmodal { inset: 24px 0; margin-inline: auto; width: min(760px, calc(100% - 48px)); height: auto; border: 1px solid rgb(var(--border)); border-radius: 16px;
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .65), 0 20px 60px rgba(0, 0, 0, .6); }
@@ -379,5 +397,4 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .7), 0 20px 60px rgba(0, 0, 0, .6); }
 }
 /* with the "Pedir cambios" panel open, the toast centres over the reel, not over the whole width */
-@media (min-width: 900px) { .rr-content:has(> .rr-panel) > .rr-toast.rr-toast { right: 380px; } }
-@media (min-width: 900px) and (max-width: 1099px) { .rr-content:has(> .rr-panel) > .rr-toast.rr-toast { right: 340px; } }
+@media (min-width: 900px) { .rr-content:has(.rr-panel-wrap) > .rr-toast.rr-toast { right: var(--rr-pw); } }

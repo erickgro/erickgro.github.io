@@ -155,6 +155,11 @@
     const [scrollToAsset, setScrollToAsset] = useState(null);
     const [flashExtra, setFlashExtra] = useState([]);   // NEW (v1.4): earlier cards highlighted together with the new one
     const scrollRef = useRef(null);
+    // NEW (v3.3): desktop panel: "Tus cambios" is a drawer pinned to the bottom. It folds away while a library is open and only
+    // opens again when the person opens it, or when a change is saved (the new card is then scrolled to and highlighted).
+    const [drawerOpen, setDrawerOpen] = useState(true);
+    const cardsRef = useRef(null);
+    useEffect(() => { if (panel) setDrawerOpen(!libCat); }, [libCat]);
     /* NEW (v1.4): toast shown just above the text box ("Se cambió Mateo por Toño · Deshacer") */
     const [toast, setToast] = useState(null);
     const toastTimer = useRef(null);
@@ -337,12 +342,13 @@
     /* ----- Effects ----- */
     // NEW (v1.4): once a new draft starts, "Deshacer" would overwrite it, so the undo toast goes away
     useEffect(() => { if (dirty && toast && toast.undo) setToast(null); }, [dirty]);
-    useEffect(() => () => RR.audio.stop(), []);
+    useEffect(() => () => { RR.previewMuted = false; RR.audio.stop(); }, []);
     useEffect(() => { RR.audio.stop(); }, [libCat]);
     // When a music preview ends, give the video its sound back
     useEffect(() => RR.audio.subscribe((cur) => {
       if (!cur && musicPreview.current) {
         const v = vRef.current;
+        RR.previewMuted = false;   // NEW (v3.1)
         if (v) { v.pause(); v.muted = panel ? RR.playerPrefs.muted : false; v.loop = false; }
         musicPreview.current = false;
       }
@@ -362,17 +368,18 @@
     // Scroll to and flash a newly saved card
     useEffect(() => {
       if (!flashId) return;
+      if (panel && !drawerOpen) { setDrawerOpen(true); return undefined; }   // NEW (v3.3): open the drawer first, then come back here
       // CHANGED (v1.4): after a replacement, scroll so the EARLIER card sits at the top of the list (the new card is below it)
       const earlier = flashExtra.map((id) => document.getElementById('cm-' + id)).find(Boolean);
       const el = earlier || document.getElementById('cm-' + flashId);
-      const sc = scrollRef.current;
+      const sc = panel ? cardsRef.current : scrollRef.current;
       if (el && sc) {
         const r = el.getBoundingClientRect(); const sr = sc.getBoundingClientRect();
         sc.scrollTo({ top: sc.scrollTop + (r.top - sr.top) - (earlier ? 12 : sr.height / 3), behavior: 'smooth' });
       }
       const tm = setTimeout(() => { setFlashId(null); setFlashExtra([]); }, 700);
       return () => clearTimeout(tm);
-    }, [flashId]);
+    }, [flashId, drawerOpen]);
 
     // After choosing in the lightbox, bring that card into view in the grid
     // CHANGED (v1.5): scrollToAsset can be { id, pop: true } (tapping a tag in the text box): the item also gets a small "pop"
@@ -417,7 +424,8 @@
       const v = vRef.current;
       const isMusic = asset.id.startsWith('m');
       if (v) {
-        if (isMusic) { v.muted = true; v.loop = true; v.play().catch(() => {}); }
+        if (isMusic) { RR.previewMuted = true; v.muted = true; v.loop = true;   // CHANGED (v3.1): the main player re-applied its own mute setting on every render (RR.previewMuted keeps it silent)
+           v.play().catch(() => {}); }
         else v.pause();
       }
       musicPreview.current = isMusic;
@@ -924,7 +932,7 @@
     /* NEW (v3.0): the text box with its tags, time checkbox and send button, shared by the phone dock and the desktop panel */
     const composerBox = html`          <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
-            ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
+            ${staged.length > 0 && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* CHANGED (v3.1): desktop tags wrap; the carousel is phone only */''}
               ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}
@@ -1004,26 +1012,37 @@
       return html`<aside ref=${rootRef} aria-label=${readOnly ? 'Cambios enviados' : 'Pedir cambios'} class="rr-panel flex h-full flex-col bg-background">
         ${scriptEdit
           ? html`<div class="min-h-0 flex-1 overflow-y-auto pt-4"><${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} /></div>${zone4}`
-          : html`<div ref=${scrollRef} class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-            <h2 class="px-4 pb-3 pt-5 text-[20px] font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
-            ${!readOnly && html`<div class="relative px-4 pb-4">
-              ${toast && html`<div class="pointer-events-none absolute inset-x-2 z-20" style=${{ bottom: 'calc(100% - 4px)' }}>
-                <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
-                  <p class="min-w-0 truncate text-[13px] font-medium">${toast.text}</p>
-                  ${toast.action && html`<button type="button" onClick=${() => { const f = toast.onAction; clearTimeout(toastTimer.current); setToast(null); if (f) f(); }}
-                    class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>`}
-                </div>
+          : html`<${React.Fragment}>
+            ${/* CHANGED (v3.3): title + text box are pinned to the top; only the libraries scroll underneath */''}
+            <div class="shrink-0">
+              <h2 class="px-4 pb-3 pt-5 text-[20px] font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
+              ${!readOnly && html`<div class="px-4 pb-4">
+                ${/* CHANGED (v3.2): the toast sits at the bottom of the panel */''}
+                ${toast && html`<div class="rr-panel-toast pointer-events-none absolute z-50">
+                  <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
+                    <p class="min-w-0 truncate text-[13px] font-medium">${toast.text}</p>
+                    ${toast.action && html`<button type="button" onClick=${() => { const f = toast.onAction; clearTimeout(toastTimer.current); setToast(null); if (f) f(); }}
+                      class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>`}
+                  </div>
+                </div>`}
+                <div ref=${composerRef}>${composerBox}</div>
               </div>`}
-              <div ref=${composerRef}>${composerBox}</div>
+            </div>
+            <div ref=${scrollRef} class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+              ${!readOnly && html`<p class="px-4 pb-2 pt-1 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>
+                <div class="mx-4 mb-4 overflow-hidden rounded-xl border border-border"><div class="-mt-px">${accordion}</div></div>`}
+              ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
+              ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
+            </div>
+            ${!readOnly && comments.length > 0 && html`<div class="flex shrink-0 flex-col border-t border-border bg-surface/50" style=${{ maxHeight: '55%' }}>
+              <button type="button" aria-expanded=${drawerOpen} onClick=${() => setDrawerOpen(!drawerOpen)} onMouseDown=${(e) => e.preventDefault()}
+                class="flex h-12 w-full shrink-0 items-center gap-2 px-4 text-left text-[15px] font-semibold hover:bg-surface-2/60">
+                <${RR.CommentCount} n=${comments.length} muted=${true} /><span class="flex-1">Tus cambios</span>
+                <${Icon} name=${drawerOpen ? 'chevron-down' : 'chevron-up'} class="text-[12px] text-muted" />
+              </button>
+              ${drawerOpen && html`<div ref=${cardsRef} class="drawer-in flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain px-4 pb-4 pt-1">${comments.map(card)}</div>`}
             </div>`}
-            ${!readOnly && html`<p class="px-4 pb-2 pt-1 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>
-              <div class="mx-4 mb-4 overflow-hidden rounded-xl border border-border"><div class="-mt-px">${accordion}</div></div>`}
-            ${comments.length > 0 && html`<div class="border-t border-border">
-              ${!readOnly && html`<h3 class="flex items-center gap-2 px-4 pb-1 pt-4 text-[15px] font-semibold"><${RR.CommentCount} n=${comments.length} muted=${true} />Tus cambios</h3>`}
-              <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>
-            </div>`}
-            ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
-          </div>`}
+          <//>`}
       ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
       ${sheet && menuComment && html`<${EditSheet} sheet=${sheet} comment=${menuComment} now=${vRef.current ? vRef.current.currentTime : t} onCancel=${() => setSheet(null)} onSubmit=${submitSheet} />`}
       ${scriptView != null && html`<${RR.Sheet} onClose=${() => setScriptView(null)}>

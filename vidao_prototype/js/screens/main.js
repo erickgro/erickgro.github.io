@@ -209,10 +209,19 @@
   RR.monthOf = (weekIdx, day) => monthNum(RR.weekDate(weekIdx, day));
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-  function MonthView({ state, month, onMonth, onPick, onSoon }) {
+  /* NEW (v3.1): the month arrows + name (phone row and desktop top row) */
+  function monthNav(month, onMonth) {
+    return html`<div class="flex shrink-0 items-center">
+      <${IconButton} icon="chevron-left" label="Mes anterior" disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
+      <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[month % 12])} ${Math.floor(month / 12)}</span>
+      <${IconButton} icon="chevron-right" label="Mes siguiente" disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
+    </div>`;
+  }
+
+  /* NEW (v3.1): the month's status badge, shared by the phone's month row and the desktop top row */
+  function monthBadge(state, month) {
     const y = Math.floor(month / 12); const m = month % 12;
-    const first = new Date(y, m, 1);
-    const offset = (first.getDay() + 6) % 7;                         // Monday = 0
+    const offset = (new Date(y, m, 1).getDay() + 6) % 7;
     const rows = Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7);
     const cells = Array.from({ length: rows * 7 }, (_, i) => new Date(y, m, 1 - offset + i));
     const inMonthCells = cells.filter((dt) => dt.getMonth() === m);
@@ -230,6 +239,16 @@
     if (total) badge = pending ? `${pending} ${pending === 1 ? 'reel' : 'reels'} por revisar` : 'Todo revisado';
     else if (inProduction) badge = 'En producción';
     else badge = 'Sin reels este mes';
+    return badge;
+  }
+
+  function MonthView({ state, month, onMonth, onPick, onSoon, desk = false }) {
+    const y = Math.floor(month / 12); const m = month % 12;
+    const first = new Date(y, m, 1);
+    const offset = (first.getDay() + 6) % 7;                         // Monday = 0
+    const rows = Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7);
+    const cells = Array.from({ length: rows * 7 }, (_, i) => new Date(y, m, 1 - offset + i));
+    const badge = monthBadge(state, month);   // CHANGED (v3.1): shared with the desktop top row
     const showRenew = month === monthNum(PLAN_END);   // CHANGED (v2.6): only the month the plan ends (the last one the arrows reach)
 
     const cell = (dt) => {
@@ -272,14 +291,11 @@
 
     const endDate = `${PLAN_END.getDate()} de ${RR.MONTH_LONG[PLAN_END.getMonth()]}`;
     return html`<div class="flex min-h-0 flex-1 flex-col">
-      <div class="flex items-center justify-between gap-2 px-4 py-1.5">
+      ${/* CHANGED (v3.1): on desktop this row lives in the shared top row (MonthBar), so it doesn't move between Semana and Mes */''}
+      ${!desk && html`<div class="flex items-center justify-between gap-2 px-4 py-1.5">
         <span class="inline-flex h-8 min-w-0 items-center truncate whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium">${badge}</span>
-        <div class="flex shrink-0 items-center">
-          <${IconButton} icon="chevron-left" label="Mes anterior" disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
-          <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[m])} ${y}</span>
-          <${IconButton} icon="chevron-right" label="Mes siguiente" disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
-        </div>
-      </div>
+        ${monthNav(month, onMonth)}
+      </div>`}
       ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
       <div class="grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
         ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
@@ -371,7 +387,7 @@
   document.addEventListener('pointerdown', markActed, true);
   document.addEventListener('keydown', markActed, true);
 
-  function Player({ video, videoRef, autoPlay, onSeen }) {
+  function Player({ video, videoRef, autoPlay, onSeen, actions = null }) {
     const ref = useRef(null);
     const boxRef = useRef(null);   // NEW (v1.9): the reel's frame, used for fullscreen in canvas mode
     /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
@@ -384,7 +400,7 @@
     const [src] = useState(() => RR.videoCache.src(video.media.file));   // chosen once, so it never reloads mid-play
     const prefs = RR.playerPrefs;
     const [muted, setMuted] = useState(prefs.muted);   // starts the way the viewer last left it
-    const setRef = (el) => { ref.current = el; if (videoRef) videoRef.current = el; RR.lockVideo(el); if (el) el.muted = prefs.muted; };
+    const setRef = (el) => { ref.current = el; if (videoRef) videoRef.current = el; RR.lockVideo(el); if (el) el.muted = prefs.muted || RR.previewMuted; };   // CHANGED (v3.1): this runs on every render, so it must also respect a music preview (RR.previewMuted)
     // The "new" dot goes away only after 3 seconds of real playback
     const watch = RR.useWatchTimer(!video.seen && !video.locked, onSeen);
 
@@ -460,7 +476,7 @@
       </div>`;
 
     // NEW (v3.0): on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
-    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class="rr-reel-col">${picture}${controls}</div></div>`;
+    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class="rr-reel-col">${picture}${controls}${actions}</div></div>`;
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
       <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">${picture}</div>
       ${controls}
@@ -502,26 +518,6 @@
         </div>
       </div>
     <//>`;
-  }
-
-  /* NEW (v3.0): the "..." button of the desktop actions: a small menu with the secondary actions of the reel */
-  function MoreMenu({ items }) {
-    const [open, setOpen] = useState(false);
-    const ref = useRef(null);
-    useEffect(() => {
-      if (!open) return undefined;
-      const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-      document.addEventListener('pointerdown', away, true);
-      return () => document.removeEventListener('pointerdown', away, true);
-    }, [open]);
-    return html`<div ref=${ref} class="relative">
-      <button type="button" aria-label="Más acciones" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}
-        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2"><${Icon} name="ellipsis" class="text-[17px]" /></button>
-      ${open && html`<div role="menu" class="rr-more-menu fade-in z-20 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50">
-        ${items.map((it) => html`<button key=${it.label} type="button" role="menuitem" onClick=${() => { setOpen(false); it.onClick(); }}
-          class="flex h-11 w-full items-center gap-3 px-3 text-left text-[14px] hover:bg-surface-2"><${Icon} name=${it.icon} class="w-4 text-muted" />${it.label}</button>`)}
-      </div>`}
-    </div>`;
   }
 
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
@@ -577,15 +573,16 @@
         </button>
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
-    // NEW (v3.0): desktop, nothing logged yet: "Aprobar reel" + a "..." menu (until "Pedir cambios" lives in the side panel, the menu opens it)
+    // CHANGED (v3.1): desktop, nothing logged yet: "Aprobar reel" takes all the width of the picture, plus the trash button
+    // (as on the phone). The "..." menu is gone: "Pedir cambios" is always visible in the side panel.
     if (desk) return wrap(html`
       <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
         <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
       <//>
-      <${MoreMenu} items=${[
-        { icon: 'comment', label: 'Pedir cambios', onClick: onOpenChanges },
-        { icon: 'trash-can', label: RR.REDO.confirm, onClick: onDiscard },
-      ]} />`);
+      <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
+        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
+        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
+      </button>`);
     // State A: nothing logged yet
     return wrap(html`
       <button type="button" onClick=${onOpenChanges}
@@ -709,17 +706,15 @@
 
     let body;
     if (state.view === 'mes') {
-      body = html`<${MonthView} state=${state} month=${month} onMonth=${setMonth} onPick=${pickDay}
+      body = html`<${MonthView} desk=${desk} state=${state} month=${month} onMonth=${setMonth} onPick=${pickDay}
         onSoon=${() => showToast({ icon: 'clapperboard', text: RR.RENEW.soonToast })} />`;   // CHANGED (v2.4): was a "muy pronto" placeholder
     } else if (!stats.total) {
       body = html`<${EmptyState} icon="clapperboard" title="Reels en producción" body="Los reels de esta semana todavía se están creando. Te avisaremos cuando estén listos para revisar." />`;
     } else if (video.status === 'empty') {
       body = html`<${EmptyState} icon="calendar-xmark" title=${`Sin reel el ${RR.DAY_LONG[state.day]}`} body="No hay reel programado para este día. Elige otro día de la semana para seguir revisando." />`;
     } else {
-      body = html`
-        <${Player} key=${video.key} video=${video} videoRef=${videoRef} autoPlay=${navigated.current}
-          onSeen=${() => dispatch({ type: 'MARK_SEEN', key: video.key })} />
-        <${BottomBar} video=${video} approving=${approving}
+      // CHANGED (v3.1): on desktop the action bar sits inside the reel column (same width as the picture), so it is passed to Player
+      const bar = html`<${BottomBar} video=${video} approving=${approving}
           onApprove=${approve}
           onUndoApprove=${() => dispatch({ type: 'UNAPPROVE', key: video.key })}
           onDiscard=${() => { setRedoReason(''); setConfirmDiscard(true); }}
@@ -727,6 +722,10 @@
           onOpenChanges=${() => openChanges(video)}
           onOpenReason=${() => setReasonSheet(true)}
           onNext=${onNext} />`;
+      body = html`
+        <${Player} key=${video.key} video=${video} videoRef=${videoRef} autoPlay=${navigated.current}
+          onSeen=${() => dispatch({ type: 'MARK_SEEN', key: video.key })} actions=${desk ? bar : null} />
+        ${!desk && bar}`;
     }
 
     return html`<div class="flex h-full flex-col">
@@ -734,7 +733,8 @@
       ${desk
         ? (state.view === 'semana'
           ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`
-          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><${ViewToggle} view=${state.view} onView=${setView} /></div>`)
+          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><${ViewToggle} view=${state.view} onView=${setView} />${monthNav(month, setMonth)}
+            <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium">${monthBadge(state, month)}</span></div>`)
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
       ${state.view === 'semana' && html`
         ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`}

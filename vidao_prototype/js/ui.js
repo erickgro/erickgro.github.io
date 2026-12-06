@@ -424,6 +424,13 @@
       push();                                  // layers are still open: keep the next Back press inside the app
       top.run();
     });
+    // NEW (v3.2): desktop only: Esc closes the layer on top (dialog, sheet, image viewer, menu...), the same action as the phone's Back key
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return;
+      if (!window.matchMedia || !window.matchMedia('(min-width: 900px)').matches) return;
+      e.preventDefault();
+      stack[stack.length - 1].run();
+    });
     return {
       add(entry) { stack.push(entry); if (!guard) push(); },
       remove(entry) {

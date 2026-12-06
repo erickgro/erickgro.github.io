@@ -195,7 +195,19 @@
     RR.usePauseVideos();   // NEW (v1.7): the preview covers the reel, so it pauses it (see ui.js)
     const [index, setIndex] = useState(startIndex);
     const thumbsRef = useRef(null);
+    const desk = RR.useDesktop();   // NEW (v3.2)
     const item = RR.CHARACTERS[index];
+    // NEW (v3.2): desktop: left / right arrow keys and on-screen arrows move between characters (carousel only)
+    useEffect(() => {
+      if (mode !== 'carousel') return undefined;
+      const key = (e) => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        setIndex((i) => Math.max(0, Math.min(RR.CHARACTERS.length - 1, i + (e.key === 'ArrowRight' ? 1 : -1))));
+      };
+      document.addEventListener('keydown', key);
+      return () => document.removeEventListener('keydown', key);
+    }, [mode]);
     useEffect(() => {
       const el = thumbsRef.current && thumbsRef.current.children[index];
       if (el) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
@@ -235,18 +247,22 @@
         <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="badge-caps ml-2 text-[12px] font-medium text-white/60">${RR.BADGES.current}</span>`}</p>
         <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} class="text-white hover:bg-white/10" />
       </div>
-      <div class="flex min-h-0 flex-1 select-none items-center justify-center px-4" style=${{ touchAction: 'none' }}
+      <div class="relative flex min-h-0 flex-1 select-none items-center justify-center px-4" style=${{ touchAction: 'none' }}
         onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${() => setDrag(null)}>
         <img key=${item.id} src=${RR.src(item.file)} alt=${item.name} draggable="false" style=${imgStyle}
           class="pointer-events-none max-h-full max-w-full rounded-xl object-contain" />
+        ${desk && mode === 'carousel' && [['chevron-left', -1, 'left-3', 'Anterior'], ['chevron-right', 1, 'right-3', 'Siguiente']].map(([ic, d, pos, lb]) => html`
+          <button key=${ic} type="button" aria-label=${lb} disabled=${index + d < 0 || index + d > last}
+            onPointerDown=${(e) => e.stopPropagation()} onClick=${() => setIndex((i) => Math.max(0, Math.min(last, i + d)))}
+            class=${cx('absolute top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 disabled:opacity-0', pos)}><${Icon} name=${ic} /></button>`)}
       </div>
       ${mode === 'carousel' && html`
         ${/* FIXED (Round 12): 4px padding above and below the strip so the selection ring isn't cut off
              (a sideways-scrolling row also clips anything that sticks out at the top and bottom).
              The ring is now the accent colour, like the other selected items. */''}
-        <div ref=${thumbsRef} class="no-scrollbar mt-2 flex gap-2 overflow-x-auto px-4" style=${{ paddingTop: 4, paddingBottom: 4 }}>
+        <div ref=${thumbsRef} class=${cx('mt-2 flex gap-2 overflow-x-auto px-4', desk ? 'rr-thin-scroll' : 'no-scrollbar')} style=${{ paddingTop: 4, paddingBottom: desk ? 10 : 4 }}>   ${/* CHANGED (v3.2): desktop thumbnails keep one size and show a thin scrollbar (a mouse can't swipe) */''}
           ${RR.CHARACTERS.map((c, i) => html`<button key=${c.id} type="button" aria-label=${c.name} onClick=${() => setIndex(i)}
-            style=${{ flex: '0 0 calc((100% - 5 * 8px) / 5.5)' }}
+            style=${{ flex: desk ? '0 0 76px' : '0 0 calc((100% - 5 * 8px) / 5.5)' }}
             class=${cx('aspect-[4/5] overflow-hidden rounded-lg', i === index ? 'rr-sel-ring' : 'opacity-60')}>
             <img src=${RR.src(c.file)} alt="" class="h-full w-full object-cover" /></button>`)}
         </div>

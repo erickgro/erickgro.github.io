@@ -184,9 +184,10 @@
   }
 
   /* ---------- Review: bottom bar (same states as the reels' bar in js/screens/main.js) ---------- */
-  function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
+  function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason, desk = false }) {
     const n = d.comments.length;
-    const wrap = (children) => html`<div class="rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3">${children}</div>`;
+    // CHANGED (v3.3): desktop (inline review): the bar sits under the picture, no top border, no "Pedir cambios" (the panel is always there)
+    const wrap = (children) => html`<div class=${desk ? 'rr-dreview-actions' : 'rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
     if (d.status === 'discarded') {
       return wrap(html`
         <button type="button" onClick=${onOpenReason} class="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl text-left">
@@ -201,6 +202,7 @@
         <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="check" class="text-muted" />${RR.DESIGN_WORDS.approved}</p>
         <${Button} variant="secondary" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer<//>`);
     }
+    if (n > 0 && desk) return wrap(html`<${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     if (n > 0) {
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
@@ -210,12 +212,12 @@
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
     return wrap(html`
-      <button type="button" onClick=${onOpenChanges}
+      ${!desk && html`<button type="button" onClick=${onOpenChanges}
         class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
         <${RR.CommentCount} n=${0} outline=${true} muted=${true} /><span class="truncate">Pedir cambios</span>
-      </button>
-      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
-        <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}
+      </button>`}
+      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class=${desk ? 'min-w-0 flex-1' : 'min-w-[124px]'}>
+        <${Icon} name="check" />${approving ? 'Aprobado' : (desk ? 'Aprobar diseño' : 'Aprobar')}
       <//>
       <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
@@ -224,7 +226,7 @@
   }
 
   /* ---------- Review: one design at a time, swipe between all designs of "Por aprobar" ---------- */
-  function DesignReview({ state, dispatch, startId, onClose, showToast, onOpenChanges }) {
+  function DesignReview({ state, dispatch, startId, onClose, showToast, onOpenChanges, inline = false }) {
     const list = RR.DESIGN_REVIEW;
     const [index, setIndex] = useState(Math.max(0, list.findIndex((d) => d.id === startId)));
     const [zoomed, setZoomed] = useState(false);
@@ -234,9 +236,15 @@
     const [reasonSheet, setReasonSheet] = useState(false);
     const stateRef = useRef(state);
     stateRef.current = state;
-    RR.useBack(true, () => (zoomed ? setZoomed(false) : onClose()));
+    RR.useBack(!inline, () => (zoomed ? setZoomed(false) : onClose()));   // CHANGED (v3.3): not when inline (nothing to close)
     const slide = useSlide(index);
     const d = RR.getDesign(state, list[index].id);
+    const stripRef = useRef(null);
+    // NEW (v3.3): inline: keep the open design's thumbnail in view
+    useEffect(() => {
+      const el = inline && stripRef.current && stripRef.current.children[index];
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }, [index]);
 
     // A design counts as "seen" (red dot gone) after it has been on screen for 1.5 seconds
     useEffect(() => {
@@ -272,6 +280,75 @@
     };
     const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
 
+    const dialogs = html`<${React.Fragment}>
+      ${confirmRedo && html`<${RR.Dialog}
+        title=${RR.DESIGN_WORDS.redoTitle}
+        body=${RR.DESIGN_WORDS.redoBody}
+        extra=${html`<div class="mt-4">
+          <label for="d-redo-reason" class="mb-1.5 block text-[14px] font-medium">${RR.REDO.reasonLabel}</label>
+          <textarea id="d-redo-reason" rows="3" value=${redoReason} onChange=${(e) => setRedoReason(e.target.value)} placeholder=${RR.REDO.reasonHint}
+            class="block w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
+        </div>`}
+        onClose=${() => setConfirmRedo(false)}
+        actions=${[
+          { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmRedo(false) },
+          { label: RR.DESIGN_WORDS.redoConfirm, variant: 'inverse', onClick: () => { setConfirmRedo(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: redoReason.trim() }); } },
+        ]} />`}
+      ${reasonSheet && d.status === 'discarded' && html`<${RR.RedoReasonSheet}
+        reason=${d.redoReason} editable=${true}
+        onClose=${() => setReasonSheet(false)}
+        onSave=${(val) => { setReasonSheet(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: val }); }} />`}
+    <//>`;
+    /* NEW (v3.3): desktop "Por aprobar" is a page, not a modal. Same idea as the reels: a strip with every design on top (always
+       visible: the thumbnails share the width and shrink to fit; past 64px each they scroll sideways), the design on the dark stage,
+       the action buttons under it, and the comments in the resizable panel on the right. */
+    if (inline) {
+      const todo = list.filter((x) => RR.isPending(RR.getDesign(state, x.id).status)).length;
+      return html`<div class="flex min-h-0 flex-1">
+        <div class="flex min-w-0 flex-1 flex-col">
+          <div class="flex shrink-0 items-center gap-4 px-6 pb-3 pt-3">
+            <span class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium">
+              ${todo ? `${todo} por revisar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}</span>
+            <div ref=${stripRef} class="rr-thin-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto" style=${{ padding: '6px 6px 10px' }}>
+              ${list.map((x, i) => {
+                const dd = RR.getDesign(state, x.id);
+                const icon = RR.STATUS_ICON[dd.status];
+                return html`<button key=${x.id} type="button" aria-label=${dd.name} aria-current=${i === index} onClick=${() => go(i)}
+                  style=${{ flex: '1 0 64px', maxWidth: 104 }} class="min-w-0">
+                  <div class=${cx('relative aspect-square w-full rounded-lg', i === index && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')}>
+                    <div class="absolute inset-0 overflow-hidden rounded-lg bg-surface">
+                      <img src=${RR.src(dd.img)} alt="" draggable="false" class=${cx('h-full w-full object-cover', dd.status === 'discarded' && 'opacity-35 grayscale')} />
+                    </div>
+                    ${icon && html`<${RR.StatusGlyph} ...${icon} />`}
+                    ${dd.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+                  </div>
+                </button>`;
+              })}
+            </div>
+          </div>
+          <div class="flex min-h-0 flex-1 flex-col items-center bg-player px-6 pb-5 pt-4">
+            <div class="relative min-h-0 w-full flex-1 overflow-hidden">
+              <div key=${index} class=${cx('absolute inset-0', slide)}>
+                <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
+                  onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < list.length - 1 ? () => go(index + 1) : null} />
+              </div>
+            </div>
+            <p class="w-full max-w-[560px] shrink-0 truncate pt-3 text-center text-[13px] text-muted"><span class="font-medium text-foreground">${d.name}</span> · ${tabLabel(d.tab)} · ${metaLine(d)}</p>
+            <${ReviewBar} desk=${true} d=${d} approving=${approving}
+              onApprove=${approve}
+              onUndoApprove=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })}
+              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }}
+              onRestore=${() => dispatch({ type: 'D_RESTORE', id: d.id })}
+              onOpenChanges=${() => {}}
+              onOpenReason=${() => setReasonSheet(true)}
+              onNext=${onNext} />
+          </div>
+        </div>
+        <${RR.PanelWrap}><${DesignChanges} key=${d.id} panel=${true} d=${d} dispatch=${dispatch} onClose=${() => {}} /><//>
+        ${dialogs}
+      </div>`;
+    }
+
     return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col bg-background slide-up">
       <${TopBar} title=${d.name} index=${index} total=${list.length} onBack=${onClose} />
       <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
@@ -296,23 +373,7 @@
         }}
         onOpenReason=${() => setReasonSheet(true)}
         onNext=${onNext} />
-      ${confirmRedo && html`<${RR.Dialog}
-        title=${RR.DESIGN_WORDS.redoTitle}
-        body=${RR.DESIGN_WORDS.redoBody}
-        extra=${html`<div class="mt-4">
-          <label for="d-redo-reason" class="mb-1.5 block text-[14px] font-medium">${RR.REDO.reasonLabel}</label>
-          <textarea id="d-redo-reason" rows="3" value=${redoReason} onChange=${(e) => setRedoReason(e.target.value)} placeholder=${RR.REDO.reasonHint}
-            class="block w-full resize-none rounded-xl border border-border bg-background px-3 py-2 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted focus:border-foreground/60"></textarea>
-        </div>`}
-        onClose=${() => setConfirmRedo(false)}
-        actions=${[
-          { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmRedo(false) },
-          { label: RR.DESIGN_WORDS.redoConfirm, variant: 'inverse', onClick: () => { setConfirmRedo(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: redoReason.trim() }); } },
-        ]} />`}
-      ${reasonSheet && d.status === 'discarded' && html`<${RR.RedoReasonSheet}
-        reason=${d.redoReason} editable=${true}
-        onClose=${() => setReasonSheet(false)}
-        onSave=${(val) => { setReasonSheet(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: val }); }} />`}
+      ${dialogs}
     </div>`;
   }
 
@@ -352,8 +413,13 @@
     <//>`;
   }
 
-  function DesignChanges({ d, dispatch, onClose, typeNow = false }) {
-    const [text, setText] = useState('');
+  /* NEW (v3.3): what was typed but not sent, per design (the panel stays on screen while the person moves between designs) */
+  RR.designDrafts = {};
+  function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false }) {
+    const [text, setText] = useState(panel ? (RR.designDrafts[d.id] || '') : '');
+    const textRef = useRef(text);
+    textRef.current = text;
+    useEffect(() => () => { if (panel) RR.designDrafts[d.id] = textRef.current; }, []);
     const [menu, setMenu] = useState(null);       // { id, replyId?, top, left }: the change (or answer) whose "⋮" menu is open, and where
     const composerRef = useRef(null);
     const [edit, setEdit] = useState(null);       // CHANGED (v2.5): { mode: 'edit' | 'reply' | 'editReply', c, r? }
@@ -363,7 +429,7 @@
     const listRef = useRef(null);
     RR.useAutosize(inputRef, text, 72);   // max 3 rows, then it scrolls inside
     // NEW (v2.3): opened from "Pedir cambios": put the cursor in the text box (the keyboard was opened during the tap)
-    useEffect(() => { if (typeNow) RR.takeKeyboard(inputRef.current); }, []);
+    useEffect(() => { if (typeNow && !panel) RR.takeKeyboard(inputRef.current); }, []);
     const tryClose = () => {
       if (!text.trim()) { onClose(); return; }
       setDialog({
@@ -374,7 +440,7 @@
         ],
       });
     };
-    RR.useBack(true, tryClose);
+    RR.useBack(!panel, tryClose);   // CHANGED (v3.3): not in the desktop panel
     const prevCount = useRef(d.comments.length);
     useEffect(() => {
       // A new comment: scroll it into view and give it the same "pop" as in the reels
@@ -393,7 +459,7 @@
       if (menu && menu.id === c.id && menu.replyId === (reply ? reply.id : undefined)) { setMenu(null); return; }
       const r = e.currentTarget.getBoundingClientRect();                 // the "⋮" button
       const area = listRef.current.getBoundingClientRect();              // top edge = bottom of the design
-      const floor = composerRef.current ? composerRef.current.getBoundingClientRect().top : area.bottom;
+      const floor = panel ? window.innerHeight : composerRef.current ? composerRef.current.getBoundingClientRect().top : area.bottom;
       const h = (reply ? 2 : 3) * 44 + 10;                                    // menu height (rows + padding + border); CHANGED (v2.5): 3 rows on a change
       let top = r.bottom + 4;
       if (top + h > floor) top = r.top - h - 4;
@@ -455,6 +521,43 @@
     </div>`;
     };
 
+    const overlays = html`<${React.Fragment}>
+      ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
+      ${edit && html`<${EditCommentSheet} mode=${edit.mode} onClose=${() => setEdit(null)}
+        text=${edit.mode === 'reply' ? '' : edit.mode === 'editReply' ? edit.r.text : edit.c.text}
+        quote=${edit.mode === 'reply' ? edit.c.text : null}
+        onSave=${(val) => {
+          const ids = { id: d.id, commentId: edit.c.id, text: val };
+          if (edit.mode === 'edit') dispatch({ type: 'D_UPDATE_COMMENT', ...ids });
+          if (edit.mode === 'reply') dispatch({ type: 'D_ADD_REPLY', ...ids });
+          if (edit.mode === 'editReply') dispatch({ type: 'D_UPDATE_REPLY', ...ids, replyId: edit.r.id });
+          setFlashId(edit.c.id); setEdit(null);
+        }} />`}
+      ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
+    <//>`;
+    /* NEW (v3.3): desktop panel: title + text box pinned on top, the changes list scrolls under them (same order as the reels' panel) */
+    if (panel) return html`<aside aria-label="Pedir cambios" class="rr-panel flex h-full flex-col bg-background">
+      <h2 class="shrink-0 px-4 pb-3 pt-5 text-[20px] font-semibold tracking-tight">Pedir cambios</h2>
+      <div ref=${composerRef} class="shrink-0 px-4 pb-4">
+        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+          <textarea ref=${inputRef} data-rr-composer rows="2" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
+            onChange=${(e) => setText(e.target.value)}
+            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+          <div class="flex items-center justify-end px-2 pb-2">
+            <button type="button" disabled=${!text.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${send}
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>
+          </div>
+        </div>
+      </div>
+      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border">
+        ${d.comments.length > 0
+          ? html`<h3 class="flex items-center gap-2 px-4 pb-1 pt-4 text-[15px] font-semibold"><${RR.CommentCount} n=${d.comments.length} muted=${true} />Tus cambios</h3>
+            <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${d.comments.map(card)}</div>`
+          : html`<p class="px-4 pt-4 text-[14px] text-muted">Aún no hay cambios para este diseño.</p>`}
+      </div>
+      ${overlays}
+    </aside>`;
+
     return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
       <div class="relative flex min-h-0 flex-1 flex-col bg-player" style=${{ minHeight: 180 }}>
         <button type="button" onClick=${tryClose} aria-label="Cerrar"
@@ -485,18 +588,7 @@
           </div>
         </div>
       </div>
-      ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
-      ${edit && html`<${EditCommentSheet} mode=${edit.mode} onClose=${() => setEdit(null)}
-        text=${edit.mode === 'reply' ? '' : edit.mode === 'editReply' ? edit.r.text : edit.c.text}
-        quote=${edit.mode === 'reply' ? edit.c.text : null}
-        onSave=${(val) => {
-          const ids = { id: d.id, commentId: edit.c.id, text: val };
-          if (edit.mode === 'edit') dispatch({ type: 'D_UPDATE_COMMENT', ...ids });
-          if (edit.mode === 'reply') dispatch({ type: 'D_ADD_REPLY', ...ids });
-          if (edit.mode === 'editReply') dispatch({ type: 'D_UPDATE_REPLY', ...ids, replyId: edit.r.id });
-          setFlashId(edit.c.id); setEdit(null);
-        }} />`}
-      ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
+      ${overlays}
     </div>`;
   }
 
@@ -550,7 +642,7 @@
   const saveRecent = (list) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) { /* ignore */ } };
 
   /* The search takes over the whole screen (like Gmail): no tabs, no chips, only the box and what it finds. */
-  function SearchScreen({ state, onClose, onOpenLibrary, onOpenReview }) {
+  function SearchScreen({ state, onClose, onOpenLibrary, onOpenReview, desk = false, slot = null }) {
     const [query, setQuery] = useState('');
     const [recent, setRecent] = useState(loadRecent);
     const inputRef = useRef(null);
@@ -599,10 +691,7 @@
       </div>`;
     }
 
-    return html`<div class="flex h-full flex-col fade-in">
-      <header class="flex items-center gap-1 px-3 pt-2 pb-2">
-        <${IconButton} icon="arrow-left" label="Cerrar búsqueda" onClick=${onClose} />
-        <div class="relative min-w-0 flex-1">
+    const field = html`<div class=${cx('relative min-w-0 flex-1', desk && 'w-[360px] max-w-full flex-none')}>
           <input ref=${inputRef} type="text" enterkeyhint="search" value=${query} onChange=${(e) => setQuery(e.target.value)}
             onKeyDown=${(e) => { if (e.key === 'Enter') run(query); }}
             placeholder="Buscar en Diseño" aria-label="Buscar en Diseño"
@@ -610,7 +699,18 @@
           ${query && html`<button type="button" aria-label="Borrar búsqueda" onMouseDown=${(e) => e.preventDefault()}
             onClick=${() => { setQuery(''); if (inputRef.current) inputRef.current.focus(); }}
             class="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center text-muted"><${Icon} name="circle-xmark" class="text-[16px]" /></button>`}
-        </div>
+        </div>`;
+    // NEW (v3.2): desktop: the tabs row stays where it is. The search box takes the place of the search button (right side of
+    // that row, through `slot`) and only the results area is replaced, so the layout never changes between states.
+    if (desk) return html`<${React.Fragment}>
+      ${slot && ReactDOM.createPortal(html`<div class="flex items-center gap-1">${field}<${IconButton} icon="xmark" label="Cerrar búsqueda" onClick=${onClose} /></div>`, slot)}
+      ${q && total > 0 && html`<p class="shrink-0 px-6 pt-3 text-[13px] text-muted">${total} ${total === 1 ? 'resultado' : 'resultados'}</p>`}
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain fade-in">${body}</div>
+    <//>`;
+    return html`<div class="flex h-full flex-col fade-in">
+      <header class="flex items-center gap-1 px-3 pt-2 pb-2">
+        <${IconButton} icon="arrow-left" label="Cerrar búsqueda" onClick=${onClose} />
+        ${field}
       </header>
       ${q && total > 0 && html`<p class="shrink-0 px-4 pt-1 text-[13px] text-muted">${total} ${total === 1 ? 'resultado' : 'resultados'}</p>`}
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">${body}</div>
@@ -624,8 +724,10 @@
     const [search, setSearch] = useState(false);     // CHANGED (v2.2): full-screen search (was a filter on the open tab)
     const [detail, setDetail] = useState(null);      // { items, index }
     const [review, setReview] = useState(null);      // id of the design opened in "Por aprobar"
+    const [reviewSel, setReviewSel] = useState(null);  // NEW (v3.3): desktop: design chosen in the inline "Por aprobar" page
     const [changes, setChanges] = useState(null);    // design in "Pedir cambios": { id, typeNow } (CHANGED v2.3, was the id)
     const chipRowRef = useRef(null);
+    const [slot, setSlot] = useState(null);   // NEW (v3.2): where the desktop search box goes (right side of the tabs row)
     const desk = RR.useDesktop();   // NEW (v3.0): the sidebar replaces the hamburger
     RR.useChipPeek(chipRowRef);
     const pending = RR.designsPending(state);
@@ -669,6 +771,33 @@
     }
 
     const changesDesign = changes && RR.getDesign(state, changes.id);
+    const tabButtons = (cls) => RR.DESIGN_TABS.map((t) => html`<button key=${t.id} type="button" role="tab" aria-selected=${tab === t.id} onClick=${() => { setSearch(false); setTab(t.id); }}
+              class=${cx('rr-dtab relative flex h-12 items-center justify-center text-[15px] font-medium', cls, tab === t.id && !search ? 'is-on text-foreground' : 'text-muted')}>
+              <span class="relative">${t.label}
+                ${t.id === 'review' && pending > 0 && html`<span class="rr-dtab-badge rr-notify">${pending}</span>`}
+              </span>
+            </button>`);
+    // CHANGED (v3.2): desktop: no "Diseño" title, the whole width is used, tabs are small and sit on the left (like Gmail's),
+    // and the search button is on the same row, on the right. Searching keeps this row (see SearchScreen).
+    if (desk) return html`<div class="rr-design flex h-full flex-col">
+      <h1 class="sr-only">Diseño</h1>
+      <div class="rr-dbar">
+        <div role="tablist" class="rr-dtabs flex">${tabButtons('rr-dtab-desk')}</div>
+        <div ref=${setSlot} class="rr-dslot">
+          ${!search && html`<${IconButton} icon="magnifying-glass" label="Buscar" onClick=${() => setSearch(true)} />`}
+        </div>
+      </div>
+      ${search
+        ? html`<${SearchScreen} desk=${true} slot=${slot} state=${state} onClose=${() => setSearch(false)}
+            onOpenLibrary=${(items, index) => setDetail({ items, index })} onOpenReview=${(id) => { setReviewSel(id); setTab('review'); setSearch(false); }} />`
+        : tab === 'review'
+          ? html`<${DesignReview} key=${reviewSel || 'first'} inline=${true} state=${state} dispatch=${dispatch} showToast=${showToast}
+              startId=${reviewSel || (RR.DESIGN_REVIEW.find((x) => RR.isPending(RR.getDesign(state, x.id).status)) || RR.DESIGN_REVIEW[0]).id}
+              onClose=${() => {}} onOpenChanges=${() => {}} />`
+          : html`<div key=${tab} class="min-h-0 flex-1 overflow-y-auto overscroll-contain fade-in">${body}</div>`}
+      ${detail && html`<${DesignDetail} items=${detail.items} index=${detail.index} showToast=${showToast} onClose=${() => setDetail(null)} />`}
+      ${changesDesign && html`<${DesignChanges} d=${changesDesign} typeNow=${changes.typeNow} dispatch=${dispatch} onClose=${() => setChanges(null)} />`}
+    </div>`;
     return html`<div class="rr-design flex h-full flex-col">
       ${search
         ? html`<${SearchScreen} state=${state} onClose=${() => setSearch(false)}
