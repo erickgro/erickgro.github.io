@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v2.3';   // CHANGED (v2.0): start of version 2, which adds the "Diseño" section
+RR.VERSION = 'v2.6';   // CHANGED (v2.0): start of version 2, which adds the "Diseño" section
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -30,13 +30,26 @@ RR.VIDEOS = {
 };
 
 /* Weeks. "videos" lists the video number for Mon..Sun; null = no video that day.
-   "submitted: true" means the week was already sent to the team (read-only). */
+   "submitted: true" means the week was already sent to the team (read-only).
+   NEW (v2.4): "start" = the Monday of that week (year-month-day); the "Mes" calendar uses it to place each day. */
 RR.WEEKS = [
-  { id: 'w47', label: '16 a 22 nov', dates: [16, 17, 18, 19, 20, 21, 22], videos: [3, 4, 5, 6, 1, 2, 4], submitted: true },
+  { id: 'w47', start: '2026-11-16', label: '16 a 22 nov', dates: [16, 17, 18, 19, 20, 21, 22], videos: [3, 4, 5, 6, 1, 2, 4], submitted: true },
   /* "cutoff" (NEW) = until when the client can still change comments; shown on the summary sheet. Placeholder date: edit it. */
-  { id: 'w48', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false, cutoff: 'el jueves 26 a las 6:00 pm' },
-  { id: 'w49', label: '30 nov a 6 dic', dates: [30, 1, 2, 3, 4, 5, 6], videos: [null, null, null, null, null, null, null], submitted: false },
+  { id: 'w48', start: '2026-11-23', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false, cutoff: 'el jueves 26 a las 6:00 pm' },
+  { id: 'w49', start: '2026-11-30', label: '30 nov a 6 dic', dates: [30, 1, 2, 3, 4, 5, 6], videos: [null, null, null, null, null, null, null], submitted: false },
 ];
+/* NEW (v2.4): month names for the "Mes" calendar */
+RR.MONTH_LONG = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+/* NEW (v2.5): the client's plan. Days after the last week above and up to "end" show as "en producción" in the "Mes"
+   calendar. CHANGED (v2.6): days outside the plan show nothing, and the calendar stops in the month the plan ends,
+   with a card to renew pinned at the bottom (was: one month after it). */
+RR.PLAN = { end: '2026-12-16' };
+RR.RENEW = {
+  title: (date) => `Tu plan termina el ${date}`,           // e.g. "Tu plan termina el 16 de diciembre"
+  body: 'Renuévalo para seguir recibiendo reels.',
+  button: 'Renovar',                                        // placeholder: does nothing yet
+  soonToast: 'Este reel todavía se está creando',           // tapping a future day of the plan
+};
 RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
 
 /* Element categories, in the order the chips appear */

@@ -176,6 +176,13 @@
       case 'D_ADD_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: [...d.comments, { id: newId('c'), text: a.text, createdAt: Date.now(), replies: [] }] }));
       case 'D_UPDATE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId ? { ...c, text: a.text } : c)) }));
       case 'D_DELETE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.filter((c) => c.id !== a.commentId) }));
+      // NEW (v2.5): replies on a design change, like the reels' (ADD_REPLY / UPDATE_REPLY / DELETE_REPLY)
+      case 'D_ADD_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId
+        ? { ...c, replies: [...(c.replies || []), { id: newId('r'), text: a.text, createdAt: Date.now() }] } : c)) }));
+      case 'D_UPDATE_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId
+        ? { ...c, replies: (c.replies || []).map((r) => (r.id === a.replyId ? { ...r, text: a.text } : r)) } : c)) }));
+      case 'D_DELETE_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId
+        ? { ...c, replies: (c.replies || []).filter((r) => r.id !== a.replyId) } : c)) }));
       // CHANGED (v2.0): "Reiniciar prototipo" keeps you in the section you are in
       case 'RESET': return { ...buildInitial(), section: state.section };
       default: return state;

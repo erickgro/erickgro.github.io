@@ -319,23 +319,33 @@
   /* ---------- "Pedir cambios" for a design ----------
      Same layout as the reels' version (image on top, "Tus cambios" list, composer docked at the bottom),
      but a comment is only text: no element chips, no libraries, no time stamp. Comments are saved right away. */
-  function EditCommentSheet({ text: start, onSave, onClose }) {
+  /* CHANGED (v2.5): also used to answer a change ("Responder") and to edit an answer, like the reels' EditSheet.
+     mode: 'edit' | 'reply' | 'editReply'; quote = the change being answered (shown above the text box) */
+  function EditCommentSheet({ text: start, mode = 'edit', quote, onSave, onClose }) {
+    const [title, action, hint] = {
+      edit: ['Editar cambio', 'Guardar', RR.HINTS.edit],
+      reply: ['Respondiendo', 'Enviar', RR.HINTS.reply],
+      editReply: ['Editando respuesta', 'Guardar', RR.HINTS.reply],
+    }[mode];
     const [val, setVal] = useState(start);
     const ref = useRef(null);
     RR.useAutosize(ref, val, 168);
     useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
     return html`<${RR.Sheet} onClose=${onClose} z="z-50">
       <div class="flex shrink-0 items-center justify-between gap-2 pb-1 pl-4 pr-2">
-        <p class="text-[16px] font-semibold">Editar cambio</p>
+        <p class="text-[16px] font-semibold">${title}</p>
         <${IconButton} icon="xmark" label="Cerrar" onClick=${onClose} />
       </div>
-      <div class="min-h-0 overflow-y-auto px-4 pb-3">
+      ${quote && html`<div class="min-h-0 shrink overflow-y-auto px-4 pb-2">
+        <p class="wrap-any whitespace-pre-line rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${quote}</p>
+      </div>`}
+      <div class="min-h-0 shrink-0 px-4 pb-3">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
-          <textarea ref=${ref} value=${val} rows="3" onChange=${(e) => setVal(e.target.value)} placeholder=${RR.HINTS.edit} aria-label="Editar cambio"
+          <textarea ref=${ref} value=${val} rows="3" onChange=${(e) => setVal(e.target.value)} placeholder=${hint} aria-label=${title}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           <div class="flex justify-end px-2 pb-2">
-            <button type="button" disabled=${!val.trim() || val.trim() === start.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
+            <button type="button" disabled=${!val.trim() || (mode !== 'reply' && val.trim() === start.trim())} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
+              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${action}</button>
           </div>
         </div>
       </div>
@@ -344,8 +354,9 @@
 
   function DesignChanges({ d, dispatch, onClose, typeNow = false }) {
     const [text, setText] = useState('');
-    const [menu, setMenu] = useState(null);       // comment id whose "⋮" menu is open
-    const [edit, setEdit] = useState(null);       // comment being edited
+    const [menu, setMenu] = useState(null);       // { id, replyId?, top, left }: the change (or answer) whose "⋮" menu is open, and where
+    const composerRef = useRef(null);
+    const [edit, setEdit] = useState(null);       // CHANGED (v2.5): { mode: 'edit' | 'reply' | 'editReply', c, r? }
     const [dialog, setDialog] = useState(null);
     const [flashId, setFlashId] = useState(null);
     const inputRef = useRef(null);
@@ -375,32 +386,74 @@
       prevCount.current = d.comments.length;
     }, [d.comments.length]);
     const send = () => { if (!text.trim()) return; dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: text.trim() }); setText(''); };
-    const confirmDelete = (c) => {
+    /* NEW (v2.4): the "⋮" menu is placed with exact screen coordinates (position: fixed), like the reels' menu in
+       js/screens/changes.js. Before, it hung inside the scrolling list, so the list cut it off and the composer covered it.
+       It opens below the button, or upwards when there's no room, and never covers the composer. */
+    const openMenu = (e, c, reply) => {
+      if (menu && menu.id === c.id && menu.replyId === (reply ? reply.id : undefined)) { setMenu(null); return; }
+      const r = e.currentTarget.getBoundingClientRect();                 // the "⋮" button
+      const area = listRef.current.getBoundingClientRect();              // top edge = bottom of the design
+      const floor = composerRef.current ? composerRef.current.getBoundingClientRect().top : area.bottom;
+      const h = (reply ? 2 : 3) * 44 + 10;                                    // menu height (rows + padding + border); CHANGED (v2.5): 3 rows on a change
+      let top = r.bottom + 4;
+      if (top + h > floor) top = r.top - h - 4;
+      // CHANGED (v2.5): it may rise over the design (a still image, nothing to hide there), so a short list never pushes it onto the composer
+      top = Math.max(8, Math.min(top, floor - h - 4));
+      const left = Math.max(8, Math.min(r.right - 176, window.innerWidth - 176 - 8));   // w-44 = 176px, right edge on the button
+      setMenu({ id: c.id, replyId: reply ? reply.id : undefined, top, left });
+    };
+    RR.useBack(!!menu, () => setMenu(null));
+    const confirmDelete = (c, r) => {
       setMenu(null);
       setDialog({
-        title: '¿Eliminar este cambio?', body: 'El equipo ya no lo verá.',
+        title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este cambio?', body: 'El equipo ya no lo verá.',
         actions: [
           { label: 'Cancelar', variant: 'secondary', onClick: () => setDialog(null) },
-          { label: 'Eliminar', variant: 'danger', onClick: () => { setDialog(null); dispatch({ type: 'D_DELETE_COMMENT', id: d.id, commentId: c.id }); } },
+          { label: 'Eliminar', variant: 'danger', onClick: () => {
+            setDialog(null);
+            dispatch(r ? { type: 'D_DELETE_REPLY', id: d.id, commentId: c.id, replyId: r.id } : { type: 'D_DELETE_COMMENT', id: d.id, commentId: c.id });
+          } },
         ],
       });
     };
 
-    const card = (c) => html`<div key=${c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
+    /* CHANGED (v2.5): the "⋮" menu of a change now has Responder / Editar / Eliminar, like a reel's change; answers show
+       under the change with a gray line on the left and their own Editar / Eliminar menu (same look as js/screens/changes.js) */
+    const menuList = (items) => html`<div role="menu" style=${{ top: menu.top, left: menu.left }} class="fixed z-20 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in">
+      ${items.map((it) => html`<button key=${it.label} type="button" role="menuitem" onClick=${it.onClick}
+        class=${cx('flex h-11 w-full items-center gap-3 px-3 text-left text-[15px] hover:bg-surface-2', it.danger && 'text-danger')}>
+        <${Icon} name=${it.icon} variant=${it.variant || 'solid'} class=${cx('w-4', !it.danger && 'text-muted')} />${it.label}</button>`)}
+    </div>`;
+    const card = (c) => {
+      const replies = c.replies || [];
+      return html`<div key=${c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
       <div class="flex items-start gap-2">
         <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>
         <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
         <div class="relative -mr-2 -mt-2.5">
-          <${IconButton} icon="ellipsis-vertical" label="Opciones del cambio" onClick=${() => setMenu(menu === c.id ? null : c.id)} size="h-10 w-10" />
-          ${menu === c.id && html`<div role="menu" class="absolute right-0 top-10 z-20 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in">
-            <button type="button" role="menuitem" onClick=${() => { setMenu(null); setEdit(c); }}
-              class="flex h-11 w-full items-center gap-3 px-3 text-left text-[15px] hover:bg-surface-2"><${Icon} name="pen" class="w-4 text-muted" />Editar</button>
-            <button type="button" role="menuitem" onClick=${() => confirmDelete(c)}
-              class="flex h-11 w-full items-center gap-3 px-3 text-left text-[15px] text-danger hover:bg-surface-2"><${Icon} name="trash-can" variant="regular" class="w-4" />Eliminar</button>
-          </div>`}
+          <${IconButton} icon="ellipsis-vertical" label="Opciones del cambio" onClick=${(e) => openMenu(e, c)} size="h-10 w-10" />
+          ${menu && menu.id === c.id && !menu.replyId && menuList([
+            { label: 'Responder', icon: 'reply', onClick: () => { setMenu(null); setEdit({ mode: 'reply', c }); } },
+            { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setEdit({ mode: 'edit', c }); } },
+            { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c) },
+          ])}
         </div>
       </div>
+      ${replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
+        ${replies.map((r) => html`<div key=${r.id} class="flex items-start gap-2">
+          <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
+          <span class="whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
+          <div class="relative -mr-2" style=${{ marginTop: -7 }}>
+            <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c, r)} size="h-9 w-9" />
+            ${menu && menu.replyId === r.id && menuList([
+              { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setEdit({ mode: 'editReply', c, r }); } },
+              { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c, r) },
+            ])}
+          </div>
+        </div>`)}
+      </div>`}
     </div>`;
+    };
 
     return html`<div class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
       <div class="relative flex min-h-0 flex-1 flex-col bg-player" style=${{ minHeight: 180 }}>
@@ -413,7 +466,7 @@
           <img src=${RR.src(d.img)} alt=${d.name} draggable="false" class="max-h-full max-w-full rounded-lg object-contain" />
         </div>
       </div>
-      <div ref=${listRef} class="relative flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
+      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="relative flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
         ${d.comments.length > 0 && html`<div class="px-4 pb-1 pt-4">
           <h2 class="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
             <${RR.CommentCount} n=${d.comments.length} muted=${true} />Tus cambios
@@ -421,7 +474,7 @@
         </div>
         <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${d.comments.map(card)}</div>`}
       </div>
-      <div class="relative z-[5] shrink-0 rounded-t-2xl bg-surface px-4 pb-3 pt-3">
+      <div ref=${composerRef} class="relative z-[5] shrink-0 rounded-t-2xl bg-surface px-4 pb-3 pt-3">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           <textarea ref=${inputRef} rows="1" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
             onChange=${(e) => setText(e.target.value)}
@@ -433,8 +486,16 @@
         </div>
       </div>
       ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
-      ${edit && html`<${EditCommentSheet} text=${edit.text} onClose=${() => setEdit(null)}
-        onSave=${(val) => { dispatch({ type: 'D_UPDATE_COMMENT', id: d.id, commentId: edit.id, text: val }); setEdit(null); }} />`}
+      ${edit && html`<${EditCommentSheet} mode=${edit.mode} onClose=${() => setEdit(null)}
+        text=${edit.mode === 'reply' ? '' : edit.mode === 'editReply' ? edit.r.text : edit.c.text}
+        quote=${edit.mode === 'reply' ? edit.c.text : null}
+        onSave=${(val) => {
+          const ids = { id: d.id, commentId: edit.c.id, text: val };
+          if (edit.mode === 'edit') dispatch({ type: 'D_UPDATE_COMMENT', ...ids });
+          if (edit.mode === 'reply') dispatch({ type: 'D_ADD_REPLY', ...ids });
+          if (edit.mode === 'editReply') dispatch({ type: 'D_UPDATE_REPLY', ...ids, replyId: edit.r.id });
+          setFlashId(edit.c.id); setEdit(null);
+        }} />`}
       ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
     </div>`;
   }

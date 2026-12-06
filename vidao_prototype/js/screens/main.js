@@ -175,6 +175,135 @@
     </div>`;
   }
 
+  /* ---------- NEW (v2.4): "Mes" calendar ----------
+     A month grid (Monday first) with the same thumbnails, status icons and "new" dot as the week strip, so the
+     client sees the whole month at a glance. Tapping a day opens that day in "Semana" (the toggle follows), with the
+     reel ready to play; the phone's Back key then returns to the month. Days of the next/previous month that share a
+     week with this one are shown faded and still work, because reviews are sent per week. The selected week is
+     highlighted so the client never loses track of where "Semana" will open. Dates come from "start" in RR.WEEKS. */
+  RR.weekDate = (weekIdx, day) => {
+    const [y, m, d] = RR.WEEKS[weekIdx].start.split('-').map(Number);
+    return new Date(y, m - 1, d + day);
+  };
+  const dayKey = (dt) => `${dt.getFullYear()}-${dt.getMonth()}-${dt.getDate()}`;
+  const monthNum = (dt) => dt.getFullYear() * 12 + dt.getMonth();   // one number per month, easy to compare
+  const PLAN = (() => {   // every planned day: "y-m-d" -> { weekIdx, day }
+    const map = {};
+    RR.WEEKS.forEach((w, weekIdx) => { for (let day = 0; day < 7; day++) map[dayKey(RR.weekDate(weekIdx, day))] = { weekIdx, day }; });
+    return map;
+  })();
+  // CHANGED (v2.6): the calendar stops in the month the plan ends (v2.5: one month after it; before: the last week in RR.WEEKS)
+  const PLAN_END = (() => { const [py, pm, pd] = RR.PLAN.end.split('-').map(Number); return new Date(py, pm - 1, pd); })();
+  const LAST_WEEK_END = RR.weekDate(RR.WEEKS.length - 1, 6);
+  const FIRST_MONTH = monthNum(RR.weekDate(0, 0));
+  const LAST_MONTH = monthNum(PLAN_END);
+  /* NEW (v2.5): what a calendar day is. week = a day of RR.WEEKS (tappable) · soon = in the plan, reels not made yet ·
+     over = after the plan ends · none = before the first week. CHANGED (v2.6): over and none show nothing at all */
+  const dayKind = (dt) => (PLAN[dayKey(dt)] ? 'week' : dt > PLAN_END ? 'over' : dt > LAST_WEEK_END ? 'soon' : 'none');
+  RR.monthOf = (weekIdx, day) => monthNum(RR.weekDate(weekIdx, day));
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+  function MonthView({ state, month, onMonth, onPick, onSoon }) {
+    const y = Math.floor(month / 12); const m = month % 12;
+    const first = new Date(y, m, 1);
+    const offset = (first.getDay() + 6) % 7;                         // Monday = 0
+    const rows = Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7);
+    const cells = Array.from({ length: rows * 7 }, (_, i) => new Date(y, m, 1 - offset + i));
+    const inMonthCells = cells.filter((dt) => dt.getMonth() === m);
+    // Month badge: reels still to review this month (weeks already sent don't count)
+    let total = 0; let pending = 0;
+    inMonthCells.forEach((dt) => {
+      const p = PLAN[dayKey(dt)];
+      if (!p || RR.WEEKS[p.weekIdx].videos[p.day] == null) return;
+      total++;
+      if (!state.weeks[RR.WEEKS[p.weekIdx].id].submitted && RR.isPending(RR.getVideo(state, p.weekIdx, p.day).status)) pending++;
+    });
+    // CHANGED (v2.5): months with reels still being made say so; months past the plan say there's no plan
+    const inProduction = inMonthCells.some((dt) => dayKind(dt) === 'soon' || (PLAN[dayKey(dt)] && RR.WEEKS[PLAN[dayKey(dt)].weekIdx].videos.every((n) => n == null)));
+    let badge;
+    if (total) badge = pending ? `${pending} ${pending === 1 ? 'reel' : 'reels'} por revisar` : 'Todo revisado';
+    else if (inProduction) badge = 'En producción';
+    else badge = 'Sin reels este mes';
+    const showRenew = month === monthNum(PLAN_END);   // CHANGED (v2.6): only the month the plan ends (the last one the arrows reach)
+
+    const cell = (dt) => {
+      const kind = dayKind(dt);
+      const inMonth = dt.getMonth() === m;
+      const label = `${RR.DAY_LONG[(dt.getDay() + 6) % 7]} ${dt.getDate()} de ${RR.MONTH_LONG[dt.getMonth()]}`;
+      const num = (cls) => html`<span class=${cx('text-[12px] leading-none', cls)}>${dt.getDate()}</span>`;
+      // CHANGED (v2.6): a day outside the plan (before it started or after it ends) is an empty cell, not even its number,
+      // so the calendar shows exactly what the plan covers. Weeks with no day in the plan are left out (see rows below).
+      if (kind === 'over' || kind === 'none') return html`<div key=${dayKey(dt)} aria-hidden="true"></div>`;
+      if (kind === 'soon') {
+        // NEW (v2.5): a day of the plan whose reel isn't made yet: the clapperboard (as in a week whose reels aren't
+        // ready), and a short message when tapped
+        return html`<button key=${dayKey(dt)} type="button" onClick=${onSoon} aria-label=${`${label}, en producción`}
+          class=${cx('flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
+          ${num('text-muted')}
+          <div class="relative w-full aspect-[3/4] flex items-center justify-center rounded-lg border border-dashed border-border bg-surface/60 text-muted/60">
+            <${Icon} name="clapperboard" class="text-[13px]" />
+          </div>
+        </button>`;
+      }
+      const p = PLAN[dayKey(dt)];
+      const week = RR.WEEKS[p.weekIdx];
+      const vnum = week.videos[p.day];
+      const v = RR.getVideo(state, p.weekIdx, p.day);
+      const selected = p.weekIdx === state.weekIdx && p.day === state.day;
+      let icon = STATUS_ICON[v.status];
+      if (v.locked && v.status === 'changes') icon = STATUS_ICON.locked;
+      const weekEmpty = week.videos.every((n) => n == null);
+      return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
+        aria-label=${label} aria-current=${selected} class=${cx('flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
+        ${num(selected ? 'font-semibold text-foreground' : 'text-muted')}
+        <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')}>
+          <${Thumb} src=${vnum != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
+          ${icon && html`<${StatusGlyph} ...${icon} />`}
+          ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+        </div>
+      </button>`;
+    };
+
+    const endDate = `${PLAN_END.getDate()} de ${RR.MONTH_LONG[PLAN_END.getMonth()]}`;
+    return html`<div class="flex min-h-0 flex-1 flex-col">
+      <div class="flex items-center justify-between gap-2 px-4 py-1.5">
+        <span class="inline-flex h-8 min-w-0 items-center truncate whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium">${badge}</span>
+        <div class="flex shrink-0 items-center">
+          <${IconButton} icon="chevron-left" label="Mes anterior" disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
+          <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[m])} ${y}</span>
+          <${IconButton} icon="chevron-right" label="Mes siguiente" disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
+        </div>
+      </div>
+      ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
+      <div class="grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
+        ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
+        <div key=${month} class="flex flex-col gap-1 fade-in">
+          ${Array.from({ length: rows }, (_, r) => {
+            const row = cells.slice(r * 7, r * 7 + 7);
+            if (row.every((dt) => { const k = dayKind(dt); return k === 'over' || k === 'none'; })) return null;   // CHANGED (v2.6): week outside the plan
+            const p = PLAN[dayKey(row[0])];
+            const current = p && p.weekIdx === state.weekIdx;   // the week "Semana" opens on
+            return html`<div key=${r} class=${cx('grid grid-cols-7 gap-1.5 rounded-xl px-1.5 pb-2 pt-2', current && 'bg-surface')}>${row.map(cell)}</div>`;
+          })}
+        </div>
+      </div>
+      ${/* NEW (v2.5): plan ending, in the month the plan ends. CHANGED (v2.6): pinned to the bottom of the screen, outside the
+           scrolling grid, so it's always visible; the weeks scroll above it. */''}
+      ${showRenew && html`<div class="shrink-0 px-3 pb-3 pt-1">
+          <div class="flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-lg shadow-black/50">
+            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-muted"><${Icon} name="calendar" variant="regular" class="text-[16px]" /></span>
+            <div class="min-w-0 flex-1">
+              <p class="text-[15px] font-semibold leading-snug">${RR.RENEW.title(endDate)}</p>
+              <p class="mt-0.5 text-[13px] leading-snug text-muted">${RR.RENEW.body}</p>
+            </div>
+            <button type="button" class="inline-flex h-10 shrink-0 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold">${RR.RENEW.button}</button>
+          </div>
+        </div>`}
+    </div>`;
+  }
+
   /* ---------- Video loading order ----------
      The reel on screen always gets the full connection first (it streams straight from the server).
      Once it can play without stopping, the other reels of the week are downloaded one at a time, in list order
@@ -437,6 +566,21 @@
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [redoReason, setRedoReason] = useState('');   // NEW: optional "¿Por qué?" in the redo dialog
     const [reasonSheet, setReasonSheet] = useState(false);   // NEW: sheet that shows / edits that reason
+    // NEW (v2.4): month shown in "Mes" (starts on the month of the selected day) and whether "Semana" was opened from it
+    const [month, setMonth] = useState(() => RR.monthOf(state.weekIdx, state.day));
+    const [fromMonth, setFromMonth] = useState(false);
+    const setView = (view) => {
+      setFromMonth(false);
+      if (view === 'mes') setMonth(RR.monthOf(state.weekIdx, state.day));
+      dispatch({ type: 'SET_VIEW', view });
+    };
+    const pickDay = (weekIdx, day) => {
+      dispatch({ type: 'SET_WEEK', weekIdx, day });
+      dispatch({ type: 'SET_VIEW', view: 'semana' });
+      setFromMonth(true);
+    };
+    // Opened from the calendar: the phone's Back key goes back to the month (same month as before)
+    RR.useBack(fromMonth && state.view === 'semana', () => { setFromMonth(false); dispatch({ type: 'SET_VIEW', view: 'mes' }); });
     const stateRef = useRef(state);
     stateRef.current = state;
 
@@ -455,8 +599,12 @@
     let slide = '';
     if (pos !== prevPos.current) { navigated.current = true; slide = pos > prevPos.current ? 'reel-from-right' : 'reel-from-left'; }
     useEffect(() => { prevPos.current = pos; }, [pos]);
-    const slideRef = useRef({ pos, slide });
-    if (slideRef.current.pos !== pos) slideRef.current = { pos, slide };
+    // CHANGED (v2.4): switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
+    const prevView = useRef(state.view);
+    if (state.view !== prevView.current) slide = 'view-in';
+    useEffect(() => { prevView.current = state.view; }, [state.view]);
+    const slideRef = useRef({ pos, view: state.view, slide });
+    if (slideRef.current.pos !== pos || slideRef.current.view !== state.view) slideRef.current = { pos, view: state.view, slide };
 
     /* Loading order: the reel on screen first, then the rest of the week in list order (see RR.videoCache) */
     useEffect(() => {
@@ -516,7 +664,8 @@
 
     let body;
     if (state.view === 'mes') {
-      body = html`<${EmptyState} icon="calendar" title="Vista mensual" body="Muy pronto podrás ver todos los reels del mes en un calendario. Por ahora, revisa semana por semana." />`;
+      body = html`<${MonthView} state=${state} month=${month} onMonth=${setMonth} onPick=${pickDay}
+        onSoon=${() => showToast({ icon: 'clapperboard', text: RR.RENEW.soonToast })} />`;   // CHANGED (v2.4): was a "muy pronto" placeholder
     } else if (!stats.total) {
       body = html`<${EmptyState} icon="clapperboard" title="Reels en producción" body="Los reels de esta semana todavía se están creando. Te avisaremos cuando estén listos para revisar." />`;
     } else if (video.status === 'empty') {
@@ -536,12 +685,12 @@
     }
 
     return html`<div class="flex h-full flex-col">
-      <${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${(v) => dispatch({ type: 'SET_VIEW', view: v })} onMenu=${openMenu} />
+      <${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />
       ${state.view === 'semana' && html`
         <${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />
         <${DayStrip} state=${state} dispatch=${dispatch} />`}
       <div class="relative flex min-h-0 flex-1 overflow-hidden">
-        <div key=${state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', state.view === 'semana' && slideRef.current.slide)}>${body}</div>
+        <div key=${state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
       </div>
       ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
       ${/* CHANGED (v1.11): the "Rehacer reel" button is white (variant inverse), not green: green means "approve / go". */''}

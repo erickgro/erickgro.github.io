@@ -219,6 +219,11 @@ html, body {
 .reel-from-left { animation: rr-from-left 300ms cubic-bezier(.2,.8,.2,1); }
 @keyframes rr-fade { from { opacity: 0; } to { opacity: 1; } }
 .fade-in { animation: rr-fade 160ms ease-out; }
+/* NEW (v2.4): switching Semana ⇄ Mes in Reels: a soft zoom, so it reads as changing level rather than moving sideways */
+@keyframes rr-view-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
+/* NEW (v2.4): days of the previous/next month in the "Mes" calendar */
+.rr-out-month { opacity: .4; }
+.view-in { animation: rr-view-in 200ms cubic-bezier(.2,.8,.2,1); }
 /* Toast: rises a little from below while fading in */
 @keyframes rr-toast { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .toast-in { animation: rr-toast 200ms cubic-bezier(.2,.8,.2,1); }
