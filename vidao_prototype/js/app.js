@@ -8,16 +8,35 @@
   const { html, cx, Icon } = RR;
 
   /* ---------- Side menu ---------- */
+  /* NEW (v3.0): one menu row, shared by the phone's side menu and the desktop sidebar */
+  function navItem({ id, icon, label, badge, active, onClick }) {
+    return html`<button key=${id} type="button" onClick=${onClick} aria-current=${active}
+      class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}>
+      <${Icon} name=${icon} class="w-5 text-muted" /><span class="flex-1">${label}</span>
+      ${badge > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
+    </button>`;
+  }
+
+  /* NEW (v3.0): desktop sidebar (replaces the hamburger menu from 900px wide) */
+  function Sidebar({ section, onSection, reelsBadge, designBadge, onReset }) {
+    return html`<nav aria-label="Menú principal" class="rr-sidebar">
+      <p class="mb-4 flex items-center gap-2 pl-3 pt-1 text-[17px] font-semibold"><${Icon} name="film" class="text-muted" />Logo</p>
+      ${navItem({ id: 'reels', icon: 'film', label: 'Reels', badge: reelsBadge, active: section === 'reels', onClick: () => onSection('reels') })}
+      ${navItem({ id: 'diseno', icon: 'palette', label: 'Diseño', badge: designBadge, active: section === 'diseno', onClick: () => onSection('diseno') })}
+      <div class="flex-1"></div>
+      <button type="button" onClick=${onReset} class="flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted hover:bg-surface-2/60">
+        <${Icon} name="rotate-left" class="w-5" /><span class="flex-1 text-left">Reiniciar prototipo</span>
+        <span class="font-mono text-[12px] text-muted">${RR.VERSION}</span>
+      </button>
+    </nav>`;
+  }
+
   // CHANGED (v2.0): the menu now switches between "Reels" and "Diseño" (section) and shows the designs still to review
   // CHANGED (v2.1): Reels gets the same count badge as Diseño (reels still to review in weeks not yet sent)
   function SideMenu({ section, onSection, reelsBadge, designBadge, onClose, onReset }) {
     RR.useBack(true, onClose);   // NEW: the phone's Back key closes the menu
     RR.usePauseVideos();         // NEW (v1.7): the menu covers the reel, so it pauses it (see ui.js)
-    const item = (id, icon, label, badge) => { const active = section === id; return html`<button type="button" onClick=${() => (active ? onClose() : onSection(id))} aria-current=${active}
-      class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? 'bg-surface-2' : 'hover:bg-surface-2/60')}>
-      <${Icon} name=${icon} class="w-5 text-muted" /><span class="flex-1">${label}</span>
-      ${badge > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
-    </button>`; };
+    const item = (id, icon, label, badge) => navItem({ id, icon, label, badge, active: section === id, onClick: () => (section === id ? onClose() : onSection(id)) });
     return html`<div class="absolute inset-0 z-50">
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
       <nav aria-label="Menú principal" class="slide-right absolute inset-y-0 left-0 flex w-[80%] max-w-[320px] flex-col border-r border-border bg-surface p-3">
@@ -44,6 +63,7 @@
     const [summary, setSummary] = useState(false);
     const [menu, setMenu] = useState(false);
     const [toast, setToast] = useState(null);
+    const desk = RR.useDesktop();   // NEW (v3.0)
     const videoRef = useRef(null);
     const toastTimer = useRef(null);
 
@@ -86,6 +106,8 @@
     const onToastAction = () => { if (toast && toast.onAction) toast.onAction(); clearTimeout(toastTimer.current); setToast(null); };
 
     const openChanges = (video) => {
+      // NEW (v3.0): on desktop "Pedir cambios" is always on screen (a side panel), so this only moves the cursor into its text box
+      if (desk) { const box = document.querySelector('[data-rr-composer]'); if (box) box.focus(); return; }
       const v = videoRef.current;
       if (v) v.pause();
       setToast(null);
@@ -102,14 +124,28 @@
     const isDesign = state.section === 'diseno';
     const goSection = (section) => { setMenu(false); setChanges(null); setSummary(false); hideToast(); dispatch({ type: 'SET_SECTION', section }); };
 
-    return html`<div class="app-shell">
+    const onReset = () => { dispatch({ type: 'RESET' }); setMenu(false); setChanges(null); showToast({ icon: 'rotate-left', text: 'Prototipo reiniciado' }); };
+    // NEW (v3.0): desktop side panel for the reel on screen (only in "Semana"); see RR.ChangesScreen (panel mode)
+    const panelVideo = desk && !isDesign && state.view === 'semana' ? RR.getVideo(state, state.weekIdx, state.day) : null;
+    let panel = null;
+    if (panelVideo && panelVideo.key) {
+      const note = panelVideo.comments.length === 0 && (panelVideo.locked || panelVideo.status === 'approved' || panelVideo.status === 'discarded');
+      panel = note
+        ? html`<aside class="rr-panel flex h-full flex-col bg-background" aria-label="Pedir cambios">
+            <h2 class="px-4 pb-2 pt-5 text-[20px] font-semibold tracking-tight">Pedir cambios</h2>
+            <p class="px-4 text-[14px] leading-relaxed text-muted">${panelVideo.locked ? 'Este reel ya se envió al equipo.' : panelVideo.status === 'approved' ? 'Este reel está aprobado. Deshaz la aprobación para pedir cambios.' : 'Este reel se rehará por completo.'}</p>
+          </aside>`
+        : html`<${RR.ChangesScreen} key=${panelVideo.key} panel=${true} videoRef=${videoRef} video=${panelVideo} dispatch=${dispatch} onClose=${() => {}} />`;
+    }
+    const screens = html`<${React.Fragment}>
       ${isDesign
         ? html`<${RR.DesignScreen} state=${state} dispatch=${dispatch} showToast=${showToast} hideToast=${hideToast} openMenu=${() => setMenu(true)} />`
         : html`<${RR.MainScreen} state=${state} dispatch=${dispatch} videoRef=${videoRef}
         showToast=${showToast} openChanges=${openChanges} changesOpen=${!!changes}
         openSummary=${() => setSummary(true)} openMenu=${() => setMenu(true)} />`}
       <${RR.Toast} toast=${toast} onAction=${onToastAction} />
-      ${changesVideo && changesVideo.key && html`<${RR.ChangesScreen} key=${changesVideo.key} video=${changesVideo}
+      ${panel}
+      ${!desk && changesVideo && changesVideo.key && html`<${RR.ChangesScreen} key=${changesVideo.key} video=${changesVideo}
         dispatch=${dispatch} startTime=${changes.startTime} onClose=${closeChanges} />`}
       ${summary && html`<${RR.SummarySheet} state=${state}
         onClose=${() => setSummary(false)}
@@ -119,8 +155,15 @@
           setSummary(false);
           showToast({ icon: 'check', text: 'Revisión enviada al equipo' });
         }} />`}
-      ${menu && html`<${SideMenu} section=${isDesign ? 'diseno' : 'reels'} onSection=${goSection} reelsBadge=${RR.reelsPending(state)} designBadge=${RR.designsPending(state)} onClose=${() => setMenu(false)}
-        onReset=${() => { dispatch({ type: 'RESET' }); setMenu(false); setChanges(null); showToast({ icon: 'rotate-left', text: 'Prototipo reiniciado' }); }} />`}
+      ${menu && !desk && html`<${SideMenu} section=${isDesign ? 'diseno' : 'reels'} onSection=${goSection} reelsBadge=${RR.reelsPending(state)} designBadge=${RR.designsPending(state)} onClose=${() => setMenu(false)}
+        onReset=${onReset} />`}
+    <//>`;
+    // CHANGED (v3.0): from 900px wide the sidebar sits beside the screens (overlays stay inside the content area)
+    return html`<div class="app-shell">
+      ${desk
+        ? html`<${Sidebar} section=${isDesign ? 'diseno' : 'reels'} onSection=${goSection} reelsBadge=${RR.reelsPending(state)} designBadge=${RR.designsPending(state)} onReset=${onReset} />
+          <div class="rr-content">${screens}</div>`
+        : screens}
     </div>`;
   }
 

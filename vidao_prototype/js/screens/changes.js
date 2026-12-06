@@ -93,31 +93,51 @@
     </div>`;
   }
 
-  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose }) {
+  /* NEW (v3.0): on desktop "Pedir cambios" is a PANEL beside the reel (panel=true) instead of a full-screen overlay.
+     It drives the main screen's video (videoRef) and has no player, no phone-keyboard handling and no Back-key
+     handling of its own. Everything else (composer, libraries, cards, sending rules) is the same code as the phone.
+     Drafts are kept per reel (RR.panelDrafts), because the panel stays on screen while the person moves between reels. */
+  RR.panelDrafts = {};
+  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null }) {
     const readOnly = video.locked;
     const comments = video.comments;
     const key = video.key;
 
     /* ----- Zone 1 player state ----- */
-    const vRef = useRef(null);
+    const ownRef = useRef(null);
+    const vRef = panel && panelVideo ? panelVideo : ownRef;
     /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
        read the note there before removing). Falls back to the plain <video> if the canvas gets no picture. */
     const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
     const [videoSrc] = useState(() => RR.videoCache.src(video.media.file));   // downloaded copy if the main screen already has it
     const [playing, setPlaying] = useState(false);
-    const [t, setT] = useState(startTime);
+    const [t, setT] = useState(panel ? 0 : startTime);
     const [dur, setDur] = useState(0);
     const musicPreview = useRef(false);
 
     /* ----- Composer state (Zone 4) ----- */
-    const [text, setText] = useState('');
-    const [staged, setStaged] = useState([]);           // pills waiting to be sent
-    const [stagedScript, setStagedScript] = useState(null);
-    const [tsOn, setTsOn] = useState(false);
+    const draft = (panel && RR.panelDrafts[key]) || null;   // NEW (v3.0): the draft this reel had when the panel was last on it
+    const [text, setText] = useState(draft ? draft.text : '');
+    const [staged, setStaged] = useState(draft ? draft.staged : []);           // pills waiting to be sent
+    const [stagedScript, setStagedScript] = useState(draft ? draft.stagedScript : null);
+    const [tsOn, setTsOn] = useState(draft ? draft.tsOn : false);
     const [focused, setFocused] = useState(false);
-    const [kbOpen, setKbOpen] = useState(false);        // phone keyboard open (see keyboard notes below)
+    const [kbOpenRaw, setKbOpen] = useState(false);        // phone keyboard open (see keyboard notes below)
+    const kbOpen = panel ? false : kbOpenRaw;   // NEW (v3.0): the panel never rearranges itself for a keyboard
     const kbSeen = useRef(false);
     const rootRef = useRef(null);
+    const latestDraft = useRef(null);
+    latestDraft.current = { text, staged, stagedScript, tsOn };
+    useEffect(() => () => { if (panel) RR.panelDrafts[key] = latestDraft.current; }, []);
+    /* NEW (v3.0): panel mode follows the main screen's video (time and length) */
+    useEffect(() => {
+      const v = panel ? vRef.current : null;
+      if (!v) return undefined;
+      const upd = () => { setT(v.currentTime || 0); setDur(v.duration || 0); };
+      upd();
+      v.addEventListener('timeupdate', upd); v.addEventListener('loadedmetadata', upd);
+      return () => { v.removeEventListener('timeupdate', upd); v.removeEventListener('loadedmetadata', upd); };
+    }, []);
     const savedScroll = useRef(0);
     const inputRef = useRef(null);
     RR.useAutosize(inputRef, text, 72);   // max 3 rows (24px each), then it scrolls inside
@@ -238,7 +258,7 @@
     /* NEW: phone "Back" key. Each open layer closes in turn, from the top one down:
        "..." menu -> character preview -> (sheets & dialogs handle themselves) -> script editor -> library -> this screen.
        The last step uses the same rules as the X / arrow button (asks first if there's an unsent change). */
-    RR.useBack(true, () => tryClose());
+    RR.useBack(!panel, () => tryClose());   // CHANGED (v3.0): not in the desktop panel (nothing to go back from)
     RR.useBack(!!menu, () => setMenu(null));
     RR.useBack(!!lightbox, () => setLightbox(null));
 
@@ -323,7 +343,7 @@
     useEffect(() => RR.audio.subscribe((cur) => {
       if (!cur && musicPreview.current) {
         const v = vRef.current;
-        if (v) { v.pause(); v.muted = false; v.loop = false; }
+        if (v) { v.pause(); v.muted = panel ? RR.playerPrefs.muted : false; v.loop = false; }
         musicPreview.current = false;
       }
     }), []);
@@ -635,8 +655,8 @@
       const r = e.currentTarget.getBoundingClientRect();           // the "..." button
       const area = scrollRef.current.getBoundingClientRect();      // top edge = bottom of the video
       // CHANGED (v1.5): the chips now sit outside the list, so the menu stays above the whole bottom panel (chips + composer)
-      const floorEl = dockRef.current || composerRef.current;
-      const floor = floorEl ? floorEl.getBoundingClientRect().top : area.bottom;
+      const floorEl = panel ? null : (dockRef.current || composerRef.current);   // CHANGED (v3.0): in the panel the list runs to the bottom of the window
+      const floor = panel ? window.innerHeight : floorEl ? floorEl.getBoundingClientRect().top : area.bottom;
       const h = (replyId ? 2 : 3) * MENU_ITEM_H + 10;               // menu height (rows + padding + border)
       let top = r.bottom + 4;                                       // preferred: just below the button
       if (top + h > floor) top = r.top - h - 4;                     // no room below: open upwards
@@ -901,6 +921,38 @@
     else if (swaps.length && projected.length <= 3) placeholder = RR.HINTS.ready(projected.map(aboutOf));
     else if (swaps.length) placeholder = RR.HINTS.manyReady;
     else if (libCat) placeholder = RR.category(libCat).placeholder;
+    /* NEW (v3.0): the text box with its tags, time checkbox and send button, shared by the phone dock and the desktop panel */
+    const composerBox = html`          <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
+            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
+            ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
+              ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
+              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
+            </div>`}
+            ${/* NEW (v1.4): says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
+            ${undoMode && aheadLines(conflictsNow)}
+            <textarea ref=${inputRef} data-rr-composer rows="1" value=${text} placeholder=${placeholder} aria-label="Describe los cambios"
+              onChange=${(e) => onType(e.target.value)} onFocus=${() => { setFocused(true); if (RR.isTouch && !panel) { kbSeen.current = false; setKbOpen(true); } }}
+              onBlur=${() => {
+                // Tapping the video player must not close the keyboard: put the cursor back in the box
+                if (keepKb.current) { const el = inputRef.current; if (el) setTimeout(() => el.focus({ preventScroll: true }), 0); return; }
+                setFocused(false); setKbOpen(false);
+              }}
+              onClick=${() => { if (RR.isTouch && !panel && !kbOpen) { kbSeen.current = false; setKbOpen(true); } }}
+              class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
+            <div class="flex items-center justify-between px-2 pb-2">
+              <button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
+                class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
+                <${TimeCheckBox} on=${tsOn} />
+                En <span class="font-mono">${RR.formatTime(t)}</span>
+              </button>
+              <div class="flex items-center gap-1">
+                <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
+                  class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">
+                  ${RR.SAVE_LABEL}
+                </button>
+              </div>
+            </div>
+          </div>`;
     const zone4 = readOnly ? null : scriptEdit
       ? html`<div class="flex gap-2 border-t border-border bg-background px-4 py-3">
           <${Button} variant="secondary" class="flex-1" onClick=${() => setScriptEdit(null)}>Cancelar<//>
@@ -921,41 +973,76 @@
           ${/* CHANGED (dock): the composer is the lower half of the dock (lighter surface). With a library open the chips
                sit at the top of the library instead, so the composer becomes the whole dock (rounded top + line + shadow).
                The text box is now the darkest colour (was the lighter surface), so it stands out inside the dock. */''}
-          <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
-            style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
-            ${staged.length > 0 && html`<div class="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pt-3">
-              ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
-              ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
-            </div>`}
-            ${/* NEW (v1.4): says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
-            ${undoMode && aheadLines(conflictsNow)}
-            <textarea ref=${inputRef} rows="1" value=${text} placeholder=${placeholder} aria-label="Describe los cambios"
-              onChange=${(e) => onType(e.target.value)} onFocus=${() => { setFocused(true); if (RR.isTouch) { kbSeen.current = false; setKbOpen(true); } }}
-              onBlur=${() => {
-                // Tapping the video player must not close the keyboard: put the cursor back in the box
-                if (keepKb.current) { const el = inputRef.current; if (el) setTimeout(() => el.focus({ preventScroll: true }), 0); return; }
-                setFocused(false); setKbOpen(false);
-              }}
-              onClick=${() => { if (RR.isTouch && !kbOpen) { kbSeen.current = false; setKbOpen(true); } }}
-              class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
-            <div class="flex items-center justify-between px-2 pb-2">
-              <button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
-                class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
-                <${TimeCheckBox} on=${tsOn} />
-                En <span class="font-mono">${RR.formatTime(t)}</span>
-              </button>
-              <div class="flex items-center gap-1">
-                <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
-                  class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">
-                  ${RR.SAVE_LABEL}
-                </button>
-              </div>
-            </div>
-          </div>
+          ${composerBox}
         </div>`;
 
     const menuComment = sheet && comments.find((c) => c.id === sheet.commentId);
     const stagedChar = staged.find((p) => p.cat === 'personaje' && p.kind === 'swap');
+
+    /* NEW (v3.0): desktop panel. Top to bottom: title, text box, "Comenta o cambia un elemento" accordion (one open at a time,
+       same libraries as the phone), then the cards. While the script editor is open it takes the whole panel. */
+    if (panel) {
+      const accordion = RR.CATEGORIES.map((c) => {
+        const open = libCat === c.id;
+        const n = staged.filter((p) => p.cat === c.id).length;
+        return html`<div key=${c.id} class="border-t border-border">
+          <button type="button" aria-expanded=${open} onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
+            class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium hover:bg-surface-2/60">
+            <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="w-3 text-[12px] text-muted" />
+            <span class="flex-1">${c.label}</span>
+            ${n > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold">${n}</span>`}
+          </button>
+          ${open && html`<div class="drawer-in pt-1">
+            <${RR.LibraryPanel} cat=${c.id} staged=${staged} logged=${logged}
+              onToggleAsset=${toggleAsset} onPreview=${preview}
+              onZoom=${(i) => setLightbox({ mode: 'carousel', index: i })}
+              scriptText=${latestScript} scriptEdited=${stagedScript != null || video.script != null}
+              onEditScript=${() => setScriptEdit({ target: 'stage', text: latestScript })} />
+          </div>`}
+        </div>`;
+      });
+      return html`<aside ref=${rootRef} aria-label=${readOnly ? 'Cambios enviados' : 'Pedir cambios'} class="rr-panel flex h-full flex-col bg-background">
+        ${scriptEdit
+          ? html`<div class="min-h-0 flex-1 overflow-y-auto pt-4"><${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} /></div>${zone4}`
+          : html`<div ref=${scrollRef} class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+            <h2 class="px-4 pb-3 pt-5 text-[20px] font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
+            ${!readOnly && html`<div class="relative px-4 pb-4">
+              ${toast && html`<div class="pointer-events-none absolute inset-x-2 z-20" style=${{ bottom: 'calc(100% - 4px)' }}>
+                <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
+                  <p class="min-w-0 truncate text-[13px] font-medium">${toast.text}</p>
+                  ${toast.action && html`<button type="button" onClick=${() => { const f = toast.onAction; clearTimeout(toastTimer.current); setToast(null); if (f) f(); }}
+                    class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>`}
+                </div>
+              </div>`}
+              <div ref=${composerRef}>${composerBox}</div>
+            </div>`}
+            ${!readOnly && html`<p class="px-4 pb-2 pt-1 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>
+              <div class="mx-4 mb-4 overflow-hidden rounded-xl border border-border"><div class="-mt-px">${accordion}</div></div>`}
+            ${comments.length > 0 && html`<div class="border-t border-border">
+              ${!readOnly && html`<h3 class="flex items-center gap-2 px-4 pb-1 pt-4 text-[15px] font-semibold"><${RR.CommentCount} n=${comments.length} muted=${true} />Tus cambios</h3>`}
+              <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>
+            </div>`}
+            ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
+          </div>`}
+      ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
+      ${sheet && menuComment && html`<${EditSheet} sheet=${sheet} comment=${menuComment} now=${vRef.current ? vRef.current.currentTime : t} onCancel=${() => setSheet(null)} onSubmit=${submitSheet} />`}
+      ${scriptView != null && html`<${RR.Sheet} onClose=${() => setScriptView(null)}>
+        <div class="flex items-center justify-between px-4 pb-1">
+          <p class="text-[16px] font-semibold">Guion editado</p>
+          <${IconButton} icon="xmark" label="Cerrar" onClick=${() => setScriptView(null)} />
+        </div>
+        <p class="overflow-y-auto whitespace-pre-line px-4 pb-4 text-[14px] leading-relaxed text-muted">${scriptView}</p>
+      <//>`}
+      ${lightbox && html`<${RR.Lightbox} index=${lightbox.index} mode=${lightbox.mode}
+        selectedId=${stagedChar ? stagedChar.assetId : (logged.personaje || null)} hasEarlier=${!!logged.personaje}
+        onClose=${() => setLightbox(null)}
+        onChoose=${(item, i) => { setLibCat('personaje'); toggleAssetFor('personaje', item, i); setLightbox(null); setScrollToAsset(item.id); }} />`}
+      ${/* CHANGED (Round 14): "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
+      ${dialog && (dialog.sheet
+        ? html`<${RR.ActionSheet} ...${dialog} onClose=${() => setDialog(null)} />`
+        : html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`)}
+      </aside>`;
+    }
 
     return html`<div ref=${rootRef} style=${{ paddingTop: padTop }} class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
       ${zone1}

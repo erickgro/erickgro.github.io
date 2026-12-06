@@ -94,6 +94,22 @@
   };
 
   RR.isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  /* NEW (v3.0): desktop layout. True from 900px wide (same number as the @media rule in css/theme.css, keep both in step).
+     Below that the phone layout is used as it always was (this includes a tablet held upright). Screens call this hook
+     and render a different structure; it re-renders when the window crosses the line. */
+  RR.DESKTOP_MIN = 900;
+  RR.useDesktop = () => {
+    const mq = window.matchMedia ? window.matchMedia(`(min-width: ${RR.DESKTOP_MIN}px)`) : null;
+    const [on, setOn] = React.useState(!!(mq && mq.matches));
+    React.useEffect(() => {
+      if (!mq) return undefined;
+      const h = () => setOn(mq.matches);
+      h();
+      mq.addEventListener ? mq.addEventListener('change', h) : mq.addListener(h);
+      return () => { mq.removeEventListener ? mq.removeEventListener('change', h) : mq.removeListener(h); };
+    }, []);
+    return on;
+  };
   RR.inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 
   /* Remembers what the viewer last chose on the main player (manual pause / mute),
@@ -354,13 +370,13 @@
   RR.Sheet = function Sheet({ onClose, children, class: className = '', z = 'z-40' }) {
     RR.useBack(true, onClose);   // NEW: the phone's Back key closes the sheet
     RR.usePauseVideos();         // NEW (v1.7): also covers the action sheets, which are built on this one
-    return html`<div class=${RR.cx('absolute inset-0 flex flex-col justify-end', z)}>
+    return html`<div class=${RR.cx('rr-sheet-wrap absolute inset-0 flex flex-col justify-end', z)}>
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
       <div role="dialog" aria-modal="true"
         style=${{ maxHeight: 'min(90%, calc(var(--app-h, 100dvh) - 24px))' }}
-        class=${RR.cx('relative slide-up rounded-t-2xl border-t border-border bg-surface pb-2 flex flex-col min-h-0', className)}>
+        class=${RR.cx('rr-sheet relative slide-up rounded-t-2xl border-t border-border bg-surface pb-2 flex flex-col min-h-0', className)}>
         ${/* CHANGED: the sheet can never be taller than the visible screen (keyboard included); its content scrolls inside */''}
-        <div class="mx-auto mt-2 mb-1 h-1 w-10 shrink-0 rounded-full bg-surface-2"></div>
+        <div class="rr-sheet-grab mx-auto mt-2 mb-1 h-1 w-10 shrink-0 rounded-full bg-surface-2"></div>
         ${children}
       </div>
     </div>`;
@@ -456,7 +472,7 @@
     if (!toast) return null;
     /* CHANGED (Round 13): pinned to the bottom of the screen (12px gap + the phone's safe area), so it no longer covers
        the video's timeline and buttons. Was 84px up, just above the action bar. */
-    return html`<div class="pointer-events-none absolute inset-x-0 z-30 px-3" style=${{ bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
+    return html`<div class="rr-toast pointer-events-none absolute inset-x-0 z-30 px-3" style=${{ bottom: 'calc(12px + env(safe-area-inset-bottom, 0px))' }}>
       <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
         <p class="min-w-0 truncate text-[13px] font-medium">${toast.icon && html`<${Icon} name=${toast.icon} class="mr-1.5" />`}${toast.text}${toast.sub && html`<span class="font-normal text-background/60"> · ${toast.sub}</span>`}</p>
         ${toast.action ? html`<button type="button" onClick=${onAction} class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>` : html`<span class="w-2"></span>`}

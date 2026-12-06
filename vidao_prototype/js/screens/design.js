@@ -161,7 +161,7 @@
     const slide = useSlide(index);
     const d = items[index];
     const go = (i) => { setZoomed(false); setIndex(i); };
-    return html`<div class="absolute inset-0 z-30 flex flex-col bg-background slide-up">
+    return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col bg-background slide-up">
       <${TopBar} title=${d.name} index=${index} total=${items.length} onBack=${onClose} />
       <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
         <div key=${index} class=${cx('absolute inset-0', slide)}>
@@ -272,7 +272,7 @@
     };
     const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
 
-    return html`<div class="absolute inset-0 z-30 flex flex-col bg-background slide-up">
+    return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col bg-background slide-up">
       <${TopBar} title=${d.name} index=${index} total=${list.length} onBack=${onClose} />
       <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
         <div key=${index} class=${cx('absolute inset-0', slide)}>
@@ -455,7 +455,7 @@
     </div>`;
     };
 
-    return html`<div class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
+    return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
       <div class="relative flex min-h-0 flex-1 flex-col bg-player" style=${{ minHeight: 180 }}>
         <button type="button" onClick=${tryClose} aria-label="Cerrar"
           class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10">
@@ -517,7 +517,8 @@
       <span class="mt-1.5 w-full truncate text-[13px] leading-tight">${d.name}</span>
     </button>`;
   }
-  const grid = (children) => html`<div class="grid grid-cols-3 gap-x-3 gap-y-4 px-4">${children}</div>`;
+  // CHANGED (v3.0): "rr-dgrid" turns into as many columns as fit on desktop (css/theme.css); still 3 on a phone
+  const grid = (children) => html`<div class="rr-dgrid grid grid-cols-3 gap-x-3 gap-y-4 px-4">${children}</div>`;
 
   function Empty({ icon, title, body }) {
     return html`<div class="flex flex-col items-center px-10 py-12 text-center">
@@ -625,6 +626,7 @@
     const [review, setReview] = useState(null);      // id of the design opened in "Por aprobar"
     const [changes, setChanges] = useState(null);    // design in "Pedir cambios": { id, typeNow } (CHANGED v2.3, was the id)
     const chipRowRef = useRef(null);
+    const desk = RR.useDesktop();   // NEW (v3.0): the sidebar replaces the hamburger
     RR.useChipPeek(chipRowRef);
     const pending = RR.designsPending(state);
     const chip = chips[tab] || null;
@@ -667,18 +669,18 @@
     }
 
     const changesDesign = changes && RR.getDesign(state, changes.id);
-    return html`<div class="flex h-full flex-col">
+    return html`<div class="rr-design flex h-full flex-col">
       ${search
         ? html`<${SearchScreen} state=${state} onClose=${() => setSearch(false)}
             onOpenLibrary=${(items, index) => setDetail({ items, index })} onOpenReview=${(id) => setReview(id)} />`
         : html`
           <header class="flex items-center justify-between px-3 pt-2 pb-1">
             <div class="flex items-center">
-              <button type="button" onClick=${openMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
+              ${!desk && html`<button type="button" onClick=${openMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
                 <${Icon} name="bars" class="text-[18px]" />
                 ${/* CHANGED (v2.1): the dot only shows when another section (Reels) has something waiting */''}
                 ${RR.reelsPending(state) > 0 && html`<span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>`}
-              </button>
+              </button>`}
               <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Diseño</h1>
             </div>
             <${IconButton} icon="magnifying-glass" label="Buscar" onClick=${() => setSearch(true)} />

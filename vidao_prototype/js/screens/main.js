@@ -18,16 +18,21 @@
         </button>
         <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Reels</h1>
       </div>
-      <div role="tablist" class="flex rounded-xl bg-surface-2 p-1">
-        ${[['semana', 'Semana'], ['mes', 'Mes']].map(([id, label]) => html`
-          <button key=${id} type="button" role="tab" aria-selected=${view === id} onClick=${() => onView(id)}
-            class=${cx('h-9 rounded-lg px-3.5 text-[14px] font-medium transition-colors', view === id ? 'bg-background text-foreground' : 'text-muted')}>${label}</button>`)}
-      </div>
+      <${ViewToggle} view=${view} onView=${onView} />
     </header>`;
   }
 
+  /* NEW (v3.0): the Semana / Mes switch, shared by the phone header and the desktop top row */
+  function ViewToggle({ view, onView }) {
+    return html`<div role="tablist" class="flex rounded-xl bg-surface-2 p-1">
+      ${[['semana', 'Semana'], ['mes', 'Mes']].map(([id, label]) => html`
+        <button key=${id} type="button" role="tab" aria-selected=${view === id} onClick=${() => onView(id)}
+          class=${cx('h-9 rounded-lg px-3.5 text-[14px] font-medium transition-colors', view === id ? 'bg-background text-foreground' : 'text-muted')}>${label}</button>`)}
+    </div>`;
+  }
+
   /* ---------- Status badge + week navigation ---------- */
-  function WeekRow({ state, dispatch, onSummary }) {
+  function WeekRow({ state, dispatch, onSummary, desk = false, onView }) {
     const week = RR.WEEKS[state.weekIdx];
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
@@ -42,15 +47,16 @@
     if (!stats.total) badge = 'Sin reels esta semana';
     else if (submitted) badge = html`<${Icon} name="lock" class="mr-1.5 text-[11px]" />Revisión enviada`;
     else badge = `${stats.approved.length} de ${stats.total} reels aprobados`;
-    return html`<div class="flex items-center justify-between px-4 py-1.5">
-      <button type="button" onClick=${onSummary} disabled=${!stats.total}
-        class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>
-      <div class="flex items-center">
+    const pill = html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
+        class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>`;
+    const nav = html`<div class="flex items-center">
         <${IconButton} icon="chevron-left" label="Semana anterior" disabled=${state.weekIdx === 0} onClick=${() => go(-1)} class="disabled:opacity-30" />
         <span class="min-w-[92px] text-center text-[15px] font-semibold">${week.label}</span>
         <${IconButton} icon="chevron-right" label="Semana siguiente" disabled=${state.weekIdx === RR.WEEKS.length - 1} onClick=${() => go(1)} class="disabled:opacity-30" />
-      </div>
-    </div>`;
+      </div>`;
+    // NEW (v3.0): desktop = one row: toggle left, week arrows centre, status pill right
+    if (desk) return html`<div class="rr-desk-bar"><${ViewToggle} view="semana" onView=${onView} />${nav}${pill}</div>`;
+    return html`<div class="flex items-center justify-between px-4 py-1.5">${pill}${nav}</div>`;
   }
 
   /* ---------- Day thumbnails with status icons ----------
@@ -149,10 +155,10 @@
     </div>`;
   }
 
-  function DayStrip({ state, dispatch }) {
+  function DayStrip({ state, dispatch, desk = false }) {
     const week = RR.WEEKS[state.weekIdx];
     const weekEmpty = week.videos.every((v) => v == null);   // reels still in production: same icon as the empty screen
-    return html`<div class="grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1">
+    return html`<div class=${desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1'}>
       ${week.videos.map((num, day) => {
         const v = RR.getVideo(state, state.weekIdx, day);
         const selected = state.day === day;
@@ -410,12 +416,12 @@
     };
     const pct = dur ? (t / dur) * 100 : 0;
     const markers = (video.comments || []).filter((c) => c.time != null);
+    const desk = RR.useDesktop();   // NEW (v3.0)
 
-    return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
-      <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">
+    const picture = html`
         ${/* CHANGED (v1.9): the frame has a ref + "rr-reel-box" (fullscreen look in canvas mode); in canvas mode the
              <video> gets "rr-video-hidden" and RR.ReelCanvas shows the picture. See the note in js/ui.js. */''}
-        <div ref=${boxRef} class="rr-reel-box relative h-full max-w-full aspect-[9/16] overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
+        <div ref=${boxRef} class=${cx('rr-reel-box relative overflow-hidden rounded-xl bg-surface', desk ? 'w-full aspect-[9/16]' : 'h-full max-w-full aspect-[9/16]')} onClick=${toggle}>
           <video ref=${setRef} src=${src} poster=${RR.src(video.media.poster)}
             playsInline=${true} preload="auto" class=${cx('h-full w-full object-contain', useCanvas && 'rr-video-hidden')}
             onLoadStart=${() => setBuffering(true)} onWaiting=${() => setBuffering(true)}
@@ -430,9 +436,9 @@
             <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-white"></span></span>`}
           ${!playing && !buffering && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
-        </div>
-      </div>
-      <div class="px-5 pb-2 pt-3">
+        </div>`;
+
+    const controls = html`<div class=${desk ? 'rr-controls' : 'px-5 pb-2 pt-3'}>
         <div class="relative">
           ${markers.map((c) => html`<button key=${c.id} type="button" aria-label=${`Comentario en ${RR.formatTime(c.time)}`}
             onClick=${() => seek(c.time)} style=${{ left: `${dur ? (c.time / dur) * 100 : 0}%` }}
@@ -451,7 +457,13 @@
             <${IconButton} icon="expand" label="Pantalla completa" onClick=${fullscreen} class="-mr-3" />
           </div>
         </div>
-      </div>
+      </div>`;
+
+    // NEW (v3.0): on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
+    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class="rr-reel-col">${picture}${controls}</div></div>`;
+    return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
+      <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">${picture}</div>
+      ${controls}
     </div>`;
   }
 
@@ -492,10 +504,31 @@
     <//>`;
   }
 
+  /* NEW (v3.0): the "..." button of the desktop actions: a small menu with the secondary actions of the reel */
+  function MoreMenu({ items }) {
+    const [open, setOpen] = useState(false);
+    const ref = useRef(null);
+    useEffect(() => {
+      if (!open) return undefined;
+      const away = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+      document.addEventListener('pointerdown', away, true);
+      return () => document.removeEventListener('pointerdown', away, true);
+    }, [open]);
+    return html`<div ref=${ref} class="relative">
+      <button type="button" aria-label="Más acciones" aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}
+        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2"><${Icon} name="ellipsis" class="text-[17px]" /></button>
+      ${open && html`<div role="menu" class="rr-more-menu fade-in z-20 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50">
+        ${items.map((it) => html`<button key=${it.label} type="button" role="menuitem" onClick=${() => { setOpen(false); it.onClick(); }}
+          class="flex h-11 w-full items-center gap-3 px-3 text-left text-[14px] hover:bg-surface-2"><${Icon} name=${it.icon} class="w-4 text-muted" />${it.label}</button>`)}
+      </div>`}
+    </div>`;
+  }
+
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
     const n = video.comments.length;
+    const desk = RR.useDesktop();   // NEW (v3.0)
     // CHANGED (v1.11): rr-bottom-bar (css/theme.css) keeps the bar the same height in every state
-    const wrap = (children) => html`<div class="rr-bottom-bar flex items-center gap-2 border-t border-border bg-background px-4 py-3">${children}</div>`;
+    const wrap = (children) => html`<div class=${desk ? 'rr-desk-actions' : 'rr-bottom-bar flex items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
     const calm = (icon, text, action) => wrap(html`
       <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name=${icon} class="text-muted" />${text}</p>
       ${action}`);
@@ -513,7 +546,7 @@
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${/* CHANGED (v1.6): the count now sits in the comment bubble (same icon as "Ver cambios" and "Pedir cambios"); was "(N)" after the text */''}
-        ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
+        ${n > 0 && !desk && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
     }
     // State D: "rehacer por completo" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
     if (video.status === 'discarded') {
@@ -534,6 +567,8 @@
     }
     // State B: has comments
     if (n > 0) {
+      // NEW (v3.0): on desktop the comments are in the side panel, so only "Siguiente" is left here
+      if (desk) return wrap(html`<${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
           class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
@@ -542,6 +577,15 @@
         </button>
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
+    // NEW (v3.0): desktop, nothing logged yet: "Aprobar reel" + a "..." menu (until "Pedir cambios" lives in the side panel, the menu opens it)
+    if (desk) return wrap(html`
+      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
+        <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
+      <//>
+      <${MoreMenu} items=${[
+        { icon: 'comment', label: 'Pedir cambios', onClick: onOpenChanges },
+        { icon: 'trash-can', label: RR.REDO.confirm, onClick: onDiscard },
+      ]} />`);
     // State A: nothing logged yet
     return wrap(html`
       <button type="button" onClick=${onOpenChanges}
@@ -583,6 +627,7 @@
     RR.useBack(fromMonth && state.view === 'semana', () => { setFromMonth(false); dispatch({ type: 'SET_VIEW', view: 'mes' }); });
     const stateRef = useRef(state);
     stateRef.current = state;
+    const desk = RR.useDesktop();   // NEW (v3.0)
 
     const week = RR.WEEKS[state.weekIdx];
     const video = RR.getVideo(state, state.weekIdx, state.day);
@@ -685,11 +730,16 @@
     }
 
     return html`<div class="flex h-full flex-col">
-      <${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />
+      ${/* NEW (v3.0): desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
+      ${desk
+        ? (state.view === 'semana'
+          ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`
+          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><${ViewToggle} view=${state.view} onView=${setView} /></div>`)
+        : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
       ${state.view === 'semana' && html`
-        <${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />
-        <${DayStrip} state=${state} dispatch=${dispatch} />`}
-      <div class="relative flex min-h-0 flex-1 overflow-hidden">
+        ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`}
+        <${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} />`}
+      <div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
         <div key=${state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
       </div>
       ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}

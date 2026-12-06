@@ -230,7 +230,7 @@
     } else if (drag && drag.axis === 'y' && drag.dy > 0) {
       imgStyle = { ...imgStyle, transform: `translateY(${drag.dy}px) scale(${1 - Math.min(drag.dy, 300) / 1500})`, opacity: 1 - Math.min(drag.dy, 300) / 600 };
     }
-    return html`<div class="absolute inset-0 z-50 flex flex-col bg-black fade-in" role="dialog" aria-modal="true" aria-label=${item.name}>
+    return html`<div class="rr-lightbox absolute inset-0 z-50 flex flex-col bg-black fade-in" role="dialog" aria-modal="true" aria-label=${item.name}>
       <div class="flex items-center justify-between px-4 py-2">
         <p class="text-[16px] font-semibold text-white">${item.name}${isCurrent && html`<span class="badge-caps ml-2 text-[12px] font-medium text-white/60">${RR.BADGES.current}</span>`}</p>
         <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} class="text-white hover:bg-white/10" />
