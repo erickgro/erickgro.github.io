@@ -33,6 +33,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 
 - **The demo follows today's date (v3.15).** `data.js` re-dates every week, the plan end, labels, cutoff and delivery so the week at `RR.START_WEEK` is the week of the device's today
   (the others sit before/after it). Only dates move; the current week is the one before RR.START_WEEK (v3.16); ids, statuses and counts don't, so notifications are unaffected. `RR.FOLLOW_TODAY = false` restores the fixed Nov–Dec 2026 dates.
+  The plan lasts `RR.PLAN_DAYS` (30) days from the first week's Monday, so `RR.PLAN.end` is computed, not typed (23 nov -> 23 dic today); the renewal card date follows it.
   The month view still only shows planned weeks, so the number of months visible depends on where today falls.
 
 ## 3. Phone vs desktop
