@@ -16,7 +16,7 @@
       { label: 'Con cambios', glyph: 'changes', days: stats.changes },
       { label: RR.REDO.summary, glyph: 'discarded', days: stats.discarded },
     ];
-    if (stats.pending.length) rows.push({ label: 'Por revisar', glyph: 'pending', days: stats.pending });
+    if (stats.pending.length) rows.push({ label: 'Por aprobar', glyph: 'pending', days: stats.pending });
 
     return html`<${RR.Sheet} onClose=${onClose} z="z-40">
       <div class="px-5 pb-2 pt-2">
@@ -24,7 +24,7 @@
         <p class="mt-1 text-[15px] text-muted">${submitted
           ? `El equipo ya está trabajando en los reels de la semana del ${week.label}.`
           : stats.pending.length
-            ? `Te ${stats.pending.length === 1 ? 'falta 1 reel' : `faltan ${stats.pending.length} reels`} por revisar. Lo que ya revisaste ya está con el equipo.`
+            ? `Te ${stats.pending.length === 1 ? 'falta 1 reel' : `faltan ${stats.pending.length} reels`} por aprobar. Lo que ya revisaste ya está con el equipo.`
             : `Listo, revisaste todos los reels. El equipo ya recibió tus cambios y empezará a trabajar ${week.cutoff || 'cuando cierre la revisión'}. Hasta entonces puedes cambiarlos.`}</p>
       </div>
       <div class="overflow-y-auto px-5">
@@ -35,8 +35,8 @@
             ${r.days.length > 0 && html`<div class="mt-2 flex flex-wrap gap-1.5">
               ${/* NEW (v1.4): a day whose reel hasn't been watched yet gets the same red "new" dot as its thumbnail */''}
               ${r.days.map((d) => {
-                const isNew = r.glyph === 'pending' && RR.getVideo(state, state.weekIdx, d).status === 'new';
-                return html`<button key=${d} type="button" onClick=${() => onJump(d)} aria-label=${isNew ? `${RR.DAY_SHORT[d]} ${week.dates[d]}, nuevo` : undefined}
+                const isNew = r.glyph === 'pending';   // CHANGED (v3.11): every reel still waiting has the dot (was only the unwatched ones)
+                return html`<button key=${d} type="button" onClick=${() => onJump(d)} aria-label=${isNew ? `${RR.DAY_SHORT[d]} ${week.dates[d]}, por aprobar` : undefined}
                   class="relative inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[13px] hover:bg-surface-2">${RR.DAY_SHORT[d]} ${week.dates[d]}
                   ${/* CHANGED (v1.6): 3px border around the dot (was 2px), like the day thumbnails */''}
                   ${isNew && html`<span aria-hidden="true" class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--surface))' }}></span>`}</button>`;

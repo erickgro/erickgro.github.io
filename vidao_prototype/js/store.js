@@ -82,6 +82,19 @@
     return { ...v, status, locked: state.weeks[week.id].submitted, key, num, media: RR.VIDEOS[num], day, weekIdx };
   };
   RR.isPending = (s) => s === 'new' || s === 'pending';
+  /* NEW (v3.11): ONE definition of "waiting for the user's decision", used by every red dot and every red count (sidebar badges,
+     tab badge, pills). It clears only when the user approves, sends changes or discards (or the week is sent), NEVER because
+     the reel or design was viewed. (Before, "viewed" reels lost their dot after 3 s but were still counted.) */
+  RR.needsDecision = (v) => !!v && !!v.key && !v.locked && RR.isPending(v.status);
+  /* NEW (v3.11): next reel waiting for the user after (weekIdx, day), in any week not yet sent (wraps around); null if none */
+  RR.nextWaiting = (state, weekIdx, day) => {
+    const days = 7; const total = RR.WEEKS.length * days; const at = weekIdx * days + day;
+    for (let i = 1; i <= total; i++) {
+      const p = (at + i) % total; const w = Math.floor(p / days); const d = p % days;
+      if (RR.needsDecision(RR.getVideo(state, w, d))) return { weekIdx: w, day: d };
+    }
+    return null;
+  };
 
   RR.weekStats = (state, weekIdx) => {
     const out = { total: 0, approved: [], changes: [], discarded: [], pending: [] };

@@ -21,6 +21,10 @@ They look like needless complexity, but each one fixes a real problem on real ph
    new screen then moves focus to its real text box. Calling `.focus()` alone on the new screen does **not** open the
    keyboard on iPhone. Read the note above `RR.primeKeyboard` before removing.
 
+## Product decisions
+
+Read `DECISIONS.md` before changing notification dots/counts, the calendar, wording or shared components. In short: red dot/count = "Por aprobar", it clears only when the user decides (never by viewing); always use `RR.needsDecision` / `RR.isPending`; reuse `js/ui.js` components; shadcn can't be used without a build step.
+
 ## Other things that break easily
 
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles

@@ -1,0 +1,54 @@
+# Decisions and rules that are easy to break
+
+Read this before changing behaviour (logic, copy rules, calendar, notifications). `AGENTS.md` has the technical workarounds
+(Samsung video, keyboard); this file has the **product decisions** and **why** they were made. If you change one, update it here.
+
+## 1. "Por aprobar" dots and counts (notifications)
+
+- A red dot / red count means **"waiting for the user's decision"**. Nothing else is red in this sense.
+- It clears **only** when the user approves, sends changes or discards (or the week is sent to the team). **Viewing or playing a reel/design never clears it.**
+  Do not bring back a "seen after N seconds" timer (v3.10 and earlier had one, and the dots and the counts disagreed).
+- Its marker: red dot (reels, designs, summary sheet). Other states: changes sent = comment icon, approved = green check, discarded = dimmed + trash,
+  sent to the team = lock, in production = clapperboard, no reel that day = calendar-xmark.
+- **One definition everywhere**: `RR.needsDecision(video)` (reels) and `RR.isPending(design.status)` (designs) in `js/store.js`.
+  Every dot, the sidebar badges (`RR.reelsPending`, `RR.designsPending`), the tab badge and the month pill must be computed from those, never from their own logic.
+  A count must always equal the number of red dots in its scope.
+- Reels in a week already sent (`locked`) are not waiting for anyone: no dot, not counted.
+- In "Mes", the faded days of the previous/next month show no dot, so the month's count equals the dots you can see.
+- The month pill "N por aprobar" is a button: it jumps to the next waiting reel, even in another month (`RR.nextWaiting`).
+- Wording is always **"Por aprobar"** (not "por revisar"). "Todo revisado" is the empty state.
+- Diseño › Por aprobar on desktop has **no count pill** on purpose: the tab badge already shows it (it was repeated four times). Phones keep the pill.
+
+## 2. The calendar ("Mes")
+
+- It does **not** start on the 1st of the month and it does not show every week of the month: it shows only the weeks that are in the client's plan
+  (`RR.WEEKS` from its first `start` date up to `RR.PLAN.end`). Days outside the plan are empty cells, not greyed numbers, so the calendar shows exactly what the plan covers.
+  The first month therefore starts on the first planned Monday (16 Nov in the demo data).
+- Weeks start on **Monday**. Days of the neighbouring month that share a planned week are shown faded and still work, because reviews are sent per week.
+- Days in the plan with no reel yet = "en producción" (clapperboard). A day inside a made week with no reel = "sin reel" (calendar-xmark). They mean different things, so each has its own tooltip.
+- Today (device clock) is a white date pill. "Hoy" (desktop top row) jumps to today's week/month, or to the nearest planned day when today is outside the plan.
+- The renewal card is pinned under the scrolling grid (not inside it); the grid has bottom padding so the last row never sits against it.
+
+## 3. Phone vs desktop
+
+- Two layouts only: under 900px = phone, 900px and up = desktop (`RR.DESKTOP_MIN` in `js/ui.js` must match the `@media (min-width: 900px)` rules in `css/theme.css`).
+- When a request says "desktop only", put the visual change inside the 900px media query (or behind `RR.useDesktop()`). Logic changes (what counts, when a dot clears, wording) apply to both.
+
+## 4. Components and libraries
+
+- **Reuse before building**: use the shared pieces in `js/ui.js` (`Button`, `IconButton`, `Dialog`, sheets, toast, `RR.PendingDot`, `RR.PanelEmpty`, `RR.StatusGlyph`) instead of writing a one-off copy.
+- **shadcn/ui, Radix, etc. cannot be dropped in here.** This is a no-build project (React + htm from CDNs, a pre-built `css/tailwind.css`); shadcn needs a bundler and
+  Tailwind classes that aren't in the pre-built file. Tooltips are native `title` attributes (plus `aria-label`) for that reason. If the project ever moves to a real build
+  (Vite/Next + Tailwind), switch to shadcn then: Tooltip, Dialog, Sheet, Button and Tabs map directly to what is hand-built here.
+- New styles go in `css/theme.css`, not as new Tailwind classes (see `AGENTS.md`).
+
+## 5. Buttons
+
+- "Aprobar reel" / "Aprobar diseño" on desktop have a fixed width (`.rr-approve-desk`), not full width.
+- A disabled filled button (`Enviar cambio`, `Guardar`) is flat gray with readable text, not the green at low opacity (`.rr-btn-fill:disabled`).
+
+## 6. Placeholder data to edit
+
+- `RR.WEEKS[].cutoff`, `RR.WEEKS[].delivery` (expected delivery of a week still in production; leave it out if unknown), `RR.PLAN.end`, `RR.RENEW`: placeholder values.
+- Progress is saved in `localStorage`; after changing seed data use "Reiniciar prototipo".
+- Every iteration raises `RR.VERSION` by 0.1 (`js/data.js`).

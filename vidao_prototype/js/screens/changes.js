@@ -416,8 +416,7 @@
     // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
     const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
-    // Playing here also counts toward the 3 seconds that clear the "new" dot
-    const watch = RR.useWatchTimer(!video.seen && !video.locked, () => dispatch({ type: 'MARK_SEEN', key }));
+    // CHANGED (v3.11): playing no longer clears the red dot (see RR.needsDecision)
 
     const preview = (asset) => {
       if (RR.audio.current === asset.id) { RR.audio.stop(); return; }
@@ -759,7 +758,7 @@
           <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
             class=${cx('h-full w-full object-cover', useCanvas && 'rr-video-hidden')}
             onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startTime) e.target.currentTime = startTime; }}
-            onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }}
+            onTimeUpdate=${(e) => { setT(e.target.currentTime); }}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
           ${/* NEW (v1.9): canvas copy of the reel in Samsung Internet (see the note in js/ui.js) */''}
           ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit="cover" onFallback=${() => setUseCanvas(false)} />`}

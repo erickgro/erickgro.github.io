@@ -228,7 +228,7 @@
     if (desk) {
       if (d.status === 'discarded' || d.status === 'approved' || n > 0) return null;
       return wrap(html`
-        <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-0 flex-1">
+        <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
           <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar diseño'}
         <//>
         <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
@@ -293,12 +293,8 @@
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }, [index]);
 
-    // A design counts as "seen" (red dot gone) after it has been on screen for 1.5 seconds
-    useEffect(() => {
-      setApproving(false); setReasonSheet(false);
-      const t = setTimeout(() => dispatch({ type: 'D_SEEN', id: d.id }), 1500);
-      return () => clearTimeout(t);
-    }, [d.id]);
+    // CHANGED (v3.11): being on screen no longer clears the red dot (was "seen" after 1.5 s); it clears when the user decides
+    useEffect(() => { setApproving(false); setReasonSheet(false); }, [d.id]);
 
     const go = (i) => { setZoomed(false); setIndex(i); };
     // Next design still to review after position i (wraps around), or -1
@@ -354,10 +350,10 @@
       return html`<div class="flex min-h-0 flex-1">
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
           ${/* CHANGED (v3.4): the status badge sits on its own row above the thumbnails, and the page has side margins (the dark stage is an inset card) */''}
-          <div class="shrink-0 px-6 pb-1 pt-5">
-            <span class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium">
-              ${todo ? `${todo} por revisar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}</span>
-          </div>
+          ${/* CHANGED (v3.11): the gray "N por revisar" pill is gone (the tab badge already shows the count); "Todo revisado" stays for when nothing is left */''}
+          ${todo === 0 ? html`<div class="shrink-0 px-6 pb-1 pt-5">
+            <span class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span>
+          </div>` : html`<div class="shrink-0 pt-3"></div>`}
           <div class="shrink-0 px-[18px] pb-2">
             <div ref=${stripRef} class="rr-thin-scroll flex min-w-0 gap-2 overflow-x-auto" style=${{ padding: '6px 6px 10px' }}>
               ${list.map((x, i) => {
@@ -370,7 +366,7 @@
                       <img src=${RR.src(dd.img)} alt="" draggable="false" class=${cx('h-full w-full object-cover', dd.status === 'discarded' && 'opacity-35 grayscale')} />
                     </div>
                     ${icon && html`<${RR.StatusGlyph} ...${icon} />`}
-                    ${dd.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+                    ${RR.isPending(dd.status) && html`<${RR.PendingDot} />`}
                   </div>
                 </button>`;
               })}
@@ -661,7 +657,7 @@
             class=${cx('absolute inset-0 h-full w-full object-cover', !loaded && 'opacity-0', status === 'discarded' && 'opacity-35 grayscale')} />
         </div>
         ${icon && html`<${RR.StatusGlyph} ...${icon} />`}
-        ${status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+        ${RR.isPending(status) && html`<${RR.PendingDot} />`}
       </div>
       <span class="mt-1.5 w-full truncate text-[13px] leading-tight">${d.name}</span>
     </button>`;
@@ -801,13 +797,13 @@
       const done = all.filter((d) => !RR.isPending(d.status));
       const tiles = (list) => grid(list.map((d) => html`<${Tile} key=${d.id} d=${d} status=${d.status} onClick=${() => setReview(d.id)} />`));
       /* CHANGED (v2.2): the count is a pill like the reels' "1 de 6 reels aprobados" (was the text "Para revisar (N)").
-         It says what's left ("3 por revisar"), not "N of N", because designs have no batch to finish and send.
+         It says what's left ("3 por aprobar"), not "N of N", because designs have no batch to finish and send.
          When nothing is left it turns into "Todo revisado" (replaces the big empty state). It isn't tappable: unlike
          the reels pill, there is no summary sheet behind it. */
       body = html`<div class="pb-8 pt-3">
         <div class="px-4 pb-3">
           <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium">
-            ${todo.length ? `${todo.length} por revisar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}
+            ${todo.length ? `${todo.length} por aprobar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}
           </span>
           ${!todo.length && html`<p class="mt-2 text-[14px] leading-relaxed text-muted">${RR.DESIGN_WORDS.allDoneBody}</p>`}
         </div>

@@ -31,6 +31,11 @@
     </div>`;
   }
 
+  /* NEW (v3.12): "Hoy" button of the desktop top row (Semana and Mes) */
+  function HoyButton({ onClick }) {
+    return html`<button type="button" onClick=${onClick} title="Ir a hoy" aria-label="Hoy" class="rr-hoy inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium hover:bg-surface-2"><${Icon} name="calendar-day" variant="regular" class="rr-hoy-icon text-[12px]" /><span class="rr-hoy-text">Hoy</span></button>`;
+  }
+
   /* ---------- Status badge + week navigation ---------- */
   function WeekRow({ state, dispatch, onSummary, desk = false, onView }) {
     const week = RR.WEEKS[state.weekIdx];
@@ -55,7 +60,9 @@
         <${IconButton} icon="chevron-right" label="Semana siguiente" disabled=${state.weekIdx === RR.WEEKS.length - 1} onClick=${() => go(1)} class="disabled:opacity-30" />
       </div>`;
     // NEW (v3.0): desktop = one row: toggle left, week arrows centre, status pill right
-    if (desk) return html`<div class="rr-desk-bar"><${ViewToggle} view="semana" onView=${onView} />${nav}${pill}</div>`;
+    // NEW (v3.12): "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
+    const today = html`<${HoyButton} onClick=${() => { const p = RR.todayPos(); dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day }); }} />`;
+    if (desk) return html`<div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view="semana" onView=${onView} />${today}</div>${nav}${pill}</div>`;
     return html`<div class="flex items-center justify-between px-4 py-1.5">${pill}${nav}</div>`;
   }
 
@@ -124,6 +131,7 @@
     discarded: { glyph: 'discarded' },   // CHANGED: back to the gray trash can ('redo' shapes above are no longer used)
     locked: { glyph: 'locked' },
   };
+  const GLYPH_LABEL = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Descartado', locked: 'Enviado al equipo', pending: 'Por aprobar' };   // NEW (v3.11)
   function StatusGlyph({ glyph }) {
     const shapes = GLYPHS[glyph];
     const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -134,8 +142,10 @@
       key: 'i' + i, ...s.a, ...round,
       fill: s.m === 'fill' ? s.c : 'none', stroke: s.m === 'fill' ? 'none' : s.c, strokeWidth: s.w }));
     // Inside the thumbnail, top-right corner (4px from the top and right edges)
-    return html`<span class="pointer-events-none absolute right-1 top-1 h-4 w-4">
-      <svg viewBox="0 0 24 24" class="h-4 w-4 overflow-visible" aria-hidden="true">${border}${icon}</svg>
+    // CHANGED (v3.11): tooltip + accessible label (GLYPH_LABEL); size class rr-glyph (bigger on desktop, css/theme.css)
+    const label = GLYPH_LABEL[glyph];
+    return html`<span class="rr-glyph absolute right-1 top-1 h-4 w-4" title=${label} role="img" aria-label=${label}>
+      <svg viewBox="0 0 24 24" class="h-full w-full overflow-visible" aria-hidden="true">${border}${icon}</svg>
     </span>`;
   }
   RR.StatusGlyph = StatusGlyph;   // NEW (v2.0): also used on the "Por aprobar" thumbnails in Diseño (js/screens/design.js)
@@ -148,7 +158,7 @@
     const [loaded, setLoaded] = useState(false);
     const showImg = src && !failed;
     return html`<div class="absolute inset-0 overflow-hidden rounded-lg">
-      ${(!showImg || !loaded) && html`<div class=${cx('absolute inset-0 flex items-center justify-center rounded-lg border bg-surface/60 text-muted/60', src ? 'border-border' : 'border-dashed border-border')}>
+      ${(!showImg || !loaded) && html`<div title=${!src ? (emptyIcon === 'clapperboard' ? 'En producción: este reel todavía se está creando' : 'Sin reel programado este día') : undefined} class=${cx('absolute inset-0 flex items-center justify-center rounded-lg border bg-surface/60 text-muted/60', src ? 'border-border' : 'border-dashed border-border')}>
         <${Icon} name=${src ? 'film' : emptyIcon} variant=${src ? 'solid' : emptyIcon === 'clapperboard' ? 'solid' : 'regular'} class="text-[13px]" /></div>`}
       ${showImg && html`<img src=${RR.src(src)} alt="" draggable="false" onLoad=${() => setLoaded(true)} onError=${() => setFailed(true)}
         class=${cx('absolute inset-0 h-full w-full object-cover', !loaded && 'opacity-0', dim && 'opacity-35 grayscale')} />`}
@@ -172,9 +182,9 @@
             ${icon && html`<${StatusGlyph} ...${icon} />`}
             ${/* "new" dot: centred on the thumbnail's rounded top-right corner (its centre sits on the curve, 2.5px in from each edge) */''}
             ${/* CHANGED (v1.6): the border around the dot is 3px (was 2px), in the background colour */''}
-            ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+            ${RR.needsDecision(v) && html`<${RR.PendingDot} />`}
           </div>
-          <span class=${cx('text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground' : 'text-muted')}>
+          <span class=${cx('rr-date text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground is-on' : 'text-muted', RR.isToday(RR.weekDate(state.weekIdx, day)) && 'rr-today')} title=${RR.isToday(RR.weekDate(state.weekIdx, day)) ? 'Hoy' : undefined}>
             ${RR.DAY_SHORT[day]} ${week.dates[day]}</span>
         </button>`;
       })}
@@ -206,6 +216,16 @@
   /* NEW (v2.5): what a calendar day is. week = a day of RR.WEEKS (tappable) · soon = in the plan, reels not made yet ·
      over = after the plan ends · none = before the first week. CHANGED (v2.6): over and none show nothing at all */
   const dayKind = (dt) => (PLAN[dayKey(dt)] ? 'week' : dt > PLAN_END ? 'over' : dt > LAST_WEEK_END ? 'soon' : 'none');
+  /* NEW (v3.12): today, from the device clock. RR.todayPos -> { weekIdx, day, inPlan } of today, or of the nearest planned day when
+     today is before the first week / after the last one (so "Hoy" always lands somewhere). RR.isToday marks the highlighted date. */
+  RR.isToday = (dt) => dayKey(dt) === dayKey(new Date());
+  RR.todayPos = () => {
+    const now = new Date(); const t = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const exact = PLAN[dayKey(t)];
+    if (exact) return { ...exact, inPlan: true };
+    const first = RR.weekDate(0, 0);
+    return t < first ? { weekIdx: 0, day: 0, inPlan: false } : { weekIdx: RR.WEEKS.length - 1, day: 6, inPlan: false };
+  };
   RR.monthOf = (weekIdx, day) => monthNum(RR.weekDate(weekIdx, day));
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -253,18 +273,25 @@
       const p = PLAN[dayKey(dt)];
       if (!p || RR.WEEKS[p.weekIdx].videos[p.day] == null) return;
       total++;
-      if (!state.weeks[RR.WEEKS[p.weekIdx].id].submitted && RR.isPending(RR.getVideo(state, p.weekIdx, p.day).status)) pending++;
+      if (RR.needsDecision(RR.getVideo(state, p.weekIdx, p.day))) pending++;   // CHANGED (v3.11): same definition as the dots
     });
     // CHANGED (v2.5): months with reels still being made say so; months past the plan say there's no plan
     const inProduction = inMonthCells.some((dt) => dayKind(dt) === 'soon' || (PLAN[dayKey(dt)] && RR.WEEKS[PLAN[dayKey(dt)].weekIdx].videos.every((n) => n == null)));
     let badge;
-    if (total) badge = pending ? `${pending} ${pending === 1 ? 'reel' : 'reels'} por revisar` : 'Todo revisado';
+    if (total) badge = pending ? `${pending} por aprobar` : 'Todo revisado';   // CHANGED (v3.11): "Por aprobar" everywhere
     else if (inProduction) badge = 'En producción';
     else badge = 'Sin reels este mes';
-    return badge;
+    return { text: badge, count: pending };   // CHANGED (v3.11): + count (the pill jumps to the next reel waiting when count > 0)
   }
 
-  function MonthView({ state, month, onMonth, onPick, onSoon, desk = false }) {
+  /* NEW (v3.11): the month pill. With reels waiting ("4 por aprobar") it is a button that jumps to the next one, even in another month. */
+  function monthPill(badge, onJump, cls) {
+    if (!badge.count) return html`<span class=${cls}>${badge.text}</span>`;
+    return html`<button type="button" onClick=${onJump} title="Ir al siguiente reel por aprobar" aria-label=${`${badge.text}. Ir al siguiente`}
+      class=${cx(cls, 'rr-pill-link')}>${badge.text}</button>`;
+  }
+
+  function MonthView({ state, month, onMonth, onPick, onSoon, onJump, desk = false }) {
     const y = Math.floor(month / 12); const m = month % 12;
     const first = new Date(y, m, 1);
     const offset = (first.getDay() + 6) % 7;                         // Monday = 0
@@ -277,15 +304,15 @@
       const kind = dayKind(dt);
       const inMonth = dt.getMonth() === m;
       const label = `${RR.DAY_LONG[(dt.getDay() + 6) % 7]} ${dt.getDate()} de ${RR.MONTH_LONG[dt.getMonth()]}`;
-      const num = (cls) => html`<span class=${cx('text-[12px] leading-none', cls)}>${dt.getDate()}</span>`;
+      const num = (cls) => html`<span class=${cx('rr-date text-[12px] leading-none', cls, RR.isToday(dt) && 'rr-today')} title=${RR.isToday(dt) ? 'Hoy' : undefined}>${dt.getDate()}</span>`;
       // CHANGED (v2.6): a day outside the plan (before it started or after it ends) is an empty cell, not even its number,
       // so the calendar shows exactly what the plan covers. Weeks with no day in the plan are left out (see rows below).
       if (kind === 'over' || kind === 'none') return html`<div key=${dayKey(dt)} aria-hidden="true"></div>`;
       if (kind === 'soon') {
         // NEW (v2.5): a day of the plan whose reel isn't made yet: the clapperboard (as in a week whose reels aren't
         // ready), and a short message when tapped
-        return html`<button key=${dayKey(dt)} type="button" onClick=${onSoon} aria-label=${`${label}, en producción`}
-          class=${cx('flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
+        return html`<button key=${dayKey(dt)} type="button" onClick=${onSoon} aria-label=${`${label}, en producción`} title="En producción: este reel todavía se está creando"
+          class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
           ${num('text-muted')}
           <div class="relative w-full aspect-[3/4] flex items-center justify-center rounded-lg border border-dashed border-border bg-surface/60 text-muted/60">
             <${Icon} name="clapperboard" class="text-[13px]" />
@@ -301,12 +328,13 @@
       if (v.locked && v.status === 'changes') icon = STATUS_ICON.locked;
       const weekEmpty = week.videos.every((n) => n == null);
       return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
-        aria-label=${label} aria-current=${selected} class=${cx('flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
+        aria-label=${label} aria-current=${selected} class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
         ${num(selected ? 'font-semibold text-foreground' : 'text-muted')}
         <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')}>
           <${Thumb} src=${vnum != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
           ${icon && html`<${StatusGlyph} ...${icon} />`}
-          ${v.status === 'new' && html`<span class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--background))' }} aria-label="Nuevo"></span>`}
+          ${/* CHANGED (v3.11): faded days of the next / previous month show no dot, so the month count equals the dots in the month */''}
+          ${inMonth && RR.needsDecision(v) && html`<${RR.PendingDot} />`}
         </div>
       </button>`;
     };
@@ -315,7 +343,7 @@
     return html`<div class="flex min-h-0 flex-1 flex-col">
       ${/* CHANGED (v3.1): on desktop this row lives in the shared top row (MonthBar), so it doesn't move between Semana and Mes */''}
       ${!desk && html`<div class="flex items-center justify-between gap-2 px-4 py-1.5">
-        <span class="inline-flex h-8 min-w-0 items-center truncate whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium">${badge}</span>
+        ${monthPill(badge, onJump, 'inline-flex h-8 min-w-0 items-center truncate whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium')}
         ${monthNav(month, onMonth)}
       </div>`}
       ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
@@ -323,7 +351,7 @@
         ${/* CHANGED (v3.4): desktop has room for "Lun, Mar, Mié…" (RR.DAY_SHORT); the phone keeps the single letters */''}
         ${(desk ? RR.DAY_SHORT : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
       </div>
-      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
+      <div class="rr-month-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
         <div key=${month} class="flex flex-col gap-1 fade-in">
           ${Array.from({ length: rows }, (_, r) => {
             const row = cells.slice(r * 7, r * 7 + 7);
@@ -431,7 +459,7 @@
       </div>`;
   }
 
-  function Player({ video, videoRef, autoPlay, onSeen, actions = null }) {
+  function Player({ video, videoRef, autoPlay, actions = null }) {
     const ref = useRef(null);
     const boxRef = useRef(null);   // NEW (v1.9): the reel's frame, used for fullscreen in canvas mode
     /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
@@ -445,8 +473,7 @@
     const prefs = RR.playerPrefs;
     const [muted, setMuted] = useState(prefs.muted);   // starts the way the viewer last left it
     const setRef = (el) => { ref.current = el; if (videoRef) videoRef.current = el; RR.lockVideo(el); if (el) el.muted = prefs.muted || RR.previewMuted; };   // CHANGED (v3.1): this runs on every render, so it must also respect a music preview (RR.previewMuted)
-    // The "new" dot goes away only after 3 seconds of real playback
-    const watch = RR.useWatchTimer(!video.seen && !video.locked, onSeen);
+    // CHANGED (v3.11): watching no longer clears the red dot (it clears only when the user decides); the 3-second watch timer is gone
 
     // After sliding to a new reel, start playing it ~500ms later
     // CHANGED (Round 13): never on arrival. A reel only starts by itself once the person has tapped something
@@ -488,7 +515,7 @@
             onSuspend=${(e) => { if (e.target.readyState < 3) setBuffering(false); }}
             onCanPlayThrough=${() => RR.videoCache.release()}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
-            onTimeUpdate=${(e) => { setT(e.target.currentTime); watch(e.target); }} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
+            onTimeUpdate=${(e) => { setT(e.target.currentTime); }} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
           ${useCanvas && html`<${RR.ReelCanvas} videoRef=${ref} poster=${RR.src(video.media.poster)} fit="contain" onFallback=${() => setUseCanvas(false)} />`}
           ${buffering && html`<span role="status" aria-label="Cargando reel" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
             class="pointer-events-none absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70">
@@ -789,6 +816,19 @@
       dispatch({ type: 'SET_VIEW', view: 'semana' });
       setFromMonth(true);
     };
+    // NEW (v3.11): the month pill ("4 por aprobar"): select the next reel waiting for the user, in any month (the calendar follows it)
+    const jumpWaiting = () => {
+      const n = RR.nextWaiting(stateRef.current, state.weekIdx, state.day);
+      if (!n) return;
+      setMonth(RR.monthOf(n.weekIdx, n.day));
+      dispatch({ type: 'SET_WEEK', weekIdx: n.weekIdx, day: n.day });
+    };
+    // NEW (v3.12): "Hoy" in Mes: show today's month and select today's day (or the nearest planned one)
+    const goToday = () => {
+      const p = RR.todayPos();
+      setMonth(Math.min(Math.max(RR.monthOf(p.weekIdx, p.day), FIRST_MONTH), LAST_MONTH));
+      dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day });
+    };
     // NEW (v3.9): "Pedir cambios" in the month preview: go to "Semana" on this reel, grow the picture into place, open the text box
     const askChanges = (from) => {
       RR.flip = from;
@@ -892,7 +932,7 @@
 
     let body;
     if (state.view === 'mes') {
-      body = html`<${MonthView} desk=${desk} state=${state} month=${month} onMonth=${setMonth} onPick=${pickDay}
+      body = html`<${MonthView} desk=${desk} state=${state} month=${month} onMonth=${setMonth} onPick=${pickDay} onJump=${jumpWaiting}
         onSoon=${() => showToast({ icon: 'clapperboard', text: RR.RENEW.soonToast })} />`;   // CHANGED (v2.4): was a "muy pronto" placeholder
     } else if (!stats.total) {
       body = html`<${EmptyState} icon="clapperboard" title="Reels en producción" body="Los reels de esta semana todavía se están creando. Te avisaremos cuando estén listos para revisar." />`;
@@ -910,7 +950,7 @@
           onNext=${onNext} />`;
       body = html`
         <${Player} key=${video.key} video=${video} videoRef=${videoRef} autoPlay=${navigated.current}
-          onSeen=${() => dispatch({ type: 'MARK_SEEN', key: video.key })} actions=${desk ? bar : null} />
+          actions=${desk ? bar : null} />
         ${!desk && bar}`;
     }
 
@@ -926,12 +966,17 @@
       // CHANGED (v3.9): "Mes": the panel previews the highlighted day's reel (always the same one as the highlighted tile)
       if (state.view === 'mes') {
         inner = !stats.total || !pv.key
-          ? html`<${RR.PanelEmpty} icon=${!stats.total ? 'clapperboard' : 'calendar-xmark'} title=${!stats.total ? 'Reels en producción' : 'Sin reel este día'} />`
+          ? (!stats.total ? html`<${RR.PanelEmpty} icon="clapperboard" title=${RR.IDLE.producing(RR.MONTH_LONG[RR.weekDate(state.weekIdx, state.day).getMonth()])}
+              body=${week.delivery ? RR.IDLE.deliveryKnown(week.delivery) : RR.IDLE.deliveryUnknown} />`
+            : html`<${RR.PanelEmpty} icon="calendar-xmark" title="Sin reel este día" body=${RR.IDLE.pick} />`)
           : html`<${RR.MonthPreview} key=${pv.key} video=${pv} onAsk=${askChanges}
               onApprove=${() => { dispatch({ type: 'APPROVE', key: pv.key }); showToast({ icon: 'check', text: `Reel ${dayName(pv.day)} aprobado`, action: 'Deshacer', onAction: () => dispatch({ type: 'UNAPPROVE', key: pv.key }) }); }}
               onUndoApprove=${undoOk} onRestore=${() => dispatch({ type: 'RESTORE', key: pv.key })} />`;
-      } else if (!pv) inner = html`<${RR.PanelEmpty} icon="hand-pointer" title="Selecciona un reel" body="Elige un día del calendario para pedir cambios." />`;
-      else if (!pv.key) inner = html`<${RR.PanelEmpty} icon="calendar-xmark" title="Sin reel este día" />`;
+      } else if (!pv) inner = html`<${RR.PanelEmpty} icon="hand-pointer" title="Selecciona un reel" body=${RR.IDLE.pick} />`;
+      else if (!pv.key) inner = !stats.total
+        ? html`<${RR.PanelEmpty} icon="clapperboard" title=${RR.IDLE.producing(RR.MONTH_LONG[RR.weekDate(state.weekIdx, state.day).getMonth()])}
+            body=${week.delivery ? RR.IDLE.deliveryKnown(week.delivery) : RR.IDLE.deliveryUnknown} />`
+        : html`<${RR.PanelEmpty} icon="calendar-xmark" title="Sin reel este día" body=${RR.IDLE.pick} />`;
       else if (pv.status === 'discarded') inner = html`<${RR.RedoPanel} key=${pv.key + (pv.redoReason || '')} meta=${pv} reason=${pv.redoReason} editable=${!pv.locked} noun="reel"
         onUndo=${pv.locked ? null : () => dispatch({ type: 'RESTORE', key: pv.key })}
         onSave=${(val) => dispatch({ type: 'DISCARD', key: pv.key, reason: val })} />`;
@@ -955,8 +1000,8 @@
       ${desk
         ? (state.view === 'semana'
           ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`
-          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><${ViewToggle} view=${state.view} onView=${setView} />${monthNav(month, setMonth)}
-            <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium">${monthBadge(state, month)}</span></div>`)
+          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth)}
+            ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>`)
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
       ${state.view === 'semana' && html`
         ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`}

@@ -24,6 +24,7 @@ Static HTML/JS/CSS prototype with no build step (React 18, htm, Font Awesome, an
 | `js/screens/summary.js` | Screen 3: batch summary and final submission |
 | `assets/` | Videos, posters, audio, character images, design images, script |
 | `samsung-test.html` | Standalone test page for the Samsung Internet Video Assistant workaround |
+| `DECISIONS.md` | Product rules and the reasons behind them (notification logic, calendar, components) |
 | `AGENTS.md` / `CLAUDE.md` | Technical constraints and workarounds for AI coding assistants |
 
 ## Good to know

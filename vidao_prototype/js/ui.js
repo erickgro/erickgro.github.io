@@ -312,6 +312,12 @@
   };
 
   /* Round icon-only button (44px touch target) */
+  /* NEW (v3.11): the red "Por aprobar" dot on a tile or thumbnail (the parent must be position: relative). Size and ring: .rr-dot in css/theme.css
+     (bigger on desktop). Has a tooltip and an accessible label (C12). */
+  RR.PendingDot = function PendingDot() {
+    return html`<span class="rr-dot rr-notify" role="img" title="Por aprobar" aria-label="Por aprobar"></span>`;
+  };
+
   RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', ...rest }) {
     return html`<button type="button" aria-label=${label} ...${rest}
       class=${RR.cx('inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>

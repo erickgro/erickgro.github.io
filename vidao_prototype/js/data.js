@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v3.10';   // CHANGED (v3.10): month preview uses the Semana player controls; picking a day in Mes no longer re-animates the calendar. CHANGED (v3.9): desktop: Mes shows a reel preview in the side panel (Pedir cambios goes to Semana with the text box open), date + status chip above the review panel, sidebar header without the film icon and the menu button folds the sidebar. CHANGED (v3.8): desktop: Aprobar + trash back under the picture (statuses stay in the panel), sidebar header fix, Back-key fix when opening Editar / Responder. CHANGED (v3.7): desktop 900-1099px: the sidebar is an icon rail that opens over the content. CHANGED (v3.6): desktop: the status and its buttons (Aprobar, trash, Deshacer) moved from under the picture into the side panel; green tint for approved, trash for redo. CHANGED (v3.5): desktop round 4 (day strip scales with screen height, dark stage on reels, arrows on the Diseño detail page). CHANGED (v3.4): desktop review polish round 3 (no "arriba" in hints, no timeline bubbles, Diseño detail as a page). CHANGED (v3.3): sticky composer + Tus cambios drawer, inline Por aprobar. CHANGED (v3.2): desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout). CHANGED (v3.1): desktop polish (steady layout, resizable panel). CHANGED (v3.0): responsive update (desktop layout). v2.0 added the "Diseño" section
+RR.VERSION = 'v3.12';   // CHANGED (v3.12): idle / in-production panel texts (+ expected delivery), today highlight + "Hoy" button (desktop), tooltips for empty days, readable disabled "Enviar cambio", month tiles 1px margin + bottom padding, fixed-width Aprobar buttons (desktop), new DECISIONS.md. CHANGED (v3.11): status cues: red dot and red counts mean "Por aprobar" and clear only when the user decides (no more 3 s / 1.5 s "seen" timers), one count definition everywhere (RR.needsDecision), month pill "N por aprobar" jumps to the next reel waiting, Diseño: no gray count pill on desktop, strip thumbnails keep their dot, tooltips on status icons; desktop: bigger dot, icons and dates. CHANGED (v3.10): month preview uses the Semana player controls; picking a day in Mes no longer re-animates the calendar. CHANGED (v3.9): desktop: Mes shows a reel preview in the side panel (Pedir cambios goes to Semana with the text box open), date + status chip above the review panel, sidebar header without the film icon and the menu button folds the sidebar. CHANGED (v3.8): desktop: Aprobar + trash back under the picture (statuses stay in the panel), sidebar header fix, Back-key fix when opening Editar / Responder. CHANGED (v3.7): desktop 900-1099px: the sidebar is an icon rail that opens over the content. CHANGED (v3.6): desktop: the status and its buttons (Aprobar, trash, Deshacer) moved from under the picture into the side panel; green tint for approved, trash for redo. CHANGED (v3.5): desktop round 4 (day strip scales with screen height, dark stage on reels, arrows on the Diseño detail page). CHANGED (v3.4): desktop review polish round 3 (no "arriba" in hints, no timeline bubbles, Diseño detail as a page). CHANGED (v3.3): sticky composer + Tus cambios drawer, inline Por aprobar. CHANGED (v3.2): desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout). CHANGED (v3.1): desktop polish (steady layout, resizable panel). CHANGED (v3.0): responsive update (desktop layout). v2.0 added the "Diseño" section
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -36,7 +36,7 @@ RR.WEEKS = [
   { id: 'w47', start: '2026-11-16', label: '16 a 22 nov', dates: [16, 17, 18, 19, 20, 21, 22], videos: [3, 4, 5, 6, 1, 2, 4], submitted: true },
   /* "cutoff" (NEW) = until when the client can still change comments; shown on the summary sheet. Placeholder date: edit it. */
   { id: 'w48', start: '2026-11-23', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false, cutoff: 'el jueves 26 a las 6:00 pm' },
-  { id: 'w49', start: '2026-11-30', label: '30 nov a 6 dic', dates: [30, 1, 2, 3, 4, 5, 6], videos: [null, null, null, null, null, null, null], submitted: false },
+  { id: 'w49', start: '2026-11-30', label: '30 nov a 6 dic', dates: [30, 1, 2, 3, 4, 5, 6], videos: [null, null, null, null, null, null, null], submitted: false, delivery: '7 de diciembre' },   // NEW (v3.12): "delivery" = expected delivery of a week still in production (placeholder date: edit it; leave it out if unknown)
 ];
 /* NEW (v2.4): month names for the "Mes" calendar */
 RR.MONTH_LONG = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -49,6 +49,13 @@ RR.RENEW = {
   body: 'Renuévalo para seguir recibiendo reels.',
   button: 'Renovar',                                        // placeholder: does nothing yet
   soonToast: 'Este reel todavía se está creando',           // tapping a future day of the plan
+};
+/* NEW (v3.12): texts of the desktop side panel when there is nothing to review yet */
+RR.IDLE = {
+  pick: 'Elige un reel para revisarlo, aprobarlo o pedir cambios.',
+  producing: (month) => `Tus reels de ${month} están en producción`,
+  deliveryKnown: (date) => `Los esperamos para el ${date}. Te avisaremos cuando estén listos.`,
+  deliveryUnknown: 'Te avisaremos cuando estén listos para revisar.',
 };
 RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
 
