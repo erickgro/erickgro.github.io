@@ -402,8 +402,6 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-status.is-ok { background: rgb(var(--success) / .13); color: rgb(var(--success)); }
 .rr-prev-stage { flex: 1 1 0; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 0 16px; container-type: size; }
 .rr-prev-box { height: min(100cqh, calc(100cqw * 16 / 9)); aspect-ratio: 9 / 16; flex: none; }
-.rr-prev-full { position: absolute; right: 8px; bottom: 8px; height: 36px; padding: 0 12px; }
-.rr-prev-full:hover { background-color: rgba(0, 0, 0, .85); }
 .pt-3 { padding-top: .75rem; }
 /* the sidebar and desktop-only bits stay out of the phone layout */
 @media (max-width: 899px) { .rr-sidebar, .rr-side-slot { display: none; } }

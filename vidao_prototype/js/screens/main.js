@@ -410,6 +410,27 @@
   document.addEventListener('pointerdown', markActed, true);
   document.addEventListener('keydown', markActed, true);
 
+  /* CHANGED (v3.10): the scrubber / play / time / mute / expand row, shared by the main player and the month preview panel */
+  function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen }) {
+    return html`<div class=${desk ? 'rr-controls' : 'px-5 pb-2 pt-3'}>
+        <div class="relative">
+          ${/* CHANGED (v3.4): the comment bubbles above the timeline are gone (all breakpoints); comments keep their own time tag in the list */''}
+          <input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
+            aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />
+        </div>
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1">
+            <${IconButton} icon=${playing ? 'pause' : 'play'} label=${playing ? 'Pausar' : 'Reproducir'} onClick=${onToggle} class="-ml-3" />
+            <span class="font-mono text-[13px]">${RR.formatTime(t)}<span class="text-muted"> / ${RR.formatTime(dur)}</span></span>
+          </div>
+          <div class="flex items-center">
+            <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'} onClick=${onMute} />
+            <${IconButton} icon="expand" label="Pantalla completa" onClick=${onFullscreen} class="-mr-3" />
+          </div>
+        </div>
+      </div>`;
+  }
+
   function Player({ video, videoRef, autoPlay, onSeen, actions = null }) {
     const ref = useRef(null);
     const boxRef = useRef(null);   // NEW (v1.9): the reel's frame, used for fullscreen in canvas mode
@@ -476,24 +497,9 @@
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
         </div>`;
 
-    const controls = html`<div class=${desk ? 'rr-controls' : 'px-5 pb-2 pt-3'}>
-        <div class="relative">
-          ${/* CHANGED (v3.4): the comment bubbles above the timeline are gone (all breakpoints); comments keep their own time tag in the list */''}
-          <input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
-            aria-label="Posición del reel" onChange=${(e) => seek(parseFloat(e.target.value))} />
-        </div>
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1">
-            <${IconButton} icon=${playing ? 'pause' : 'play'} label=${playing ? 'Pausar' : 'Reproducir'} onClick=${toggle} class="-ml-3" />
-            <span class="font-mono text-[13px]">${RR.formatTime(t)}<span class="text-muted"> / ${RR.formatTime(dur)}</span></span>
-          </div>
-          <div class="flex items-center">
-            <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'}
-              onClick=${() => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; }} />
-            <${IconButton} icon="expand" label="Pantalla completa" onClick=${fullscreen} class="-mr-3" />
-          </div>
-        </div>
-      </div>`;
+    const controls = html`<${PlayerControls} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
+      onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
+      onMute=${() => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; }} />`;
 
     // NEW (v3.0): on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
     if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class="rr-reel-col">${picture}${controls}${actions}</div></div>`;
@@ -686,7 +692,12 @@
     const vRef = useRef(null);
     const boxRef = useRef(null);
     const [playing, setPlaying] = useState(false);
+    const [t, setT] = useState(0);
+    const [dur, setDur] = useState(0);
+    const [muted, setMuted] = useState(RR.playerPrefs.muted);
     const setRef = (el) => { vRef.current = el; RR.lockVideo(el); if (el) el.muted = RR.playerPrefs.muted; };
+    const seek = (x) => { if (vRef.current) { vRef.current.currentTime = x; setT(x); } };
+    const mute = () => { const m = !muted; RR.playerPrefs.muted = m; setMuted(m); if (vRef.current) vRef.current.muted = m; };
     const toggle = () => {
       const v = vRef.current; if (!v) return;
       if (v.paused) { v.muted = RR.playerPrefs.muted; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause();
@@ -720,15 +731,16 @@
       <div class="rr-prev-stage">
         <div ref=${boxRef} class="rr-prev-box rr-reel-box relative overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
           <video ref=${setRef} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
-            class="h-full w-full object-contain" onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}></video>
+            class="h-full w-full object-contain" onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
+            onTimeUpdate=${(e) => setT(e.target.currentTime)} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
           ${!playing && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
-          <button type="button" onClick=${(e) => { e.stopPropagation(); full(); }} aria-label="Pantalla completa"
-            class="rr-prev-full inline-flex items-center gap-2 rounded-full bg-black/70 text-[13px] font-medium text-white">
-            <${Icon} name="expand" class="text-[12px]" />Pantalla completa</button>
         </div>
       </div>
-      <div class="shrink-0 px-4 pb-5 pt-4">${actions}</div>
+      ${/* CHANGED (v3.10): same controls as the Semana player (scrubber, play, time, mute, expand) */''}
+      <div class="shrink-0 px-4"><${PlayerControls} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
+        onToggle=${toggle} onSeek=${seek} onMute=${mute} onFullscreen=${full} /></div>
+      <div class="shrink-0 px-4 pb-5 pt-2">${actions}</div>
     </aside>`;
   };
 
@@ -802,7 +814,9 @@
     const prevPos = useRef(pos);
     const navigated = useRef(false);
     let slide = '';
-    if (pos !== prevPos.current) { navigated.current = true; slide = pos > prevPos.current ? 'reel-from-right' : 'reel-from-left'; }
+    // CHANGED (v3.10): in "Mes" picking another day only moves the highlight: no slide, and the calendar is not rebuilt (see the key below)
+    if (pos !== prevPos.current && state.view === 'mes') navigated.current = true;
+    else if (pos !== prevPos.current) { navigated.current = true; slide = pos > prevPos.current ? 'reel-from-right' : 'reel-from-left'; }
     useEffect(() => { prevPos.current = pos; }, [pos]);
     // CHANGED (v2.4): switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
     const prevView = useRef(state.view);
@@ -948,7 +962,7 @@
         ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`}
         <${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} />`}
       <div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
-        <div key=${state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
+        <div key=${state.view === 'mes' ? 'mes' : state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
       </div>
       ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
       ${/* CHANGED (v1.11): the "Rehacer reel" button is white (variant inverse), not green: green means "approve / go". */''}
