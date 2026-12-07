@@ -513,3 +513,17 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* NEW (v3.17): red dot on the week / month arrows. Sits on the icon's upper right corner, not the 44px button's corner. */
 .rr-arrow-dot.rr-arrow-dot { right: 9px; top: 9px; width: 8px; height: 8px; box-shadow: 0 0 0 2px rgb(var(--background)); }
+
+/* NEW (v3.22): selected thumbnail (week strip + month): a thinner, softer ring than Tailwind's white ring-2 (was too heavy) */
+.rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 3.5px rgb(var(--foreground) / .6); }
+
+/* NEW (v3.22): what replaces the days after the plan's end in the week strip. CHANGED (v3.28): a boundary: a hairline on its left edge and, with 3+ columns, a quiet
+   text link. It spans the remaining columns and is as tall as the thumbnails: the grid row is thumbnail + 6px gap + 12px date, so the bottom margin (18px) removes the date line. */
+.rr-plan-over { align-self: stretch; margin-bottom: 18px; display: flex; align-items: center; justify-content: center; min-width: 0; border-left: 1px solid rgb(var(--border)); }
+.rr-plan-over-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; font-size: 13px; font-weight: 500; color: rgb(var(--muted)); white-space: nowrap; border-radius: 10px; transition: color .15s; }
+@media (hover: hover) { .rr-plan-over-link:hover { color: rgb(var(--foreground)); } }
+.rr-plan-over-link:active { color: rgb(var(--foreground)); }
+@media (min-width: 900px) { .rr-plan-over-link { font-size: 14px; } }
+
+/* NEW (v3.27): the green button of the "Renovación" page (tailwind.css is pre-built, so mt-6 is not guaranteed to exist) */
+.rr-renew-cta { margin-top: 24px; }

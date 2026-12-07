@@ -37,11 +37,15 @@
   }
 
   /* ---------- Status badge + week navigation ---------- */
-  function WeekRow({ state, dispatch, onSummary, desk = false, onView }) {
+  function WeekRow({ state, dispatch, onSummary, desk = false, onView, renewOpen = false, setRenewOpen }) {
     const week = RR.WEEKS[state.weekIdx];
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
+    const lastWeek = state.weekIdx === RR.WEEKS.length - 1;
     const go = (dir) => {
+      // NEW (v3.27): "next" on the last week opens the renewal page; "previous" on that page goes back to the last week
+      if (renewOpen) { if (dir < 0) setRenewOpen(false); return; }
+      if (dir > 0 && lastWeek) { setRenewOpen(true); return; }
       const weekIdx = state.weekIdx + dir;
       const w = RR.WEEKS[weekIdx];
       let day = w.videos.findIndex((v, d) => v != null && RR.isPending(RR.getVideo(state, weekIdx, d).status));
@@ -52,17 +56,17 @@
     if (!stats.total) badge = 'Sin reels esta semana';
     else if (submitted) badge = html`<${Icon} name="lock" class="mr-1.5 text-[11px]" />Revisión enviada`;
     else badge = `${stats.approved.length} de ${stats.total} reels aprobados`;
-    const pill = html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
+    const pill = renewOpen ? html`<span class="rr-status-spacer"></span>` : html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
         class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>`;
     const around = RR.pendingAround(state, state.weekIdx);   // NEW (v3.17)
     const nav = html`<div class="flex items-center">
-        <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0} onClick=${() => go(-1)} class="disabled:opacity-30" />
-        <span class="min-w-[92px] text-center text-[15px] font-semibold">${week.label}</span>
-        <${IconButton} icon="chevron-right" label="Semana siguiente" dot=${around.after} disabled=${state.weekIdx === RR.WEEKS.length - 1} onClick=${() => go(1)} class="disabled:opacity-30" />
+        <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0 && !renewOpen} onClick=${() => go(-1)} class="disabled:opacity-30" />
+        <span class="min-w-[92px] text-center text-[15px] font-semibold">${renewOpen ? RR.RENEW.pageLabel : week.label}</span>
+        <${IconButton} icon="chevron-right" label="Semana siguiente" dot=${renewOpen ? false : around.after} disabled=${renewOpen} onClick=${() => go(1)} class="disabled:opacity-30" />
       </div>`;
     // NEW (v3.0): desktop = one row: toggle left, week arrows centre, status pill right
     // NEW (v3.12): "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
-    const today = html`<${HoyButton} onClick=${() => { const p = RR.todayPos(); dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day }); }} />`;
+    const today = html`<${HoyButton} onClick=${() => { if (setRenewOpen) setRenewOpen(false); const p = RR.todayPos(); dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day }); }} />`;
     if (desk) return html`<div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view="semana" onView=${onView} />${today}</div>${nav}${pill}</div>`;
     return html`<div class="flex items-center justify-between px-4 py-1.5">${pill}${nav}</div>`;
   }
@@ -166,19 +170,34 @@
     </div>`;
   }
 
-  function DayStrip({ state, dispatch, desk = false }) {
+  function DayStrip({ state, dispatch, desk = false, onRenew }) {
     const week = RR.WEEKS[state.weekIdx];
     const weekEmpty = week.videos.every((v) => v == null);   // reels still in production: same icon as the empty screen
     return html`<div class=${desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1'}>
       ${week.videos.map((num, day) => {
         const v = RR.getVideo(state, state.weekIdx, day);
         const selected = state.day === day;
+        // NEW (v3.20): days after the plan's end are not "en producción": a faint empty slot, not selectable, with a tooltip.
+        // The last day of the plan carries a small "Fin del plan" marker.
+        const dt = RR.weekDate(state.weekIdx, day);
+        if (dt > PLAN_END) {
+          // CHANGED (v3.22): ALL the days after the plan's end are ONE block (1 to 6 columns wide) with the renewal prompt, not one slot per day.
+          // 3+ columns: message + button; 2: button; 1: icon button. The button does nothing yet (same placeholder as the card in Mes).
+          if (day > 0 && RR.weekDate(state.weekIdx, day - 1) > PLAN_END) return null;
+          // CHANGED (v3.28): the end of the plan is a BOUNDARY, not an object: a hairline after the last plan day, nothing else in the blank columns, and (3+ columns)
+          // a quiet text link "Renovar plan ›" that opens the Renovación page. With 1 or 2 columns only the hairline: the next arrow + the page cover renewal.
+          // The green button lives only on the Renovación page (v3.25-v3.27 had a dashed box with "Fin del plan" + a green button here: redundant).
+          const n = 7 - day;
+          return html`<div key=${day} class="rr-plan-over" style=${{ gridColumn: `span ${n}` }} title=${RR.RENEW.outside}>
+            ${n >= 3 && html`<button type="button" onClick=${onRenew} class="rr-plan-over-link">${RR.RENEW.link}<${Icon} name="chevron-right" class="text-[10px]" /></button>`}
+          </div>`;
+        }
         // CHANGED (v3.18): reels of a week already sent show no status icon (the week says "Revisión enviada"); a discarded one stays dimmed
         const icon = v.locked ? null : STATUS_ICON[v.status];
         return html`<button key=${day} type="button" onClick=${() => dispatch({ type: 'SET_DAY', day })}
           aria-label=${`${RR.DAY_LONG[day]} ${week.dates[day]}`} aria-current=${selected}
-          class="flex min-w-0 flex-col items-center gap-1.5">
-          <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected ? 'ring-2 ring-foreground ring-offset-2 ring-offset-background' : '')}>
+          class="relative flex min-w-0 flex-col items-center gap-1.5">
+          <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected && 'rr-sel-ring')}>
             <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             ${icon && html`<${StatusGlyph} ...${icon} />`}
             ${/* "new" dot: centred on the thumbnail's rounded top-right corner (its centre sits on the curve, 2.5px in from each edge) */''}
@@ -331,7 +350,7 @@
       return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
         aria-label=${label} aria-current=${selected} class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
         ${num(selected ? 'font-semibold text-foreground' : 'text-muted')}
-        <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')}>
+        <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected && 'rr-sel-ring')}>
           <${Thumb} src=${vnum != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
           ${icon && html`<${StatusGlyph} ...${icon} />`}
           ${/* CHANGED (v3.11): faded days of the next / previous month show no dot, so the month count equals the dots in the month */''}
@@ -538,12 +557,24 @@
   }
 
   /* ---------- Empty placeholders ---------- */
-  function EmptyState({ icon, title, body }) {
+  function EmptyState({ icon, title, body, children }) {
     return html`<div class="flex min-h-0 flex-1 flex-col items-center justify-center bg-player px-10 text-center">
       <span class="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-muted"><${Icon} name=${icon} class="text-xl" /></span>
       <h2 class="text-[17px] font-semibold">${title}</h2>
       <p class="mt-2 max-w-[30ch] text-[15px] leading-relaxed text-muted">${body}</p>
+      ${children}
     </div>`;
+  }
+
+  /* NEW (v3.27): the "Renovación" page: a virtual page after the LAST week of the plan (reached with the "next week" arrow on the last week or the
+     "Renovar" button in the strip). It has no days, no reel and no status: just the plan end and one green button (does nothing yet).
+     It always exists, so a plan that ends on a Sunday (no dashed block in the strip) can still be renewed. */
+  function RenewPage() {
+    const endTxt = `${PLAN_END.getDate()} de ${RR.MONTH_LONG[PLAN_END.getMonth()]}`;
+    const t = new Date(); const over = new Date(t.getFullYear(), t.getMonth(), t.getDate()) > PLAN_END;
+    return html`<${EmptyState} icon="calendar" title=${over ? RR.RENEW.endedTitle(endTxt) : RR.RENEW.title(endTxt)} body=${RR.RENEW.body}>
+      <button type="button" class="rr-renew-cta inline-flex h-11 items-center justify-center rounded-xl rr-btn-fill px-6 text-[15px] font-semibold">${RR.RENEW.button}</button>
+    <//>`;
   }
 
   /* ---------- Bottom bar (states A–E) ---------- */
@@ -804,6 +835,7 @@
     // NEW (v2.4): month shown in "Mes" (starts on the month of the selected day) and whether "Semana" was opened from it
     const [month, setMonth] = useState(() => RR.monthOf(state.weekIdx, state.day));
     const [fromMonth, setFromMonth] = useState(false);
+    const [renewOpen, setRenewOpen] = useState(false);   // NEW (v3.27): showing the "Renovación" page (after the last week); any other navigation closes it
     const setView = (view) => {
       setFromMonth(false);
       if (view === 'mes') setMonth(RR.monthOf(state.weekIdx, state.day));
@@ -840,6 +872,8 @@
     RR.useBack(fromMonth && state.view === 'semana', () => { setFromMonth(false); dispatch({ type: 'SET_VIEW', view: 'mes' }); });
     const stateRef = useRef(state);
     stateRef.current = state;
+    useEffect(() => { setRenewOpen(false); }, [state.weekIdx, state.day, state.view]);
+    RR.useBack(renewOpen, () => setRenewOpen(false));   // the phone's Back key returns to the last week
     const desk = RR.useDesktop();   // NEW (v3.0)
 
     const week = RR.WEEKS[state.weekIdx];
@@ -959,8 +993,12 @@
        approve / discard. It is ALWAYS on screen in "Reels" so the layout never jumps (v3.1). Per state:
        nothing logged -> "Pedir cambios" (Aprobar + trash stay under the picture); approved -> green check + Deshacer; redo -> trash + Deshacer;
        sent to the team -> read only. */
+    if (renewOpen && state.view === 'semana') body = html`<${RenewPage} />`;
     let panel = null;
-    if (desk) {
+    if (desk && renewOpen && state.view === 'semana') {
+      // NEW (v3.28): the side panel stays on screen on the Renovación page (v3.1: steady layout), otherwise the top bar (toggle, arrows) jumps
+      panel = html`<${RR.PanelWrap}><${RR.PanelEmpty} icon="clapperboard" title=${RR.RENEW.panelTitle} body=${RR.RENEW.panelBody} /><//>`;
+    } else if (desk) {
       const pv = video;
       const undoOk = () => dispatch({ type: 'UNAPPROVE', key: pv.key });
       let inner;
@@ -1000,13 +1038,13 @@
       ${/* NEW (v3.0): desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
       ${desk
         ? (state.view === 'semana'
-          ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`
+          ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`
           : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
             ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>`)
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
       ${state.view === 'semana' && html`
-        ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`}
-        <${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} />`}
+        ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`}
+        ${!renewOpen && html`<${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`}
       <div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
         <div key=${state.view === 'mes' ? 'mes' : state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
       </div>
