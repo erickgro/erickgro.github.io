@@ -54,10 +54,11 @@
     else badge = `${stats.approved.length} de ${stats.total} reels aprobados`;
     const pill = html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
         class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>`;
+    const around = RR.pendingAround(state, state.weekIdx);   // NEW (v3.17)
     const nav = html`<div class="flex items-center">
-        <${IconButton} icon="chevron-left" label="Semana anterior" disabled=${state.weekIdx === 0} onClick=${() => go(-1)} class="disabled:opacity-30" />
+        <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0} onClick=${() => go(-1)} class="disabled:opacity-30" />
         <span class="min-w-[92px] text-center text-[15px] font-semibold">${week.label}</span>
-        <${IconButton} icon="chevron-right" label="Semana siguiente" disabled=${state.weekIdx === RR.WEEKS.length - 1} onClick=${() => go(1)} class="disabled:opacity-30" />
+        <${IconButton} icon="chevron-right" label="Semana siguiente" dot=${around.after} disabled=${state.weekIdx === RR.WEEKS.length - 1} onClick=${() => go(1)} class="disabled:opacity-30" />
       </div>`;
     // NEW (v3.0): desktop = one row: toggle left, week arrows centre, status pill right
     // NEW (v3.12): "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
@@ -159,7 +160,7 @@
     const showImg = src && !failed;
     return html`<div class="absolute inset-0 overflow-hidden rounded-lg">
       ${(!showImg || !loaded) && html`<div title=${!src ? (emptyIcon === 'clapperboard' ? 'En producción: este reel todavía se está creando' : 'Sin reel programado este día') : undefined} class=${cx('absolute inset-0 flex items-center justify-center rounded-lg border bg-surface/60 text-muted/60', src ? 'border-border' : 'border-dashed border-border')}>
-        <${Icon} name=${src ? 'film' : emptyIcon} variant=${src ? 'solid' : emptyIcon === 'clapperboard' ? 'solid' : 'regular'} class="text-[13px]" /></div>`}
+        <${Icon} name=${src ? 'film' : emptyIcon} variant=${src ? 'solid' : emptyIcon === 'clapperboard' ? 'solid' : 'regular'} class="rr-empty-ic text-[13px]" /></div>`}
       ${showImg && html`<img src=${RR.src(src)} alt="" draggable="false" onLoad=${() => setLoaded(true)} onError=${() => setFailed(true)}
         class=${cx('absolute inset-0 h-full w-full object-cover', !loaded && 'opacity-0', dim && 'opacity-35 grayscale')} />`}
     </div>`;
@@ -252,11 +253,12 @@
   };
 
   /* NEW (v3.1): the month arrows + name (phone row and desktop top row) */
-  function monthNav(month, onMonth) {
+  function monthNav(month, onMonth, state) {
+    const around = RR.pendingAroundMonth(state, month);   // NEW (v3.17)
     return html`<div class="flex shrink-0 items-center">
-      <${IconButton} icon="chevron-left" label="Mes anterior" disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
+      <${IconButton} icon="chevron-left" label="Mes anterior" dot=${around.before} disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
       <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[month % 12])} ${Math.floor(month / 12)}</span>
-      <${IconButton} icon="chevron-right" label="Mes siguiente" disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
+      <${IconButton} icon="chevron-right" label="Mes siguiente" dot=${around.after} disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
     </div>`;
   }
 
@@ -315,7 +317,7 @@
           class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
           ${num('text-muted')}
           <div class="relative w-full aspect-[3/4] flex items-center justify-center rounded-lg border border-dashed border-border bg-surface/60 text-muted/60">
-            <${Icon} name="clapperboard" class="text-[13px]" />
+            <${Icon} name="clapperboard" class="rr-empty-ic text-[13px]" />
           </div>
         </button>`;
       }
@@ -344,7 +346,7 @@
       ${/* CHANGED (v3.1): on desktop this row lives in the shared top row (MonthBar), so it doesn't move between Semana and Mes */''}
       ${!desk && html`<div class="flex items-center justify-between gap-2 px-4 py-1.5">
         ${monthPill(badge, onJump, 'inline-flex h-8 min-w-0 items-center truncate whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium')}
-        ${monthNav(month, onMonth)}
+        ${monthNav(month, onMonth, state)}
       </div>`}
       ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
       <div class="grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
@@ -1000,7 +1002,7 @@
       ${desk
         ? (state.view === 'semana'
           ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} />`
-          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth)}
+          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
             ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>`)
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
       ${state.view === 'semana' && html`

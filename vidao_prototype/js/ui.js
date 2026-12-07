@@ -318,10 +318,12 @@
     return html`<span class="rr-dot rr-notify" role="img" title="Por aprobar" aria-label="Por aprobar"></span>`;
   };
 
-  RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', ...rest }) {
-    return html`<button type="button" aria-label=${label} ...${rest}
-      class=${RR.cx('inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>
+  RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', dot = false, ...rest }) {
+    // NEW (v3.17): dot = red "Por aprobar" dot on the corner (arrows that lead to reels waiting for a decision)
+    return html`<button type="button" aria-label=${dot ? `${label} (hay reels por aprobar)` : label} ...${rest}
+      class=${RR.cx(dot && 'relative', 'inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>
       <${Icon} name=${icon} variant=${variant} class="text-[17px]" />
+      ${dot && html`<span class="rr-dot rr-arrow-dot rr-notify" aria-hidden="true"></span>`}
     </button>`;
   };
 

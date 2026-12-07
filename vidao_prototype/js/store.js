@@ -57,7 +57,8 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       // CHANGED (v2.0): progress saved by v1.x has no "Diseño" state yet: add it, keep the reels progress
-      if (raw) { const s = JSON.parse(raw); return { section: 'reels', ...s, designs: { ...buildDesigns(), ...(s.designs || {}) } }; }
+      // NEW (v3.16): progress saved before the week list changed (a week id is missing) can't be used: start fresh
+      if (raw) { const s = JSON.parse(raw); if (!RR.WEEKS.every((w) => s.weeks && s.weeks[w.id])) return buildInitial(); return { section: 'reels', ...s, designs: { ...buildDesigns(), ...(s.designs || {}) } }; }
     } catch (e) { /* storage unavailable: start fresh */ }
     return buildInitial();
   }
@@ -94,6 +95,23 @@
       if (RR.needsDecision(RR.getVideo(state, w, d))) return { weekIdx: w, day: d };
     }
     return null;
+  };
+
+  /* NEW (v3.17): is something waiting for the user BEFORE / AFTER the week (or month) on screen? Drives the red dot on the
+     navigation arrows. Uses RR.needsDecision, so sent weeks never count. For months, a reel belongs to the month of its own date
+     (same rule as the dots on the calendar, which hide the faded days of neighbouring months). */
+  RR.pendingAround = (state, weekIdx) => {
+    let before = false, after = false;
+    RR.WEEKS.forEach((w, wi) => { if (wi === weekIdx) return; w.videos.forEach((n, d) => { if (RR.needsDecision(RR.getVideo(state, wi, d))) { if (wi < weekIdx) before = true; else after = true; } }); });
+    return { before, after };
+  };
+  RR.pendingAroundMonth = (state, month) => {
+    let before = false, after = false;
+    RR.WEEKS.forEach((w, wi) => w.videos.forEach((n, d) => {
+      if (!RR.needsDecision(RR.getVideo(state, wi, d))) return;
+      const m = RR.monthOf(wi, d); if (m < month) before = true; else if (m > month) after = true;
+    }));
+    return { before, after };
   };
 
   RR.weekStats = (state, weekIdx) => {

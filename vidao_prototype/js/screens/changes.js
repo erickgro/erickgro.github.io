@@ -992,12 +992,13 @@
       const accordion = RR.CATEGORIES.map((c) => {
         const open = libCat === c.id;
         const n = staged.filter((p) => p.cat === c.id).length;
-        return html`<div key=${c.id} class="border-t border-border">
+        // CHANGED (v3.14): no bounding box: only the rows (hairline between them); label aligned with the heading, count + chevron on the right
+        return html`<div key=${c.id} class="rr-acc-row">
           <button type="button" aria-expanded=${open} onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
             class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium hover:bg-surface-2/60">
-            <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="w-3 text-[12px] text-muted" />
             <span class="flex-1">${c.label}</span>
             ${n > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold">${n}</span>`}
+            <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="w-3 text-[12px] text-muted" />
           </button>
           ${open && html`<div class="drawer-in pt-1">
             <${RR.LibraryPanel} cat=${c.id} staged=${staged} logged=${logged}
@@ -1033,8 +1034,8 @@
               </div>`}
             </div>
             <div ref=${scrollRef} class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
-              ${!readOnly && html`<p class="px-4 pb-2 pt-1 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>
-                <div class="mx-4 mb-4 overflow-hidden rounded-xl border border-border"><div class="-mt-px">${accordion}</div></div>`}
+              ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
+              ${!readOnly && html`<div class="mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p>${accordion}</div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
             </div>

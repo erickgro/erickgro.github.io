@@ -438,8 +438,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* CHANGED (v3.2): Diseño uses all the width (no 1120px column). Top row: small tabs left, search right, one hairline under both. */
   .rr-dbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px 0; border-bottom: 1px solid rgb(var(--border)); }
   .rr-dbar .rr-dtabs { border-bottom: 0; }
-  .rr-dtab-desk { min-width: 168px; padding: 0 20px; justify-content: flex-start; }   /* Gmail-style: left aligned, fixed width, underline spans the tab (no icons) */
-  .rr-dbar .rr-dtab.is-on::after { bottom: 0; }
+  /* CHANGED (v3.13): YouTube-style tabs: as wide as their label (not equal), 12px of padding, close together; the bar spans the label only */
+  .rr-dtab-desk { padding: 0 12px; margin-right: 4px; justify-content: flex-start; }
+  .rr-dbar .rr-dtab.is-on::after { bottom: 0; left: 12px; right: 12px; }
   .rr-dreview-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 560px; flex: none; padding-top: 12px; }   /* NEW (v3.3): buttons under the design in Por aprobar */
   .rr-dslot { display: flex; align-items: center; justify-content: flex-end; min-height: 48px; }
   .rr-design .rr-dgrid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); column-gap: 16px; row-gap: 20px; padding-inline: 24px; }
@@ -484,3 +485,31 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-tile-ok { background-color: rgb(var(--success) / .13); color: rgb(var(--success)); }
 
 .rr-side-name { white-space: nowrap; }
+
+/* NEW (v3.13): desktop calendar. Week view: status icons 2px smaller than in Mes (22 -> 20). The empty-day icons (clapperboard / calendar-xmark)
+   match the status icons of their view (the glyph is drawn ~18px inside its 22px box, ~16px inside 20px). Month: quieter dates so the thumbnails lead. */
+@media (min-width: 900px) {
+  .rr-day-strip.rr-day-strip .rr-glyph.rr-glyph { width: 20px; height: 20px; }
+  .rr-empty-ic.rr-empty-ic { font-size: 18px; }
+  .rr-day-strip .rr-empty-ic.rr-empty-ic { font-size: 16px; }
+  /* CHANGED (v3.14): 2px more air between the week thumbnails (the quieter month dates of v3.13 were reverted) */
+  .rr-day-strip.rr-day-strip { column-gap: clamp(8px, calc(1.1vh + 2px), 14px); }
+  /* NEW (v3.14): desktop "Pedir cambios" accordion: rows only (no box); the chevron sits on the right, the label lines up with the heading above */
+  /* NEW (v3.15): the "¿Qué quieres cambiar?" header row: it shares the list's hairline, so label and rows read as one group */
+  .rr-acc-head { position: relative; padding: 14px 16px 8px; }
+  /* CHANGED (v3.16): hairlines are inset 16px on both sides (they no longer touch the panel edge) */
+  .rr-acc-head::before { left: 0 !important; right: 0 !important; }   /* v3.17: the line above the question is full width */
+  .rr-acc-head::before, .rr-acc-row::before, .rr-acc-row:last-child::after { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: rgb(var(--border)); pointer-events: none; }
+  .rr-acc-row:last-child::after { top: auto; bottom: 0; }
+  .rr-acc-row { position: relative; }
+  /* NEW (v3.14): download button in the top-right corner of the dark stage in Diseño › Por aprobar */
+  .rr-stage-dl { position: absolute; top: 12px; right: 12px; z-index: 10; }
+}
+
+/* NEW (v3.15): desktop sidebar: the open section gets a soft fill plus a faint inset outline (defined without going white) */
+@media (min-width: 900px) {
+  .rr-sidebar button[aria-current="true"] { background: rgb(var(--surface-2)); box-shadow: inset 0 0 0 1px rgb(var(--surface-3)); }
+}
+
+/* NEW (v3.17): red dot on the week / month arrows. Sits on the icon's upper right corner, not the 44px button's corner. */
+.rr-arrow-dot.rr-arrow-dot { right: 9px; top: 9px; width: 8px; height: 8px; box-shadow: 0 0 0 2px rgb(var(--background)); }

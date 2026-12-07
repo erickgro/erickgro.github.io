@@ -11,8 +11,8 @@
   /* NEW (v3.0): one menu row, shared by the phone's side menu and the desktop sidebar */
   function navItem({ id, icon, label, badge, active, onClick, strong = false }) {
     return html`<button key=${id} type="button" onClick=${onClick} aria-current=${active}
-      class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? (strong ? 'bg-foreground font-semibold text-background' : 'bg-surface-2') : 'hover:bg-surface-2/60')}>   ${/* CHANGED (v3.2): desktop sidebar (strong): the open section is a white pill with dark text */''}
-      <${Icon} name=${icon} class=${cx('w-5', active && strong ? 'text-background' : 'text-muted')} /><span class="rr-nav-label flex-1">${label}</span>
+      class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? (strong ? 'bg-surface-2 font-semibold text-foreground' : 'bg-surface-2') : 'hover:bg-surface-2/60')}>   ${/* CHANGED (v3.14): desktop sidebar (strong): the open section is a soft gray fill with white text and icon (was a solid white pill; too heavy, and it competed with today's white date pill). CHANGED (v3.2): was a white pill */''}
+      <${Icon} name=${icon} class=${cx('w-5', active && strong ? 'text-foreground' : 'text-muted')} /><span class="rr-nav-label flex-1">${label}</span>
       ${badge > 0 && html`<span class="rr-nav-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
     </button>`;
   }

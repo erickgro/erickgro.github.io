@@ -145,11 +145,13 @@
   }
 
   /* Top bar of the full-screen views: back arrow, name, "2 de 9" */
-  function TopBar({ title, index, total, onBack }) {
+  // CHANGED (v3.13): optional `action` (e.g. the download button) on the right
+  function TopBar({ title, index, total, onBack, action = null }) {
     return html`<div class="flex shrink-0 items-center gap-1 px-2 py-1">
       <${IconButton} icon="arrow-left" label="Volver" onClick=${onBack} />
       <h2 class="min-w-0 flex-1 truncate text-[17px] font-semibold">${title}</h2>
       ${total > 1 && html`<span class="shrink-0 pr-2 text-[14px] text-muted">${index + 1} de ${total}</span>`}
+      ${action}
     </div>`;
   }
 
@@ -221,11 +223,12 @@
   }
 
   /* ---------- Review: bottom bar (same states as the reels' bar in js/screens/main.js) ---------- */
-  function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason, desk = false }) {
+  function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason, onDownload, desk = false }) {
     const n = d.comments.length;
     const wrap = (children) => html`<div class=${desk ? 'rr-dreview-actions' : 'rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
     // CHANGED (v3.8): desktop: only "Aprobar diseño" + trash sit under the picture; the other states are shown in the side panel (see DesignReview)
     if (desk) {
+      // CHANGED (v3.14): the download button moved to the stage's top-right corner (see DesignReview); no "regular" download icon exists in the free Font Awesome (it showed an exclamation mark)
       if (d.status === 'discarded' || d.status === 'approved' || n > 0) return null;
       return wrap(html`
         <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
@@ -305,6 +308,10 @@
       }
       return -1;
     };
+    /* WHAT HAPPENS AFTER APPROVING (product decision, see DECISIONS.md §7): the design does NOT disappear and there is no timer.
+       It stays in "Por aprobar" (desktop: in the strip, with the green check; phone: it moves from the pending tiles down to "Revisados"),
+       the review jumps to the next design still waiting, and a toast offers "Deshacer". The approved design is also placed first in its
+       category library (RR.designLibrary). Do not add a "move after N seconds" timer or auto-remove it from this tab. */
     const approve = () => {
       const id = d.id, at = index;
       setApproving(true);
@@ -321,6 +328,8 @@
         setApproving(false);
       }, 600);
     };
+    // NEW (v3.13): no real files in the prototype: it only confirms with a toast (same as the library's Descargar)
+    const download = () => showToast({ icon: 'download', text: 'Descargando', sub: `${d.name}.${d.format.toLowerCase()}` });
     const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
 
     const dialogs = html`<${React.Fragment}>
@@ -360,7 +369,7 @@
                 const dd = RR.getDesign(state, x.id);
                 const icon = RR.STATUS_ICON[dd.status];
                 return html`<button key=${x.id} type="button" aria-label=${dd.name} aria-current=${i === index} onClick=${() => go(i)}
-                  style=${{ flex: '1 0 64px', maxWidth: 104 }} class="min-w-0">
+                  style=${{ flex: '1 0 64px', maxWidth: 104 }} class="flex min-w-0 flex-col">
                   <div class=${cx('relative aspect-square w-full rounded-lg', i === index && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')}>
                     <div class="absolute inset-0 overflow-hidden rounded-lg bg-surface">
                       <img src=${RR.src(dd.img)} alt="" draggable="false" class=${cx('h-full w-full object-cover', dd.status === 'discarded' && 'opacity-35 grayscale')} />
@@ -368,11 +377,16 @@
                     ${icon && html`<${RR.StatusGlyph} ...${icon} />`}
                     ${RR.isPending(dd.status) && html`<${RR.PendingDot} />`}
                   </div>
+                  ${/* NEW (v3.13): the name under each thumbnail (as in the library tiles) */''}
+                  <span class=${cx('mt-2 w-full truncate text-center text-[12px] leading-tight', i === index ? 'font-medium text-foreground' : 'text-muted')}>${dd.name}</span>
                 </button>`;
               })}
             </div>
           </div>
-          <div class="mx-6 mb-6 flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+          <div class="relative mx-6 mb-6 flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+            ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
+            <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
+              class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>
             <div class="relative min-h-0 w-full flex-1 overflow-hidden">
               <div key=${index} class=${cx('absolute inset-0', slide)}>
                 <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
@@ -381,7 +395,7 @@
             </div>
             <p class="w-full max-w-[560px] shrink-0 truncate pt-3 text-center text-[13px] text-muted"><span class="font-medium text-foreground">${d.name}</span> · ${tabLabel(d.tab)} · ${metaLine(d)}</p>
             <${ReviewBar} desk=${true} d=${d} approving=${approving} onApprove=${approve}
-              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} />
+              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} onDownload=${download} />
           </div>
         </div>
         ${/* CHANGED (v3.6): same rules as the reels' panel; the status and its buttons live here (the bar under the picture is gone) */''}
@@ -401,7 +415,8 @@
     }
 
     return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col bg-background slide-up">
-      <${TopBar} title=${d.name} index=${index} total=${list.length} onBack=${onClose} />
+      <${TopBar} title=${d.name} index=${index} total=${list.length} onBack=${onClose}
+        action=${html`<${IconButton} icon="download" label="Descargar" onClick=${download} />`} />
       <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
         <div key=${index} class=${cx('absolute inset-0', slide)}>
           <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
@@ -801,12 +816,11 @@
          When nothing is left it turns into "Todo revisado" (replaces the big empty state). It isn't tappable: unlike
          the reels pill, there is no summary sheet behind it. */
       body = html`<div class="pb-8 pt-3">
-        <div class="px-4 pb-3">
-          <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium">
-            ${todo.length ? `${todo.length} por aprobar` : html`<${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado`}
-          </span>
-          ${!todo.length && html`<p class="mt-2 text-[14px] leading-relaxed text-muted">${RR.DESIGN_WORDS.allDoneBody}</p>`}
-        </div>
+        ${/* CHANGED (v3.13): the "N por aprobar" pill is gone on the phone too (the tab badge shows the count); "Todo revisado" stays */''}
+        ${!todo.length && html`<div class="px-4 pb-3">
+          <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span>
+          <p class="mt-2 text-[14px] leading-relaxed text-muted">${RR.DESIGN_WORDS.allDoneBody}</p>
+        </div>`}
         ${todo.length > 0 && tiles(todo)}
         ${done.length > 0 && html`<p class=${cx('px-4 pb-2.5 text-[14px] font-medium text-muted', todo.length > 0 && 'pt-6')}>Revisados</p>${tiles(done)}`}
       </div>`;

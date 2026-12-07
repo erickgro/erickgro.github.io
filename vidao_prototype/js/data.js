@@ -7,7 +7,7 @@ window.RR = window.RR || {};
 
 /* NEW: prototype version, shown in Menu → "Reiniciar prototipo".
    Raise it by 0.1 with every iteration (v1.0 → v1.1 → … → v1.9 → v1.10) and add a matching line to the README change log. */
-RR.VERSION = 'v3.12';   // CHANGED (v3.12): idle / in-production panel texts (+ expected delivery), today highlight + "Hoy" button (desktop), tooltips for empty days, readable disabled "Enviar cambio", month tiles 1px margin + bottom padding, fixed-width Aprobar buttons (desktop), new DECISIONS.md. CHANGED (v3.11): status cues: red dot and red counts mean "Por aprobar" and clear only when the user decides (no more 3 s / 1.5 s "seen" timers), one count definition everywhere (RR.needsDecision), month pill "N por aprobar" jumps to the next reel waiting, Diseño: no gray count pill on desktop, strip thumbnails keep their dot, tooltips on status icons; desktop: bigger dot, icons and dates. CHANGED (v3.10): month preview uses the Semana player controls; picking a day in Mes no longer re-animates the calendar. CHANGED (v3.9): desktop: Mes shows a reel preview in the side panel (Pedir cambios goes to Semana with the text box open), date + status chip above the review panel, sidebar header without the film icon and the menu button folds the sidebar. CHANGED (v3.8): desktop: Aprobar + trash back under the picture (statuses stay in the panel), sidebar header fix, Back-key fix when opening Editar / Responder. CHANGED (v3.7): desktop 900-1099px: the sidebar is an icon rail that opens over the content. CHANGED (v3.6): desktop: the status and its buttons (Aprobar, trash, Deshacer) moved from under the picture into the side panel; green tint for approved, trash for redo. CHANGED (v3.5): desktop round 4 (day strip scales with screen height, dark stage on reels, arrows on the Diseño detail page). CHANGED (v3.4): desktop review polish round 3 (no "arriba" in hints, no timeline bubbles, Diseño detail as a page). CHANGED (v3.3): sticky composer + Tus cambios drawer, inline Por aprobar. CHANGED (v3.2): desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout). CHANGED (v3.1): desktop polish (steady layout, resizable panel). CHANGED (v3.0): responsive update (desktop layout). v2.0 added the "Diseño" section
+RR.VERSION = 'v3.17';   // CHANGED (v3.17): red dot on the week / month arrows that lead to reels waiting for a decision (RR.pendingAround). the divider above "¿Qué quieres cambiar?" is full width. CHANGED (v3.16): last week and this week are already reviewed (sent), next week is the batch to review; the accordion hairlines are inset. CHANGED (v3.15): the demo dates follow today's real week (RR.FOLLOW_TODAY), desktop: "¿Qué quieres cambiar?" is a heading on the accordion, softer selected sidebar item. CHANGED (v3.14): desktop: download button in the top-right of the Por aprobar stage (icon fix), month date labels back to v3.12, 2px more space between week thumbnails, "Pedir cambios" accordion without a box (rows only), selected sidebar item is a soft gray fill (was a white pill); DECISIONS.md §7 documents what happens after approving a design. CHANGED (v3.13):   // CHANGED (v3.13): Diseño › Por aprobar: no "N por aprobar" pill on the phone, names under the desktop thumbnails, download button (desktop + phone); desktop: YouTube-style tabs (as wide as their label), week status icons 2px smaller, empty-day icons match the status icons, quieter month dates. CHANGED (v3.12): idle / in-production panel texts (+ expected delivery), today highlight + "Hoy" button (desktop), tooltips for empty days, readable disabled "Enviar cambio", month tiles 1px margin + bottom padding, fixed-width Aprobar buttons (desktop), new DECISIONS.md. CHANGED (v3.11): status cues: red dot and red counts mean "Por aprobar" and clear only when the user decides (no more 3 s / 1.5 s "seen" timers), one count definition everywhere (RR.needsDecision), month pill "N por aprobar" jumps to the next reel waiting, Diseño: no gray count pill on desktop, strip thumbnails keep their dot, tooltips on status icons; desktop: bigger dot, icons and dates. CHANGED (v3.10): month preview uses the Semana player controls; picking a day in Mes no longer re-animates the calendar. CHANGED (v3.9): desktop: Mes shows a reel preview in the side panel (Pedir cambios goes to Semana with the text box open), date + status chip above the review panel, sidebar header without the film icon and the menu button folds the sidebar. CHANGED (v3.8): desktop: Aprobar + trash back under the picture (statuses stay in the panel), sidebar header fix, Back-key fix when opening Editar / Responder. CHANGED (v3.7): desktop 900-1099px: the sidebar is an icon rail that opens over the content. CHANGED (v3.6): desktop: the status and its buttons (Aprobar, trash, Deshacer) moved from under the picture into the side panel; green tint for approved, trash for redo. CHANGED (v3.5): desktop round 4 (day strip scales with screen height, dark stage on reels, arrows on the Diseño detail page). CHANGED (v3.4): desktop review polish round 3 (no "arriba" in hints, no timeline bubbles, Diseño detail as a page). CHANGED (v3.3): sticky composer + Tus cambios drawer, inline Por aprobar. CHANGED (v3.2): desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout). CHANGED (v3.1): desktop polish (steady layout, resizable panel). CHANGED (v3.0): responsive update (desktop layout). v2.0 added the "Diseño" section
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -33,6 +33,8 @@ RR.VIDEOS = {
    "submitted: true" means the week was already sent to the team (read-only).
    NEW (v2.4): "start" = the Monday of that week (year-month-day); the "Mes" calendar uses it to place each day. */
 RR.WEEKS = [
+  /* NEW (v3.16): w46 = last week, w47 = this week: both already reviewed and sent. w48 = next week's batch (the one to review now). w49 = still in production. */
+  { id: 'w46', start: '2026-11-09', label: '9 a 15 nov', dates: [9, 10, 11, 12, 13, 14, 15], videos: [2, 3, 4, 5, 6, 1, 3], submitted: true },
   { id: 'w47', start: '2026-11-16', label: '16 a 22 nov', dates: [16, 17, 18, 19, 20, 21, 22], videos: [3, 4, 5, 6, 1, 2, 4], submitted: true },
   /* "cutoff" (NEW) = until when the client can still change comments; shown on the summary sheet. Placeholder date: edit it. */
   { id: 'w48', start: '2026-11-23', label: '23 a 29 nov', dates: [23, 24, 25, 26, 27, 28, 29], videos: [1, 2, 3, 4, 5, 6, null], submitted: false, cutoff: 'el jueves 26 a las 6:00 pm' },
@@ -57,7 +59,36 @@ RR.IDLE = {
   deliveryKnown: (date) => `Los esperamos para el ${date}. Te avisaremos cuando estén listos.`,
   deliveryUnknown: 'Te avisaremos cuando estén listos para revisar.',
 };
-RR.START_WEEK = 1;   // which week opens first (0 = first in the list)
+RR.START_WEEK = 2;   // which week opens first (0 = first in the list): CHANGED (v3.16) the batch to review, i.e. next week
+
+/* NEW (v3.15): the demo follows the real calendar. The week BEFORE RR.START_WEEK (the current week, already reviewed) is moved to the week of
+   TODAY (device clock), so the batch to review is next week; the other weeks, the plan end, the labels, the cutoff ("el jueves …") and the expected delivery are all
+   re-dated around it, so the previous / next week and month always make sense whenever the prototype is opened.
+   Only dates change: ids (w47…), statuses, comments and counts are untouched, so notifications behave exactly as before.
+   To pin the demo to its original dates (16 nov – 16 dic 2026), set RR.FOLLOW_TODAY = false. */
+RR.FOLLOW_TODAY = true;
+(function reDate() {
+  if (!RR.FOLLOW_TODAY) return;
+  const DAY = 86400000;
+  const parse = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+  const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const addDays = (dt, n) => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + n);   // calendar days (safe across DST)
+  const days = (a, b) => Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / DAY);
+  const mon = (dt) => addDays(dt, -((dt.getDay() + 6) % 7));
+  const now = new Date();
+  const shift = days(parse(RR.WEEKS[RR.START_WEEK - 1].start), mon(now));   // days to move everything (a multiple of 7)
+  if (!shift) return;
+  const short = (dt) => RR.MONTH_LONG[dt.getMonth()].slice(0, 3);
+  RR.WEEKS.forEach((w) => {
+    const a = addDays(parse(w.start), shift), z = addDays(a, 6);
+    w.start = iso(a);
+    w.dates = Array.from({ length: 7 }, (_, i) => addDays(a, i).getDate());
+    w.label = a.getMonth() === z.getMonth() ? `${a.getDate()} a ${z.getDate()} ${short(z)}` : `${a.getDate()} ${short(a)} a ${z.getDate()} ${short(z)}`;
+    if (w.cutoff) { const th = addDays(a, 3); w.cutoff = `el jueves ${th.getDate()} a las 6:00 pm`; }
+    if (w.delivery) { const nx = addDays(a, 7); w.delivery = `${nx.getDate()} de ${RR.MONTH_LONG[nx.getMonth()]}`; }
+  });
+  RR.PLAN.end = iso(addDays(parse(RR.PLAN.end), shift));
+})();
 
 /* Element categories, in the order the chips appear */
 RR.CATEGORIES = [
@@ -203,6 +234,8 @@ RR.SEED = {
     ],
   },
   // Previous week (already sent to the team)
+  'w46-0': { approved: true, seen: true }, 'w46-1': { approved: true, seen: true }, 'w46-2': { approved: true, seen: true }, 'w46-3': { approved: true, seen: true },
+  'w46-4': { approved: true, seen: true }, 'w46-5': { approved: true, seen: true }, 'w46-6': { approved: true, seen: true },
   'w47-0': { approved: true, seen: true },
   'w47-1': {
     seen: true,

@@ -15,6 +15,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
   A count must always equal the number of red dots in its scope.
 - Reels in a week already sent (`locked`) are not waiting for anyone: no dot, not counted.
 - In "Mes", the faded days of the previous/next month show no dot, so the month's count equals the dots you can see.
+- The week / month arrows show a red dot when reels waiting for a decision exist in that direction (`RR.pendingAround`, `RR.pendingAroundMonth`; same `needsDecision` rule, sent weeks never count).
 - The month pill "N por aprobar" is a button: it jumps to the next waiting reel, even in another month (`RR.nextWaiting`).
 - Wording is always **"Por aprobar"** (not "por revisar"). "Todo revisado" is the empty state.
 - Diseño › Por aprobar on desktop has **no count pill** on purpose: the tab badge already shows it (it was repeated four times). Phones keep the pill.
@@ -28,6 +29,10 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - Days in the plan with no reel yet = "en producción" (clapperboard). A day inside a made week with no reel = "sin reel" (calendar-xmark). They mean different things, so each has its own tooltip.
 - Today (device clock) is a white date pill. "Hoy" (desktop top row) jumps to today's week/month, or to the nearest planned day when today is outside the plan.
 - The renewal card is pinned under the scrolling grid (not inside it); the grid has bottom padding so the last row never sits against it.
+
+- **The demo follows today's date (v3.15).** `data.js` re-dates every week, the plan end, labels, cutoff and delivery so the week at `RR.START_WEEK` is the week of the device's today
+  (the others sit before/after it). Only dates move; the current week is the one before RR.START_WEEK (v3.16); ids, statuses and counts don't, so notifications are unaffected. `RR.FOLLOW_TODAY = false` restores the fixed Nov–Dec 2026 dates.
+  The month view still only shows planned weeks, so the number of months visible depends on where today falls.
 
 ## 3. Phone vs desktop
 
@@ -52,3 +57,13 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - `RR.WEEKS[].cutoff`, `RR.WEEKS[].delivery` (expected delivery of a week still in production; leave it out if unknown), `RR.PLAN.end`, `RR.RENEW`: placeholder values.
 - Progress is saved in `localStorage`; after changing seed data use "Reiniciar prototipo".
 - Every iteration raises `RR.VERSION` by 0.1 (`js/data.js`).
+
+## 7. After approving a design (Diseño › Por aprobar)
+
+- Approving does **not** remove the design and there is **no timer**. It stays in the "Por aprobar" tab with the green check (phone: it moves from the pending tiles
+  to the "Revisados" list; desktop: it stays in the strip), the review jumps to the next design still waiting, and the toast offers "Deshacer".
+- At the same time it appears **first** in its category library (Imprimibles / Identidad), with "Aprobado hace …" (`RR.designLibrary`). Nothing else is needed to "file" it.
+- Why: auto-moving after a delay makes things vanish while the client is looking and removes the Deshacer chance; moving instantly does the same.
+  The red dot and the tab count clear because the user decided (see §1), not because the item moved.
+- A "Ver en Imprimibles" toast action was considered and **deliberately not built** (the client can find it in the library). If someone asks for it later, remind them of this reasoning first.
+- The download button (desktop: top-right of the dark stage; phone: top bar) is available in every state, approved or not.
