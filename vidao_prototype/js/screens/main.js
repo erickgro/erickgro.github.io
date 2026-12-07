@@ -173,8 +173,8 @@
       ${week.videos.map((num, day) => {
         const v = RR.getVideo(state, state.weekIdx, day);
         const selected = state.day === day;
-        let icon = STATUS_ICON[v.status];
-        if (v.locked && v.status === 'changes') icon = STATUS_ICON.locked;
+        // CHANGED (v3.18): reels of a week already sent show no status icon (the week says "Revisión enviada"); a discarded one stays dimmed
+        const icon = v.locked ? null : STATUS_ICON[v.status];
         return html`<button key=${day} type="button" onClick=${() => dispatch({ type: 'SET_DAY', day })}
           aria-label=${`${RR.DAY_LONG[day]} ${week.dates[day]}`} aria-current=${selected}
           class="flex min-w-0 flex-col items-center gap-1.5">
@@ -326,8 +326,7 @@
       const vnum = week.videos[p.day];
       const v = RR.getVideo(state, p.weekIdx, p.day);
       const selected = p.weekIdx === state.weekIdx && p.day === state.day;
-      let icon = STATUS_ICON[v.status];
-      if (v.locked && v.status === 'changes') icon = STATUS_ICON.locked;
+      const icon = v.locked ? null : STATUS_ICON[v.status];   // CHANGED (v3.18): same rule as the week strip
       const weekEmpty = week.videos.every((n) => n == null);
       return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
         aria-label=${label} aria-current=${selected} class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>

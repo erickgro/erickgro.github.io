@@ -17,6 +17,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - In "Mes", the faded days of the previous/next month show no dot, so the month's count equals the dots you can see.
 - The week / month arrows show a red dot when reels waiting for a decision exist in that direction (`RR.pendingAround`, `RR.pendingAroundMonth`; same `needsDecision` rule, sent weeks never count).
 - The month pill "N por aprobar" is a button: it jumps to the next waiting reel, even in another month (`RR.nextWaiting`).
+- Reels in a sent (`locked`) week show **no status icon** on the week strip or the month calendar (the week pill says "Revisión enviada"); a discarded reel stays dimmed. Icons are for the week being reviewed, in production, or with no reel.
 - Wording is always **"Por aprobar"** (not "por revisar"). "Todo revisado" is the empty state.
 - Diseño › Por aprobar on desktop has **no count pill** on purpose: the tab badge already shows it (it was repeated four times). Phones keep the pill.
 
