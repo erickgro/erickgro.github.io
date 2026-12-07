@@ -235,7 +235,8 @@
   const LAST_MONTH = monthNum(PLAN_END);
   /* NEW (v2.5): what a calendar day is. week = a day of RR.WEEKS (tappable) · soon = in the plan, reels not made yet ·
      over = after the plan ends · none = before the first week. CHANGED (v2.6): over and none show nothing at all */
-  const dayKind = (dt) => (PLAN[dayKey(dt)] ? 'week' : dt > PLAN_END ? 'over' : dt > LAST_WEEK_END ? 'soon' : 'none');
+  // CHANGED (v3.30): 'over' is checked first, so days of the last week that fall after the plan's end are empty too (the grid stops on the last plan day)
+  const dayKind = (dt) => (dt > PLAN_END ? 'over' : PLAN[dayKey(dt)] ? 'week' : dt > LAST_WEEK_END ? 'soon' : 'none');
   /* NEW (v3.12): today, from the device clock. RR.todayPos -> { weekIdx, day, inPlan } of today, or of the nearest planned day when
      today is before the first week / after the last one (so "Hoy" always lands somewhere). RR.isToday marks the highlighted date. */
   RR.isToday = (dt) => dayKey(dt) === dayKey(new Date());
