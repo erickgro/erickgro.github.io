@@ -98,7 +98,7 @@
      handling of its own. Everything else (composer, libraries, cards, sending rules) is the same code as the phone.
      Drafts are kept per reel (RR.panelDrafts), because the panel stays on screen while the person moves between reels. */
   RR.panelDrafts = {};
-  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null }) {
+  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null, headerAction = null }) {
     const readOnly = video.locked;
     const comments = video.comments;
     const key = video.key;
@@ -1015,7 +1015,12 @@
           : html`<${React.Fragment}>
             ${/* CHANGED (v3.3): title + text box are pinned to the top; only the libraries scroll underneath */''}
             <div class="shrink-0">
-              <h2 class="rr-panel-title px-4 pb-3 pt-5 font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>
+              ${/* NEW (v3.9): date + status chip above the title (e.g. "Mié 25 nov · Por aprobar") */''}
+              <${RR.ReelMeta} video=${video} class="px-4 pt-5" />
+              ${/* CHANGED (v3.6): the status buttons (Aprobar + trash, or the approved check + Deshacer) sit on the right of the title */''}
+              <div class=${cx('flex min-h-[40px] items-center justify-between gap-2 px-4 pb-3', video.key ? 'pt-3' : 'pt-5')}>
+                <h2 class="rr-panel-title min-w-0 font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>${headerAction}
+              </div>
               ${!readOnly && html`<div class="px-4 pb-4">
                 ${/* CHANGED (v3.2): the toast sits at the bottom of the panel */''}
                 ${toast && html`<div class="rr-panel-toast pointer-events-none absolute z-50">

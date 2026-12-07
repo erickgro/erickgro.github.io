@@ -209,6 +209,28 @@
   RR.monthOf = (weekIdx, day) => monthNum(RR.weekDate(weekIdx, day));
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
+  /* NEW (v3.9): date + status of a reel, shown above the title of the desktop review panel (both views) and in the month preview.
+     RR.reelDateLabel -> "Mié 25 nov"; RR.reelStatus -> the chip text ("Por aprobar", "Aprobado", "Con cambios", "Se rehará", "Enviado"). */
+  RR.reelDateLabel = (weekIdx, day) => {
+    const dt = RR.weekDate(weekIdx, day);
+    return `${RR.DAY_SHORT[day]} ${dt.getDate()} ${RR.MONTH_LONG[dt.getMonth()].slice(0, 3)}`;
+  };
+  RR.reelStatus = (v) => {
+    if (v.status === 'discarded') return { label: v.locked ? 'Se rehará · enviado' : 'Se rehará' };
+    if (v.status === 'approved') return { label: v.locked ? 'Aprobado · enviado' : 'Aprobado', tone: 'ok' };
+    if (v.locked) return { label: 'Enviado al equipo' };
+    if (v.status === 'changes') return { label: 'Con cambios' };
+    return { label: 'Por aprobar' };
+  };
+  RR.ReelMeta = function ReelMeta({ video, class: klass = '' }) {
+    if (!video || !video.key) return null;
+    const st = RR.reelStatus(video);
+    return html`<div class=${cx('flex flex-wrap items-center gap-2', klass)}>
+      <span class="text-[14px] font-medium">${RR.reelDateLabel(video.weekIdx, video.day)}</span>
+      <span class=${cx('rr-status', st.tone === 'ok' && 'is-ok')}>${st.label}</span>
+    </div>`;
+  };
+
   /* NEW (v3.1): the month arrows + name (phone row and desktop top row) */
   function monthNav(month, onMonth) {
     return html`<div class="flex shrink-0 items-center">
@@ -520,34 +542,61 @@
 
   /* NEW (v3.4): desktop side panel for a reel (or design) that will be redone from scratch: shows the reason ("¿Por qué?")
      instead of a button under the picture. Editable until the week is sent (editable=false afterwards: read only). */
-  RR.RedoPanel = function RedoPanel({ reason, editable, onSave, noun = 'reel' }) {
+  /* NEW (v3.6): desktop side panel for a status with nothing to type (approved, redo, sent, no reel...): an icon tile, a title, an optional
+     line and optional buttons. tone="ok" tints the tile green (approved); the trash of "se rehará" stays neutral. */
+  RR.PanelEmpty = function PanelEmpty({ icon, tone, title, body, children }) {
+    return html`<aside class="rr-panel flex h-full flex-col items-center justify-center px-8 text-center" aria-label="Panel de cambios">
+      <span class=${cx('mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl', tone === 'ok' ? 'rr-tile-ok' : 'bg-surface text-muted')}><${Icon} name=${icon} class="text-xl" /></span>
+      <p class="text-[16px] font-semibold">${title}</p>
+      ${body && html`<p class="mt-2 max-w-[30ch] text-[14px] leading-relaxed text-muted">${body}</p>`}
+      ${children && html`<div class="mt-5">${children}</div>`}
+    </aside>`;
+  };
+
+  /* NEW (v3.4): desktop side panel for a reel (or design) that will be redone from scratch: shows the reason ("¿Por qué?").
+     Editable until the week is sent (editable=false afterwards: read only).
+     CHANGED (v3.6): the status lives here only (the bar under the picture is gone): trash icon + "Deshacer" (onUndo, not when sent). */
+  RR.RedoPanel = function RedoPanel({ meta, reason, editable, onSave, onUndo, noun = 'reel' }) {
     const [val, setVal] = useState(reason || '');
     const ref = useRef(null);
     RR.useAutosize(ref, val, 200);
     const changed = val.trim() !== (reason || '').trim();
+    const head = html`<div class="shrink-0 px-4 pb-3 pt-5">
+        ${meta && html`<${RR.ReelMeta} video=${meta} class="mb-3" />`}
+        <span class="mb-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-surface text-muted"><${Icon} name="trash-can" class="text-[16px]" /></span>
+        <h2 class="rr-panel-title font-semibold tracking-tight">${RR.REDO.status}</h2>
+        <p class="mt-1 text-[14px] text-muted">El equipo volverá a hacer este ${noun} desde cero.</p>
+        ${onUndo && html`<${Button} variant="secondary" size="sm" class="mt-3" onClick=${onUndo}><${Icon} name="rotate-left" />Deshacer<//>`}
+      </div>`;
     // CHANGED (v3.5): read only and no reason written: nothing to show (an empty, unusable box was confusing)
     if (!editable) return html`<aside aria-label="Motivo" class="rr-panel flex h-full flex-col bg-background">
-      <h2 class="rr-panel-title shrink-0 px-4 pb-1 pt-5 font-semibold tracking-tight">Se rehará por completo</h2>
-      <p class="shrink-0 px-4 pb-3 text-[14px] text-muted">El equipo volverá a hacer este ${noun} desde cero.</p>
+      ${head}
       ${reason && html`<div class="px-4"><p class="mb-1.5 text-[14px] font-medium">Motivo</p>
         <p class="wrap-any whitespace-pre-line rounded-2xl bg-surface px-3.5 py-3 text-[15px] leading-relaxed">${reason}</p></div>`}
     </aside>`;
     return html`<aside aria-label="Motivo" class="rr-panel flex h-full flex-col bg-background">
-      <h2 class="rr-panel-title shrink-0 px-4 pb-1 pt-5 font-semibold tracking-tight">Se rehará por completo</h2>
-      <p class="shrink-0 px-4 pb-3 text-[14px] text-muted">El equipo volverá a hacer este ${noun} desde cero.</p>
+      ${head}
       <div class="px-4">
-        <label for="redo-panel-reason" class="mb-1.5 block text-[14px] font-medium">${editable ? RR.REDO.reasonLabel : 'Motivo'}</label>
+        <label for="redo-panel-reason" class="mb-1.5 block text-[14px] font-medium">${RR.REDO.reasonLabel}</label>
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
-          <textarea id="redo-panel-reason" ref=${ref} value=${val} rows="3" readOnly=${!editable} onChange=${(e) => setVal(e.target.value)}
-            placeholder=${editable ? RR.REDO.reasonHint : 'Sin motivo'}
+          <textarea id="redo-panel-reason" ref=${ref} value=${val} rows="3" onChange=${(e) => setVal(e.target.value)}
+            placeholder=${RR.REDO.reasonHint}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
-          ${editable && html`<div class="flex justify-end px-2 pb-2">
+          <div class="flex justify-end px-2 pb-2">
             <button type="button" disabled=${!changed} onClick=${() => onSave(val.trim())}
               class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
-          </div>`}
+          </div>
         </div>
       </div>
     </aside>`;
+  };
+
+  /* NEW (v3.6): approved reel that still has changes listed: a green check next to "Deshacer" in the panel's title row */
+  RR.PanelApproved = function PanelApproved({ onUndo, label }) {
+    return html`<div class="flex shrink-0 items-center gap-2">
+      <span class="rr-tile-ok inline-flex h-10 w-10 items-center justify-center rounded-xl" role="img" aria-label=${label} title=${label}><${Icon} name="check" class="text-[15px]" /></span>
+      ${onUndo && html`<${Button} variant="secondary" size="sm" class="h-10 px-3 text-[14px]" onClick=${onUndo}><${Icon} name="rotate-left" />Deshacer<//>`}
+    </div>`;
   };
 
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
@@ -555,6 +604,19 @@
     const desk = RR.useDesktop();   // NEW (v3.0)
     // CHANGED (v1.11): rr-bottom-bar (css/theme.css) keeps the bar the same height in every state
     const wrap = (children) => html`<div class=${desk ? 'rr-desk-actions' : 'rr-bottom-bar flex items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
+    // CHANGED (v3.8): desktop: "Aprobar reel" + trash stay under the picture (back as in v3.5); every other status is shown in the side panel
+    // (RR.PanelEmpty / RR.RedoPanel / RR.PanelApproved), so there is no bar for them.
+    if (desk) {
+      if (video.locked || video.status === 'discarded' || video.status === 'approved' || n > 0) return null;
+      return wrap(html`
+        <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
+          <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
+        <//>
+        <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
+          class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
+          <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
+        </button>`);
+    }
     const calm = (icon, text, action) => wrap(html`
       <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name=${icon} class="text-muted" />${text}</p>
       ${action}`);
@@ -563,7 +625,6 @@
     if (video.locked) {
       if (video.status === 'approved') return calm('check', 'Aprobado y enviado al equipo');
       // CHANGED: if a reason was written, tapping the row opens it (read only) in a sheet
-      if (video.status === 'discarded' && desk) return calm('trash-can', RR.REDO.statusSent);   // NEW (v3.4): the reason is in the side panel
       if (video.status === 'discarded') return wrap(html`
         <button type="button" disabled=${!video.redoReason} onClick=${onOpenReason}
           class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[15px] font-medium disabled:pointer-events-none">
@@ -573,15 +634,9 @@
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${/* CHANGED (v1.6): the count now sits in the comment bubble (same icon as "Ver cambios" and "Pedir cambios"); was "(N)" after the text */''}
-        ${n > 0 && !desk && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
+        ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
     }
     // State D: "rehacer por completo" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
-    if (video.status === 'discarded' && desk) {
-      // NEW (v3.4): desktop: the reason lives in the side panel (RR.RedoPanel), so there is no button here, only the status and "Deshacer"
-      return wrap(html`
-        <p class="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="trash-can" class="shrink-0 text-muted" /><span class="truncate">${RR.REDO.status}</span></p>
-        <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
-    }
     if (video.status === 'discarded') {
       return wrap(html`
         ${/* CHANGED: the reason is no longer shown under the title. The whole row is a button that opens it
@@ -600,9 +655,6 @@
     }
     // State B: has comments
     if (n > 0) {
-      // CHANGED (v3.4): desktop: "Siguiente" is gone (the day strip already moves between reels). The comments are in the side panel,
-      // so the bar only says what state this reel is in (keeps the bar's height, so the picture doesn't jump).
-      if (desk) return calm('comment', 'Cambios pedidos');
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
           class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
@@ -611,16 +663,6 @@
         </button>
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
-    // CHANGED (v3.1): desktop, nothing logged yet: "Aprobar reel" takes all the width of the picture, plus the trash button
-    // (as on the phone). The "..." menu is gone: "Pedir cambios" is always visible in the side panel.
-    if (desk) return wrap(html`
-      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
-        <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
-      <//>
-      <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
-        class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
-        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
-      </button>`);
     // State A: nothing logged yet
     return wrap(html`
       <button type="button" onClick=${onOpenChanges}
@@ -635,6 +677,80 @@
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
         <${Icon} name="trash-can" variant="regular" class="text-[17px]" />   ${/* CHANGED: was the redo arrow */''}
       </button>`);
+  }
+
+  /* NEW (v3.9): desktop "Mes": clicking a day shows that reel in the right panel instead of jumping to "Semana".
+     Date + status on top, the reel with a play button (nothing starts by itself), a "Pantalla completa" button, and the buttons that
+     apply to the status. "Pedir cambios" goes to "Semana" on this reel with the text box focused (see askChanges in RR.MainScreen). */
+  RR.MonthPreview = function MonthPreview({ video, onApprove, onUndoApprove, onRestore, onAsk }) {
+    const vRef = useRef(null);
+    const boxRef = useRef(null);
+    const [playing, setPlaying] = useState(false);
+    const setRef = (el) => { vRef.current = el; RR.lockVideo(el); if (el) el.muted = RR.playerPrefs.muted; };
+    const toggle = () => {
+      const v = vRef.current; if (!v) return;
+      if (v.paused) { v.muted = RR.playerPrefs.muted; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause();
+    };
+    const full = () => {
+      const v = vRef.current; if (!v) return;
+      if (v.requestFullscreen) v.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+    };
+    const ask = () => {
+      const r = boxRef.current ? boxRef.current.getBoundingClientRect() : null;
+      onAsk(r ? { left: r.left, top: r.top, width: r.width, height: r.height, poster: RR.src(video.media.poster) } : null);
+    };
+    let actions;
+    if (video.locked) {
+      actions = html`<p class="mb-3 text-center text-[14px] text-muted">Este reel ya se envió al equipo.</p>
+        ${video.comments.length > 0 && html`<${Button} variant="secondary" class="w-full" onClick=${ask}><${RR.CommentCount} n=${video.comments.length} />Ver cambios enviados<//>`}`;
+    } else if (video.status === 'approved') {
+      actions = html`<${Button} variant="secondary" class="w-full" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer aprobación<//>`;
+    } else if (video.status === 'discarded') {
+      actions = html`<${Button} variant="secondary" class="w-full" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`;
+    } else if (video.status === 'changes') {
+      actions = html`<${Button} variant="secondary" class="w-full" onClick=${ask}><${RR.CommentCount} n=${video.comments.length} />Pedir cambios<//>`;
+    } else {
+      actions = html`<div class="flex gap-2">
+        <${Button} onClick=${onApprove} class="min-w-0 flex-1"><${Icon} name="check" />Aprobar<//>
+        <${Button} variant="secondary" onClick=${ask} class="min-w-0 flex-1">Pedir cambios<//>
+      </div>`;
+    }
+    return html`<aside aria-label="Vista previa del reel" class="rr-panel flex h-full flex-col bg-background">
+      <${RR.ReelMeta} video=${video} class="shrink-0 px-4 pb-3 pt-5" />
+      <div class="rr-prev-stage">
+        <div ref=${boxRef} class="rr-prev-box rr-reel-box relative overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
+          <video ref=${setRef} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
+            class="h-full w-full object-contain" onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}></video>
+          ${!playing && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
+            <${Icon} name="play" class="ml-1 text-xl" /></span>`}
+          <button type="button" onClick=${(e) => { e.stopPropagation(); full(); }} aria-label="Pantalla completa"
+            class="rr-prev-full inline-flex items-center gap-2 rounded-full bg-black/70 text-[13px] font-medium text-white">
+            <${Icon} name="expand" class="text-[12px]" />Pantalla completa</button>
+        </div>
+      </div>
+      <div class="shrink-0 px-4 pb-5 pt-4">${actions}</div>
+    </aside>`;
+  };
+
+  /* NEW (v3.9): the reel "grows" from the month panel into the main area when "Pedir cambios" switches to "Semana":
+     a copy of the poster flies from the panel's picture to the reel's new place (the real picture is hidden until it lands). */
+  function flyIn(from) {
+    const el = document.querySelector('.rr-reel-box');
+    if (!from || !el || !el.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const to = el.getBoundingClientRect();
+    const clone = document.createElement('div');
+    const px = (n) => n + 'px';
+    Object.assign(clone.style, { position: 'fixed', zIndex: '200', pointerEvents: 'none', borderRadius: '12px', backgroundColor: '#000',
+      backgroundImage: `url("${from.poster}")`, backgroundSize: 'cover', backgroundPosition: 'center',
+      left: px(to.left), top: px(to.top), width: px(to.width), height: px(to.height) });
+    document.body.appendChild(clone);
+    el.style.opacity = '0';
+    const end = () => { clone.remove(); el.style.opacity = ''; };
+    const a = clone.animate([
+      { left: px(from.left), top: px(from.top), width: px(from.width), height: px(from.height) },
+      { left: px(to.left), top: px(to.top), width: px(to.width), height: px(to.height) }],
+      { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    a.onfinish = end; a.oncancel = end;
   }
 
   /* ---------- Screen 1 ---------- */
@@ -653,10 +769,19 @@
       if (view === 'mes') setMonth(RR.monthOf(state.weekIdx, state.day));
       dispatch({ type: 'SET_VIEW', view });
     };
+    const focusComposer = useRef(false);
     const pickDay = (weekIdx, day) => {
       dispatch({ type: 'SET_WEEK', weekIdx, day });
+      // CHANGED (v3.9): desktop: the day only gets selected (highlighted tile + preview in the side panel); "Semana" opens from "Pedir cambios"
+      if (desk) return;
       dispatch({ type: 'SET_VIEW', view: 'semana' });
       setFromMonth(true);
+    };
+    // NEW (v3.9): "Pedir cambios" in the month preview: go to "Semana" on this reel, grow the picture into place, open the text box
+    const askChanges = (from) => {
+      RR.flip = from;
+      focusComposer.current = true;
+      setView('semana');
     };
     // Opened from the calendar: the phone's Back key goes back to the month (same month as before)
     RR.useBack(fromMonth && state.view === 'semana', () => { setFromMonth(false); dispatch({ type: 'SET_VIEW', view: 'mes' }); });
@@ -681,8 +806,17 @@
     useEffect(() => { prevPos.current = pos; }, [pos]);
     // CHANGED (v2.4): switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
     const prevView = useRef(state.view);
-    if (state.view !== prevView.current) slide = 'view-in';
+    if (state.view !== prevView.current) slide = RR.flip ? '' : 'view-in';   // (no zoom while the reel flies in from the month panel)
     useEffect(() => { prevView.current = state.view; }, [state.view]);
+    useEffect(() => {
+      if (!desk || state.view !== 'semana') return undefined;
+      const from = RR.flip; RR.flip = null;
+      if (from) flyIn(from);
+      if (!focusComposer.current) return undefined;
+      focusComposer.current = false;
+      const tm = setTimeout(() => { const b = document.querySelector('[data-rr-composer]'); if (b) b.focus(); }, 80);
+      return () => clearTimeout(tm);
+    }, [state.view]);
     const slideRef = useRef({ pos, view: state.view, slide });
     if (slideRef.current.pos !== pos || slideRef.current.view !== state.view) slideRef.current = { pos, view: state.view, slide };
 
@@ -751,7 +885,7 @@
     } else if (video.status === 'empty') {
       body = html`<${EmptyState} icon="calendar-xmark" title=${`Sin reel el ${RR.DAY_LONG[state.day]}`} body="No hay reel programado para este día. Elige otro día de la semana para seguir revisando." />`;
     } else {
-      // CHANGED (v3.1): on desktop the action bar sits inside the reel column (same width as the picture), so it is passed to Player
+      // CHANGED (v3.8): desktop: only "Aprobar reel" + trash sit under the picture (inside the reel column); the other states are in the side panel
       const bar = html`<${BottomBar} video=${video} approving=${approving}
           onApprove=${approve}
           onUndoApprove=${() => dispatch({ type: 'UNAPPROVE', key: video.key })}
@@ -766,7 +900,43 @@
         ${!desk && bar}`;
     }
 
-    return html`<div class="flex h-full flex-col">
+    /* MOVED + CHANGED (v3.6): the desktop side panel is built here (was in js/app.js) because its buttons need this screen's
+       approve / discard. It is ALWAYS on screen in "Reels" so the layout never jumps (v3.1). Per state:
+       nothing logged -> "Pedir cambios" (Aprobar + trash stay under the picture); approved -> green check + Deshacer; redo -> trash + Deshacer;
+       sent to the team -> read only. */
+    let panel = null;
+    if (desk) {
+      const pv = video;
+      const undoOk = () => dispatch({ type: 'UNAPPROVE', key: pv.key });
+      let inner;
+      // CHANGED (v3.9): "Mes": the panel previews the highlighted day's reel (always the same one as the highlighted tile)
+      if (state.view === 'mes') {
+        inner = !stats.total || !pv.key
+          ? html`<${RR.PanelEmpty} icon=${!stats.total ? 'clapperboard' : 'calendar-xmark'} title=${!stats.total ? 'Reels en producción' : 'Sin reel este día'} />`
+          : html`<${RR.MonthPreview} key=${pv.key} video=${pv} onAsk=${askChanges}
+              onApprove=${() => { dispatch({ type: 'APPROVE', key: pv.key }); showToast({ icon: 'check', text: `Reel ${dayName(pv.day)} aprobado`, action: 'Deshacer', onAction: () => dispatch({ type: 'UNAPPROVE', key: pv.key }) }); }}
+              onUndoApprove=${undoOk} onRestore=${() => dispatch({ type: 'RESTORE', key: pv.key })} />`;
+      } else if (!pv) inner = html`<${RR.PanelEmpty} icon="hand-pointer" title="Selecciona un reel" body="Elige un día del calendario para pedir cambios." />`;
+      else if (!pv.key) inner = html`<${RR.PanelEmpty} icon="calendar-xmark" title="Sin reel este día" />`;
+      else if (pv.status === 'discarded') inner = html`<${RR.RedoPanel} key=${pv.key + (pv.redoReason || '')} meta=${pv} reason=${pv.redoReason} editable=${!pv.locked} noun="reel"
+        onUndo=${pv.locked ? null : () => dispatch({ type: 'RESTORE', key: pv.key })}
+        onSave=${(val) => dispatch({ type: 'DISCARD', key: pv.key, reason: val })} />`;
+      else if (pv.comments.length === 0 && (pv.locked || pv.status === 'approved')) {
+        inner = pv.status === 'approved'
+          ? html`<${RR.PanelEmpty} icon="check" tone="ok" title=${pv.locked ? 'Aprobado y enviado al equipo' : 'Reel aprobado'} body=${pv.locked ? null : 'Deshaz la aprobación para pedir cambios.'}>
+              ${!pv.locked && html`<${Button} variant="secondary" onClick=${undoOk}><${Icon} name="rotate-left" />Deshacer<//>`}<//>`
+          : html`<${RR.PanelEmpty} icon="lock" title="Este reel ya se envió al equipo" />`;
+      } else {
+        // title-row buttons: only an approved reel that still lists changes (green check + Deshacer)
+        const headerAction = pv.locked ? null
+          : pv.status === 'approved' ? html`<${RR.PanelApproved} label="Reel aprobado" onUndo=${undoOk} />`
+          : null;
+        inner = html`<${RR.ChangesScreen} key=${pv.key} panel=${true} videoRef=${videoRef} video=${pv} dispatch=${dispatch} headerAction=${headerAction} onClose=${() => {}} />`;
+      }
+      panel = html`<${RR.PanelWrap}>${inner}<//>`;
+    }
+
+    return html`<${React.Fragment}><div class="flex h-full flex-col">
       ${/* NEW (v3.0): desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
       ${desk
         ? (state.view === 'semana'
@@ -800,6 +970,6 @@
         reason=${video.redoReason} editable=${!video.locked}
         onClose=${() => setReasonSheet(false)}
         onSave=${(val) => { setReasonSheet(false); dispatch({ type: 'DISCARD', key: video.key, reason: val }); }} />`}
-    </div>`;
+    </div>${panel}<//>`;
   };
 })();

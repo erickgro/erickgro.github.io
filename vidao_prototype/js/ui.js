@@ -436,7 +436,12 @@
       remove(entry) {
         const i = stack.indexOf(entry);
         if (i >= 0) stack.splice(i, 1);
-        if (!stack.length && guard) { guard = false; ignore++; history.back(); }
+        // FIXED (v3.8): the extra history entry is only dropped once the stack is STILL empty a moment later. Closing one layer and opening
+        // another in the same step (the "⋮" menu -> "Editar" / "Responder" sheet) used to drop and re-add it in a way that lost the entry,
+        // so closing the sheet then sent the browser Back, out of the prototype.
+        if (!stack.length && guard) {
+          setTimeout(() => { if (!stack.length && guard) { guard = false; ignore++; history.back(); } }, 0);
+        }
       },
     };
   })();

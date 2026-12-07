@@ -12,23 +12,48 @@
   function navItem({ id, icon, label, badge, active, onClick, strong = false }) {
     return html`<button key=${id} type="button" onClick=${onClick} aria-current=${active}
       class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? (strong ? 'bg-foreground font-semibold text-background' : 'bg-surface-2') : 'hover:bg-surface-2/60')}>   ${/* CHANGED (v3.2): desktop sidebar (strong): the open section is a white pill with dark text */''}
-      <${Icon} name=${icon} class=${cx('w-5', active && strong ? 'text-background' : 'text-muted')} /><span class="flex-1">${label}</span>
-      ${badge > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
+      <${Icon} name=${icon} class=${cx('w-5', active && strong ? 'text-background' : 'text-muted')} /><span class="rr-nav-label flex-1">${label}</span>
+      ${badge > 0 && html`<span class="rr-nav-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
     </button>`;
   }
 
   /* NEW (v3.0): desktop sidebar (replaces the hamburger menu from 900px wide) */
+  /* CHANGED (v3.7): between 900px and 1099px the sidebar is a 64px icon rail (labels hidden, badges shrink to a dot) so the reel and the
+     panel get the room; the top button opens it over the content (a scrim closes it, so does Esc or choosing a section). From 1100px it is
+     the full sidebar as before. The widths live in css/theme.css (.rr-side-slot / .rr-sidebar). */
   function Sidebar({ section, onSection, reelsBadge, designBadge, onReset }) {
-    return html`<nav aria-label="Menú principal" class="rr-sidebar">
-      <p class="mb-4 flex items-center gap-2 pl-3 pt-1 text-[17px] font-semibold"><${Icon} name="film" class="text-muted" />Centro Vidao</p>
-      ${navItem({ id: 'reels', icon: 'film', label: 'Reels', badge: reelsBadge, active: section === 'reels', strong: true, onClick: () => onSection('reels') })}
-      ${navItem({ id: 'diseno', icon: 'palette', label: 'Diseño', badge: designBadge, active: section === 'diseno', strong: true, onClick: () => onSection('diseno') })}
-      <div class="flex-1"></div>
-      <button type="button" onClick=${onReset} class="flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted hover:bg-surface-2/60">
-        <${Icon} name="rotate-left" class="w-5" /><span class="flex-1 text-left">Reiniciar prototipo</span>
-        <span class="font-mono text-[12px] text-muted">${RR.VERSION}</span>
-      </button>
-    </nav>`;
+    const [open, setOpen] = useState(false);
+    // NEW (v3.9): from 1100px the menu button folds the sidebar into the icon rail and back (kept for the visit); 900-1099px keeps the overlay
+    const [collapsed, setCollapsed] = useState(!!RR.sideCollapsed);
+    const toggle = () => {
+      if (window.matchMedia && window.matchMedia('(min-width: 1100px)').matches) { RR.sideCollapsed = !collapsed; setCollapsed(!collapsed); }
+      else setOpen(!open);
+    };
+    useEffect(() => {
+      if (!open) return undefined;
+      const h = (e) => { if (e.key === 'Escape') setOpen(false); };
+      window.addEventListener('keydown', h);
+      return () => window.removeEventListener('keydown', h);
+    }, [open]);
+    const go = (id) => { setOpen(false); onSection(id); };
+    return html`<div class=${cx('rr-side-slot', open && 'is-open', collapsed && 'is-collapsed')}>
+      ${open && html`<div class="rr-side-scrim fade-in" onClick=${() => setOpen(false)}></div>`}
+      <nav aria-label="Menú principal" class="rr-sidebar">
+        <div class="mb-4 flex items-center gap-2 pt-1">
+          <button type="button" class="rr-side-toggle inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-surface-2/60"
+            aria-label=${open ? 'Cerrar menú' : 'Abrir menú'} aria-expanded=${open || !collapsed} onClick=${toggle}><${Icon} name=${open ? 'xmark' : 'bars'} class="text-[16px]" /></button>
+          ${/* CHANGED (v3.9): the film icon next to the name is gone: just the menu icon and "Centro Vidao" */''}
+          <p class="rr-nav-label rr-side-name text-[17px] font-semibold">Centro Vidao</p>
+        </div>
+        ${navItem({ id: 'reels', icon: 'film', label: 'Reels', badge: reelsBadge, active: section === 'reels', strong: true, onClick: () => go('reels') })}
+        ${navItem({ id: 'diseno', icon: 'palette', label: 'Diseño', badge: designBadge, active: section === 'diseno', strong: true, onClick: () => go('diseno') })}
+        <div class="flex-1"></div>
+        <button type="button" onClick=${() => { setOpen(false); onReset(); }} aria-label="Reiniciar prototipo" class="flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] text-muted hover:bg-surface-2/60">
+          <${Icon} name="rotate-left" class="w-5" /><span class="rr-nav-label flex-1 text-left">Reiniciar prototipo</span>
+          <span class="rr-nav-label font-mono text-[12px] text-muted">${RR.VERSION}</span>
+        </button>
+      </nav>
+    </div>`;
   }
 
   // CHANGED (v2.0): the menu now switches between "Reels" and "Diseño" (section) and shows the designs still to review
@@ -158,26 +183,7 @@
     const [panelW, setPanelW] = useState(RR.panelWidth || null);
     const contentRef = useRef(null);
     RR.setPanelW = setPanelW;   // used by RR.PanelWrap (reels and Por aprobar share the same resizable panel)
-    const empty = (icon, title, body) => html`<aside class="rr-panel flex h-full flex-col items-center justify-center px-8 text-center" aria-label="Panel de cambios">
-        <span class="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-muted"><${Icon} name=${icon} class="text-xl" /></span>
-        <p class="text-[16px] font-semibold">${title}</p>
-        ${body && html`<p class="mt-2 max-w-[30ch] text-[14px] leading-relaxed text-muted">${body}</p>`}
-      </aside>`;
-    let panel = null;
-    if (desk && !isDesign) {
-      const pv = state.view === 'semana' ? RR.getVideo(state, state.weekIdx, state.day) : null;
-      let inner;
-      if (!pv) inner = empty('hand-pointer', 'Selecciona un reel', 'Elige un día del calendario para pedir cambios.');
-      else if (!pv.key) inner = empty('calendar-xmark', 'Sin reel este día', null);
-      // NEW (v3.4): a reel that will be redone shows its reason in the panel (was a button under the picture)
-      else if (pv.status === 'discarded') inner = html`<${RR.RedoPanel} key=${pv.key + (pv.redoReason || '')} reason=${pv.redoReason} editable=${!pv.locked} noun="reel"
-        onSave=${(val) => dispatch({ type: 'DISCARD', key: pv.key, reason: val })} />`;
-      else if (pv.comments.length === 0 && (pv.locked || pv.status === 'approved' || pv.status === 'discarded')) {
-        inner = empty(pv.locked ? 'lock' : pv.status === 'approved' ? 'check' : 'trash-can', pv.locked ? 'Este reel ya se envió al equipo' : pv.status === 'approved' ? 'Este reel está aprobado' : 'Este reel se rehará por completo',
-          pv.locked ? null : pv.status === 'approved' ? 'Deshaz la aprobación para pedir cambios.' : null);
-      } else inner = html`<${RR.ChangesScreen} key=${pv.key} panel=${true} videoRef=${videoRef} video=${pv} dispatch=${dispatch} onClose=${() => {}} />`;
-      panel = html`<${RR.PanelWrap}>${inner}<//>`;
-    }
+    // MOVED (v3.6): the desktop side panel for Reels is now built inside RR.MainScreen (its buttons need that screen's approve / discard)
     const screens = html`<${React.Fragment}>
       ${isDesign
         ? html`<${RR.DesignScreen} state=${state} dispatch=${dispatch} showToast=${showToast} hideToast=${hideToast} openMenu=${() => setMenu(true)} />`
@@ -185,7 +191,6 @@
         showToast=${showToast} openChanges=${openChanges} changesOpen=${!!changes}
         openSummary=${() => setSummary(true)} openMenu=${() => setMenu(true)} />`}
       <${RR.Toast} toast=${toast} onAction=${onToastAction} />
-      ${panel}
       ${!desk && changesVideo && changesVideo.key && html`<${RR.ChangesScreen} key=${changesVideo.key} video=${changesVideo}
         dispatch=${dispatch} startTime=${changes.startTime} onClose=${closeChanges} />`}
       ${summary && html`<${RR.SummarySheet} state=${state}

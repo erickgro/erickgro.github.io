@@ -223,13 +223,18 @@
   /* ---------- Review: bottom bar (same states as the reels' bar in js/screens/main.js) ---------- */
   function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason, desk = false }) {
     const n = d.comments.length;
-    // CHANGED (v3.3): desktop (inline review): the bar sits under the picture, no top border, no "Pedir cambios" (the panel is always there)
     const wrap = (children) => html`<div class=${desk ? 'rr-dreview-actions' : 'rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
-    if (d.status === 'discarded' && desk) {
-      // NEW (v3.4): desktop: the reason is in the side panel (RR.RedoPanel), so only the status and "Deshacer" are left here
+    // CHANGED (v3.8): desktop: only "Aprobar diseño" + trash sit under the picture; the other states are shown in the side panel (see DesignReview)
+    if (desk) {
+      if (d.status === 'discarded' || d.status === 'approved' || n > 0) return null;
       return wrap(html`
-        <p class="flex min-w-0 flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="trash-can" class="shrink-0 text-muted" /><span class="truncate">${RR.REDO.status}</span></p>
-        <${Button} variant="secondary" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`);
+        <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-0 flex-1">
+          <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar diseño'}
+        <//>
+        <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
+          class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
+          <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
+        </button>`);
     }
     if (d.status === 'discarded') {
       return wrap(html`
@@ -245,8 +250,6 @@
         <p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="check" class="text-muted" />${RR.DESIGN_WORDS.approved}</p>
         <${Button} variant="secondary" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer<//>`);
     }
-    // CHANGED (v3.5): desktop: no "Siguiente" (the strip on top moves between designs); the bar only says the state
-    if (n > 0 && desk) return wrap(html`<p class="flex flex-1 items-center gap-2 text-[15px] font-medium"><${Icon} name="comment" class="text-muted" />Cambios pedidos</p>`);
     if (n > 0) {
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
@@ -256,12 +259,12 @@
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
     }
     return wrap(html`
-      ${!desk && html`<button type="button" onClick=${onOpenChanges}
+      ${html`<button type="button" onClick=${onOpenChanges}
         class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
         <${RR.CommentCount} n=${0} outline=${true} muted=${true} /><span class="truncate">Pedir cambios</span>
       </button>`}
-      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class=${desk ? 'min-w-0 flex-1' : 'min-w-[124px]'}>
-        <${Icon} name="check" />${approving ? 'Aprobado' : (desk ? 'Aprobar diseño' : 'Aprobar')}
+      <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
+        <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}
       <//>
       <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
@@ -381,27 +384,22 @@
               </div>
             </div>
             <p class="w-full max-w-[560px] shrink-0 truncate pt-3 text-center text-[13px] text-muted"><span class="font-medium text-foreground">${d.name}</span> · ${tabLabel(d.tab)} · ${metaLine(d)}</p>
-            <${ReviewBar} desk=${true} d=${d} approving=${approving}
-              onApprove=${approve}
-              onUndoApprove=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })}
-              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }}
-              onRestore=${() => dispatch({ type: 'D_RESTORE', id: d.id })}
-              onOpenChanges=${() => {}}
-              onOpenReason=${() => setReasonSheet(true)}
-              onNext=${onNext} />
+            <${ReviewBar} desk=${true} d=${d} approving=${approving} onApprove=${approve}
+              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} />
           </div>
         </div>
-        ${/* CHANGED (v3.4): same rules as the reels' panel: a design to redo shows its reason; an approved one has no text box */''}
+        ${/* CHANGED (v3.6): same rules as the reels' panel; the status and its buttons live here (the bar under the picture is gone) */''}
         <${RR.PanelWrap}>${d.status === 'discarded'
           ? html`<${RR.RedoPanel} key=${d.id + (d.redoReason || '')} reason=${d.redoReason} editable=${true} noun="diseño"
+              onUndo=${() => dispatch({ type: 'D_RESTORE', id: d.id })}
               onSave=${(val) => dispatch({ type: 'D_DISCARD', id: d.id, reason: val })} />`
           : d.status === 'approved' && d.comments.length === 0
-            ? html`<aside aria-label="Panel de cambios" class="rr-panel flex h-full flex-col items-center justify-center px-8 text-center">
-                <span class="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-surface text-muted"><${Icon} name="check" class="text-xl" /></span>
-                <p class="text-[16px] font-semibold">Este diseño está aprobado</p>
-                <p class="mt-2 max-w-[30ch] text-[14px] leading-relaxed text-muted">Deshaz la aprobación para pedir cambios.</p>
-              </aside>`
-            : html`<${DesignChanges} key=${d.id} panel=${true} d=${d} dispatch=${dispatch} onClose=${() => {}} />`}<//>
+            ? html`<${RR.PanelEmpty} icon="check" tone="ok" title=${RR.DESIGN_WORDS.approved} body="Deshaz la aprobación para pedir cambios.">
+                <${Button} variant="secondary" onClick=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })}><${Icon} name="rotate-left" />Deshacer<//><//>`
+            : html`<${DesignChanges} key=${d.id} panel=${true} d=${d} dispatch=${dispatch} onClose=${() => {}}
+                headerAction=${d.status === 'approved'
+                  ? html`<${RR.PanelApproved} label=${RR.DESIGN_WORDS.approved} onUndo=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })} />`
+                  : null} />`}<//>
         ${dialogs}
       </div>`;
     }
@@ -472,7 +470,7 @@
 
   /* NEW (v3.3): what was typed but not sent, per design (the panel stays on screen while the person moves between designs) */
   RR.designDrafts = {};
-  function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false }) {
+  function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false, headerAction = null }) {
     const [text, setText] = useState(panel ? (RR.designDrafts[d.id] || '') : '');
     const textRef = useRef(text);
     textRef.current = text;
@@ -594,7 +592,9 @@
     <//>`;
     /* NEW (v3.3): desktop panel: title + text box pinned on top, the changes list scrolls under them (same order as the reels' panel) */
     if (panel) return html`<aside aria-label="Pedir cambios" class="rr-panel flex h-full flex-col bg-background">
-      <h2 class="rr-panel-title shrink-0 px-4 pb-3 pt-5 font-semibold tracking-tight">Pedir cambios</h2>
+      <div class="flex min-h-[40px] shrink-0 items-center justify-between gap-2 px-4 pb-3 pt-5">
+        <h2 class="rr-panel-title min-w-0 font-semibold tracking-tight">Pedir cambios</h2>${headerAction}
+      </div>
       <div ref=${composerRef} class="shrink-0 px-4 pb-4">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           <textarea ref=${inputRef} data-rr-composer rows="2" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
