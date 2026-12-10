@@ -551,7 +551,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-day-row .rr-empty-ic.rr-empty-ic { font-size: 13px; }
   .rr-plan-over-list.rr-plan-over-list { margin: 4px 0 0; padding: 4px 0 0; justify-content: flex-start; border-left: 0; border-top: 1px solid rgb(var(--border)); }
   .rr-reel-head { margin: 0 0 8px; height: 24px; line-height: 24px; font-size: 14px; font-weight: 600; text-align: center; }
-  .rr-split .rr-desk-wrap { padding: 16px 24px 24px; }
+  .rr-split .rr-desk-wrap { padding: 24px; }   /* CHANGED (v3.49): equal 24px margin on all four sides of the dark stage */
 }
 
 /* CHANGED (v3.39): size of the day-list thumbnail (the Tailwind w-/aspect- classes are not in the pre-built css/tailwind.css, so it collapsed to 0) */
@@ -591,3 +591,19 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-row-ic { width: 14px; height: 14px; }
   .rr-row-dot { flex: none; }
 }
+
+/* CHANGED (v3.49): icon back on the status line (v3.47 layout), always with its 14px slot */
+@media (min-width: 900px) { .rr-row-status { display: flex; align-items: center; gap: 6px; } }
+
+/* CHANGED (v3.50): red dot = same diameter as the check circle (~12px at 14px); approved check dimmed so red is the only loud colour in the list */
+@media (min-width: 900px) {
+  .rr-row-dot { width: 12px; height: 12px; }
+  .rr-row-ic svg { display: block; }
+  .rr-row-ic svg circle[fill="rgb(var(--success))"], .rr-row-ic svg circle[fill*="--success"] { opacity: .6; }
+}
+
+/* CHANGED (v3.51): red dot 10px (was 12px): still the only saturated colour, less heavy next to the 14px icons */
+@media (min-width: 900px) { .rr-row-dot.rr-row-dot { width: 10px; height: 10px; } }
+
+/* CHANGED (v3.52): phone: status icons on the thumbnails 14px (was 16px), so they cover less of the picture */
+@media (max-width: 899px) { .rr-glyph.rr-glyph { width: 14px; height: 14px; } }

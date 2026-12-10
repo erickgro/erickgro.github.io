@@ -122,10 +122,10 @@
   /* NEW: the same status icons, without the border, for use outside the thumbnails (the summary sheet).
      "cut" = colour of the details cut out of the icon (the check, the trash lines); pass the colour behind the icon. */
   /* NEW: mono={true} draws every icon in white only (no green / gray), used by the summary sheet */
-  RR.StatusIcon = function StatusIcon({ glyph, cut = BG, size = 16, mono = false }) {
+  RR.StatusIcon = function StatusIcon({ glyph, cut = BG, size = 16, mono = false, color = null }) {
     const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
     const shapes = GLYPHS[glyph].map((s, i) => {
-      const c = mono ? WHITE : s.c;
+      const c = mono ? WHITE : (color || s.c);   // NEW (v3.50): color = one colour for the whole icon (muted rows in the desktop lists)
       return React.createElement(s.t, {
         key: i, ...s.a, ...round,
         fill: s.m === 'fill' ? c : 'none', stroke: s.m === 'fill' ? 'none' : (s.m === 'cut' ? cut : c), strokeWidth: s.w });
@@ -145,9 +145,11 @@
     // Pass 1: the background-colour border (outside every shape). Pass 2: the icon itself, on top.
     const border = shapes.filter((s) => s.halo !== false).map((s, i) => React.createElement(s.t, {
       key: 'b' + i, ...s.a, ...round, stroke: BG, strokeWidth: s.m === 'fill' ? HALO : s.w + HALO, fill: s.m === 'fill' ? BG : 'none' }));
+    // CHANGED (v3.52): only the red dot is loud: approved = dimmed green, every other resolved state = muted gray (details cut out in the background colour keep their colour)
+    const tone = (sh) => (sh.m === 'cut' ? sh.c : glyph === 'approved' ? 'rgb(var(--success) / .6)' : 'rgb(var(--muted))');
     const icon = shapes.map((s, i) => React.createElement(s.t, {
       key: 'i' + i, ...s.a, ...round,
-      fill: s.m === 'fill' ? s.c : 'none', stroke: s.m === 'fill' ? 'none' : s.c, strokeWidth: s.w }));
+      fill: s.m === 'fill' ? tone(s) : 'none', stroke: s.m === 'fill' ? 'none' : tone(s), strokeWidth: s.w }));
     // Inside the thumbnail, top-right corner (4px from the top and right edges)
     // CHANGED (v3.11): tooltip + accessible label (GLYPH_LABEL); size class rr-glyph (bigger on desktop, css/theme.css)
     const label = GLYPH_LABEL[glyph];
@@ -157,6 +159,10 @@
   }
   RR.StatusGlyph = StatusGlyph;   // NEW (v2.0): also used on the "Por aprobar" thumbnails in Diseño (js/screens/design.js)
   RR.STATUS_ICON = STATUS_ICON;
+  /* NEW (v3.50): icon of a status in the desktop lists. Only "Por aprobar" (red dot) is loud: approved is a dimmed green, every other resolved state is the muted gray. */
+  RR.rowIcon = function rowIcon(glyph) {
+    return html`<${RR.StatusIcon} glyph=${glyph} size=${14} color=${glyph === 'approved' ? null : 'rgb(var(--muted))'} />`;
+  };
 
   /* Thumbnail locked to a 3:4 box. Shows a placeholder when there's no video
      or the image hasn't loaded, so it never looks like a broken gap. */
@@ -207,12 +213,16 @@
               <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             </div>
             <span class="min-w-0 text-left">
-              ${/* CHANGED (v3.48): the status icon (red dot when waiting) sits left of the day name; nothing is reserved when a day has no icon. The status text stays below. */''}
               <span class="rr-row-line">
-                ${RR.needsDecision(v) ? html`<span class="rr-row-dot rr-notify" aria-hidden="true"></span>` : icon ? html`<span class="rr-row-ic" aria-hidden="true"><${RR.StatusIcon} glyph=${icon.glyph} size=${14} /></span>` : null}
                 <span class=${cx('rr-date block text-[14px] leading-tight whitespace-nowrap', selected ? 'font-semibold text-foreground is-on' : 'text-foreground')} title=${RR.isToday(RR.weekDate(state.weekIdx, day)) ? 'Hoy' : undefined}>${cap(RR.DAY_LONG[day])} ${week.dates[day]}${RR.isToday(RR.weekDate(state.weekIdx, day)) ? ' · Hoy' : ''}</span>
               </span>
-              <span class="mt-1 block text-[12px] leading-tight text-muted">${label}</span>
+              ${/* CHANGED (v3.49): the icon sits left of the status text, and EVERY row has one (sent weeks use the lock; no reel / in production use their calendar / clapperboard), so the status texts always line up */''}
+              <span class=${cx('rr-row-status mt-1 text-[12px] leading-tight', RR.needsDecision(v) ? 'text-foreground' : 'text-muted')}>
+                <span class="rr-row-ic" aria-hidden="true">${RR.needsDecision(v) ? html`<span class="rr-row-dot rr-notify"></span>`
+                  : num == null ? html`<${Icon} name=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} variant=${weekEmpty ? 'solid' : 'regular'} class="text-[11px]" />`
+                  : RR.rowIcon((STATUS_ICON[v.status] || { glyph: 'locked' }).glyph)}</span>
+                <span class="min-w-0">${label}</span>
+              </span>
             </span>
           </button>`;
         }

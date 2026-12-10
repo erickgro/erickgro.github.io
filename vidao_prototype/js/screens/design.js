@@ -373,17 +373,19 @@
                 </div>
                 <span class="min-w-0 text-left">
                   <span class="rr-row-line">
-                    ${RR.isPending(dd.status) ? html`<span class="rr-row-dot rr-notify" aria-hidden="true"></span>` : icon ? html`<span class="rr-row-ic" aria-hidden="true"><${RR.StatusIcon} glyph=${icon.glyph} size=${14} /></span>` : null}
                     <span class=${cx('block truncate text-[14px] leading-tight', i === index ? 'font-semibold text-foreground' : 'text-foreground')}>${dd.name}</span>
                   </span>
-                  <span class="mt-1 block text-[12px] leading-tight text-muted">${RR.isPending(dd.status) ? 'Por aprobar' : (STATUS_TXT[dd.status] || '')}</span>
+                  <span class=${cx('rr-row-status mt-1 text-[12px] leading-tight', RR.isPending(dd.status) ? 'text-foreground' : 'text-muted')}>
+                    <span class="rr-row-ic" aria-hidden="true">${RR.isPending(dd.status) ? html`<span class="rr-row-dot rr-notify"></span>` : icon ? RR.rowIcon(icon.glyph) : null}</span>
+                    <span class="min-w-0">${RR.isPending(dd.status) ? 'Por aprobar' : (STATUS_TXT[dd.status] || '')}</span>
+                  </span>
                 </span>
               </button>`;
             })}
           </div>
         </aside>
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div class="relative mx-6 mb-6 mt-4 flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+          <div style=${{ margin: 24 }} class="relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
             <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
               class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>
