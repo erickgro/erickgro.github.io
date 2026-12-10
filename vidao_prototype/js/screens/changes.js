@@ -159,7 +159,9 @@
     // opens again when the person opens it, or when a change is saved (the new card is then scrolled to and highlighted).
     const [drawerOpen, setDrawerOpen] = useState(true);
     const cardsRef = useRef(null);
-    useEffect(() => { if (panel) setDrawerOpen(!libCat); }, [libCat]);
+    // CHANGED (v3.31): if the person closes the drawer themself it stays closed (only a saved change reopens it); it still folds while a library is open
+    const drawerClosedByUser = useRef(false);
+    useEffect(() => { if (panel) setDrawerOpen(!libCat && !drawerClosedByUser.current); }, [libCat]);
     /* NEW (v1.4): toast shown just above the text box ("Se cambió Mateo por Toño · Deshacer") */
     const [toast, setToast] = useState(null);
     const toastTimer = useRef(null);
@@ -368,7 +370,7 @@
     // Scroll to and flash a newly saved card
     useEffect(() => {
       if (!flashId) return;
-      if (panel && !drawerOpen) { setDrawerOpen(true); return undefined; }   // NEW (v3.3): open the drawer first, then come back here
+      if (panel && !drawerOpen) { drawerClosedByUser.current = false; setDrawerOpen(true); return undefined; }   // NEW (v3.3): open the drawer first, then come back here
       // CHANGED (v1.4): after a replacement, scroll so the EARLIER card sits at the top of the list (the new card is below it)
       const earlier = flashExtra.map((id) => document.getElementById('cm-' + id)).find(Boolean);
       const el = earlier || document.getElementById('cm-' + flashId);
@@ -1035,12 +1037,12 @@
             </div>
             <div ref=${scrollRef} class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
               ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
-              ${!readOnly && html`<div class="mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p>${accordion}</div>`}
+              ${!readOnly && html`<div class="mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p><div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
             </div>
             ${!readOnly && comments.length > 0 && html`<div class="flex shrink-0 flex-col border-t border-border bg-surface/50" style=${{ maxHeight: '55%' }}>
-              <button type="button" aria-expanded=${drawerOpen} onClick=${() => setDrawerOpen(!drawerOpen)} onMouseDown=${(e) => e.preventDefault()}
+              <button type="button" aria-expanded=${drawerOpen} onClick=${() => { drawerClosedByUser.current = drawerOpen; setDrawerOpen(!drawerOpen); }} onMouseDown=${(e) => e.preventDefault()}
                 class="flex h-12 w-full shrink-0 items-center gap-2 px-4 text-left text-[15px] font-semibold hover:bg-surface-2/60">
                 <${RR.CommentCount} n=${comments.length} muted=${true} /><span class="flex-1">Tus cambios</span>
                 <${Icon} name=${drawerOpen ? 'chevron-down' : 'chevron-up'} class="text-[12px] text-muted" />
@@ -1073,6 +1075,8 @@
       ${chipsAbove}
       <div ref=${scrollRef} onScroll=${(e) => { if (!hideWorkspace && !libVisible && !scriptEdit) savedScroll.current = e.target.scrollTop; }}
         class=${cx('relative flex min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain',
+          // NEW (v3.31): phone: the "Tus cambios" list uses the video player's colour, separated from the player by a subtle line
+          (!libVisible && !scriptEdit) && 'rr-changes-area',
           (libVisible || scriptEdit) ? 'flex-1' : (hideWorkspace || fillMode) ? 'shrink-0' : 'shrink')}>${middle}</div>
       ${chipsBelow}
       ${zone4}

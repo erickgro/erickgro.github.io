@@ -496,11 +496,10 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-day-strip.rr-day-strip { column-gap: clamp(8px, calc(1.1vh + 2px), 14px); }
   /* NEW (v3.14): desktop "Pedir cambios" accordion: rows only (no box); the chevron sits on the right, the label lines up with the heading above */
   /* NEW (v3.15): the "¿Qué quieres cambiar?" header row: it shares the list's hairline, so label and rows read as one group */
-  .rr-acc-head { position: relative; padding: 14px 16px 8px; }
-  /* CHANGED (v3.16): hairlines are inset 16px on both sides (they no longer touch the panel edge) */
-  .rr-acc-head::before { left: 0 !important; right: 0 !important; }   /* v3.17: the line above the question is full width */
-  .rr-acc-head::before, .rr-acc-row::before, .rr-acc-row:last-child::after { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: rgb(var(--border)); pointer-events: none; }
-  .rr-acc-row:last-child::after { top: auto; bottom: 0; }
+  /* CHANGED (v3.31): the rows live in a dark card (no border) with inset hairlines between them; "¿Qué quieres cambiar?" sits outside, above the card */
+  .rr-acc-head { padding: 14px 16px 8px; }
+  .rr-acc-card { margin: 0 16px; border-radius: 16px; background: rgb(var(--surface)); overflow: hidden; }
+  .rr-acc-card .rr-acc-row + .rr-acc-row::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: rgb(var(--border)); pointer-events: none; }
   .rr-acc-row { position: relative; }
   /* NEW (v3.14): download button in the top-right corner of the dark stage in Diseño › Por aprobar */
   .rr-stage-dl { position: absolute; top: 12px; right: 12px; z-index: 10; }
@@ -527,3 +526,11 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* NEW (v3.27): the green button of the "Renovación" page (tailwind.css is pre-built, so mt-6 is not guaranteed to exist) */
 .rr-renew-cta { margin-top: 24px; }
+
+/* NEW (v3.31): phone: "Tus cambios" area has the video player's background and a subtle divider under the player */
+/* CHANGED (v3.32): pure-black player vs --surface cards was too heavy, so the area uses --background (9 11 9), one step lifted from the player's black; the divider still marks the edge */
+.rr-changes-area { background: rgb(var(--background)); border-top: 1px solid rgb(255 255 255 / .08); }
+@media (min-width: 900px) { .rr-changes-area { background: transparent; border-top: 0; } }
+
+/* NEW (v3.33): phone: the player area uses the app background (same as the "Tus cambios" list) instead of pure black. Desktop keeps --player. */
+@media (max-width: 899px) { .bg-player.bg-player { background-color: rgb(var(--background)); } }   /* doubled class: tailwind.css loads after this file */
