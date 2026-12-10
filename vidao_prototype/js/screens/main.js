@@ -27,7 +27,7 @@
     return html`<div role="tablist" class="flex rounded-xl bg-surface-2 p-1">
       ${[['semana', 'Semana'], ['mes', 'Mes']].map(([id, label]) => html`
         <button key=${id} type="button" role="tab" aria-selected=${view === id} onClick=${() => onView(id)}
-          class=${cx('h-9 rounded-lg px-3.5 text-[14px] font-medium transition-colors', view === id ? 'bg-background text-foreground' : 'text-muted')}>${label}</button>`)}
+          class=${cx('h-9 rounded-lg px-3.5 text-[14px] font-medium transition-colors', view === id ? 'rr-toggle-on text-foreground' : 'text-muted')}>${label}</button>`)}
     </div>`;
   }
 
@@ -345,6 +345,34 @@
       class=${cx(cls, 'rr-pill-link')}>${badge.text}</button>`;
   }
 
+  /* NEW (v3.55): desktop "Mes": the left column lists the month's reels waiting for a decision (same ones the "N por aprobar" pill counts and the red dots mark).
+     Picking one highlights it in the calendar and opens it in the side panel (same as clicking its tile). */
+  function MonthWaitingList({ state, month, onPick }) {
+    const y = Math.floor(month / 12); const m = month % 12;
+    const items = [];
+    for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+      const dt = new Date(y, m, d);
+      const p = PLAN[dayKey(dt)];
+      if (!p || RR.WEEKS[p.weekIdx].videos[p.day] == null) continue;
+      const v = RR.getVideo(state, p.weekIdx, p.day);
+      if (RR.needsDecision(v)) items.push({ p, dt, v });
+    }
+    if (!items.length) return html`<p class="px-1 pt-2 text-[13px] text-muted">Nada por aprobar este mes.</p>`;
+    return html`<div class="rr-day-list">
+      ${items.map(({ p, dt, v }) => {
+        const selected = p.weekIdx === state.weekIdx && p.day === state.day;
+        return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
+          aria-label=${`${RR.DAY_LONG[p.day]} ${dt.getDate()}, por aprobar`} aria-current=${selected} class=${cx('rr-day-row', selected && 'is-on')}>
+          <div class="rr-day-thumb relative rounded-lg"><${Thumb} src=${v.media.poster} dim=${false} /></div>
+          <span class="min-w-0 text-left">
+            <span class="rr-row-line"><span class=${cx('rr-date block text-[14px] leading-tight whitespace-nowrap', selected ? 'font-semibold text-foreground is-on' : 'text-foreground')}>${cap(RR.DAY_LONG[p.day])} ${dt.getDate()}</span></span>
+            <span class="rr-row-status mt-1 text-[12px] leading-tight text-foreground"><span class="rr-row-ic" aria-hidden="true"><span class="rr-row-dot rr-notify"></span></span><span class="min-w-0">Por aprobar</span></span>
+          </span>
+        </button>`;
+      })}
+    </div>`;
+  }
+
   function MonthView({ state, month, onMonth, onPick, onSoon, onJump, desk = false }) {
     const y = Math.floor(month / 12); const m = month % 12;
     const first = new Date(y, m, 1);
@@ -400,7 +428,7 @@
         ${monthNav(month, onMonth, state)}
       </div>`}
       ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
-      <div class="grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
+      <div class="rr-mes-days grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
         ${/* CHANGED (v3.4): desktop has room for "Lun, Mar, Mié…" (RR.DAY_SHORT); the phone keeps the single letters */''}
         ${(desk ? RR.DAY_SHORT : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
       </div>
@@ -1070,29 +1098,31 @@
       panel = html`<${RR.PanelWrap}>${inner}<//>`;
     }
 
-    const split = desk && state.view === 'semana';
+    const semana = state.view === 'semana';
+    const split = desk;   // CHANGED (v3.55): Semana and Mes share the left column (the controls never move); in Mes it lists the reels waiting for approval
     const area = html`<div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
         <div key=${state.view === 'mes' ? 'mes' : state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
       </div>`;
     return html`<${React.Fragment}><div class="flex h-full flex-col">
       ${/* NEW (v3.0): desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
       ${desk
-        ? (state.view === 'semana'
-          ? (split ? html`<h1 class="sr-only">Reels</h1>` : html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`)
-          : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
-            ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>`)
+        ? html`<h1 class="sr-only">Reels</h1>`
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
-      ${state.view === 'semana' && !split && html`
+      ${semana && !split && html`
         ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`}
         ${!renewOpen && html`<${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`}
       ${/* NEW (v3.39): desktop Semana = two columns: week controls + day list on the left, the reel on the right */''}
       ${split ? html`<div class="rr-split">
-        <aside class="rr-side-col" aria-label="Días de la semana">
-          <${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
-          ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}
+        <aside class="rr-side-col" aria-label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'}>
+          ${semana
+            ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
+              ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`
+            : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
+                ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>
+              <${MonthWaitingList} state=${state} month=${month} onPick=${pickDay} />`}
         </aside>
-        <div class="rr-desk-wrap relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
-          <div key=${state.view + pos} class="flex min-h-0 w-full flex-1 flex-col">${body}</div>
+        <div class=${cx('relative flex min-h-0 min-w-0 flex-1 overflow-hidden', semana && 'rr-desk-wrap')}>
+          <div key=${semana ? state.view + pos : 'mes'} class=${cx('flex min-h-0 w-full flex-1 flex-col', !semana && slideRef.current.slide)}>${body}</div>
         </div>
       </div>` : area}
       ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}

@@ -607,3 +607,26 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* CHANGED (v3.52): phone: status icons on the thumbnails 14px (was 16px), so they cover less of the picture */
 @media (max-width: 899px) { .rr-glyph.rr-glyph { width: 14px; height: 14px; } }
+
+/* CHANGED (v3.53): the controls (toggle, Hoy, arrows, status pill) are pinned at the top of the left column and never scroll; only the day list scrolls under them. */
+@media (min-width: 900px) {
+  .rr-side-col { overflow: hidden; }
+  .rr-side-head { flex: none; }
+  .rr-day-list { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
+}
+
+/* CHANGED (v3.54): Mes top row: same left / top padding as the Semana column (16px), so the toggle + Hoy stay exactly where they are in Semana */
+@media (min-width: 900px) { .rr-desk-bar.rr-mes-bar { padding: 16px 16px 8px; } }
+
+/* CHANGED (v3.55): the Mes top row of v3.54 is gone again (Mes uses the left column; see MonthWaitingList in js/screens/main.js) */
+
+/* CHANGED (v3.56): desktop Mes: the weekday labels line up with their columns (the scrollbar made the calendar narrower than the label row, so they drifted: hidden here,
+   scrolling still works) and the row starts 16px from the top, like the controls in the left column. */
+@media (min-width: 900px) {
+  .rr-month-scroll { scrollbar-width: none; }
+  .rr-month-scroll::-webkit-scrollbar { display: none; }
+  .rr-mes-days.rr-mes-days { padding-top: 16px; padding-bottom: 0; }
+}
+
+/* CHANGED (v3.57): the selected Semana / Mes segment is pure black, like the video stage (was the page background) */
+.rr-toggle-on.rr-toggle-on { background-color: #000; }
