@@ -331,9 +331,8 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* NEW (v3.12): a disabled "Enviar cambio" / "Guardar" stays readable: a flat gray button with clear text (was the green at 30% opacity) */
 .rr-btn-fill.rr-btn-fill:disabled { opacity: 1; background-color: rgb(var(--surface-3)); color: rgb(var(--foreground) / .6); cursor: not-allowed; }
 /* NEW (v3.12): "Hoy" shrinks to its icon when the desktop top row is tight (narrow window + side panel), so the status pill is not cut off */
-.rr-hoy-icon { display: none; }
 @media (min-width: 900px) and (max-width: 1279px) {
-  .rr-hoy-text { display: none; } .rr-hoy-icon { display: inline; } .rr-hoy.rr-hoy { padding: 0; width: 32px; justify-content: center; }
+  /* CHANGED (v3.38): "Hoy" stays as text on tablet too (the icon versions were unclear); only the bar gap tightens */
   .rr-desk-bar.rr-desk-bar { gap: 8px; padding-left: 16px; padding-right: 16px; }
 }
 /* NEW (v3.12): 1px of air around every month tile; the bottom padding keeps the last week clear of the pinned renewal card */
@@ -383,7 +382,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
      96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 60px - 24px) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 60px - 24px - 32px) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
   .rr-reel-col .rr-controls { padding: 8px 0 0; }
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
@@ -534,3 +533,61 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* NEW (v3.33): phone: the player area uses the app background (same as the "Tus cambios" list) instead of pure black. Desktop keeps --player. */
 @media (max-width: 899px) { .bg-player.bg-player { background-color: rgb(var(--background)); } }   /* doubled class: tailwind.css loads after this file */
+
+/* NEW (v3.39): desktop "Semana" = two columns. Left: week controls + a vertical day list (thumbnail, date, status text). Right: the reel.
+   The reel column reserves 32px for its date heading (see .rr-reel-col above). Colours are unchanged. */
+@media (min-width: 900px) {
+  .rr-split { display: flex; flex: 1 1 0; min-height: 0; min-width: 0; }
+  .rr-side-col { flex: none; width: 248px; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 16px 12px 16px 16px; box-sizing: border-box; border-right: 1px solid rgb(var(--border)); }
+  .rr-side-head { display: flex; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+  .rr-side-head > :nth-child(2) { justify-content: space-between; }
+  .rr-side-head > :nth-child(2) > span { min-width: 0; flex: 1; }
+  .rr-side-head > :nth-child(3) { align-self: stretch; height: auto; min-height: 32px; padding-top: 6px; padding-bottom: 6px; line-height: 1.3; }
+  .rr-day-list { display: flex; flex-direction: column; gap: 4px; }
+  .rr-day-row.rr-day-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px; border-radius: 12px; text-align: left; }
+  @media (hover: hover) { .rr-day-row:hover { background: rgb(var(--surface-2) / .6); } }
+  .rr-day-row.is-on { background: rgb(var(--surface-2)); }
+  .rr-day-row .rr-glyph.rr-glyph { width: 18px; height: 18px; right: 2px; top: 2px; }
+  .rr-day-row .rr-empty-ic.rr-empty-ic { font-size: 13px; }
+  .rr-plan-over-list.rr-plan-over-list { margin: 4px 0 0; padding: 4px 0 0; justify-content: flex-start; border-left: 0; border-top: 1px solid rgb(var(--border)); }
+  .rr-reel-head { margin: 0 0 8px; height: 24px; line-height: 24px; font-size: 14px; font-weight: 600; text-align: center; }
+  .rr-split .rr-desk-wrap { padding: 16px 24px 24px; }
+}
+
+/* CHANGED (v3.39): size of the day-list thumbnail (the Tailwind w-/aspect- classes are not in the pre-built css/tailwind.css, so it collapsed to 0) */
+@media (min-width: 900px) { .rr-day-thumb.rr-day-thumb { flex: none; width: 60px; height: 80px; } }
+
+/* NEW (v3.41): vertical reel transition for the desktop day list (same timing as the old sideways one) */
+@keyframes rr-from-below { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes rr-from-above { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+.reel-from-below { animation: rr-from-below 300ms cubic-bezier(.2,.8,.2,1); }
+.reel-from-above { animation: rr-from-above 300ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .reel-from-below, .reel-from-above { animation: none; } }
+
+/* CHANGED (v3.42): the vertical transition moves only the reel column; the dark stage stays still and clips it */
+@media (min-width: 900px) { .rr-split .rr-stage { overflow: hidden; } }
+
+/* CHANGED (v3.44): desktop lists (Reels day list, Diseño list): unselected labels are regular weight (the selected one stays bold) and
+   no label is cut with "…": long names wrap onto a second line instead. */
+@media (min-width: 900px) {
+  .rr-day-row:not(.is-on) .rr-date.rr-date, .rr-day-row:not(.is-on) .font-medium { font-weight: 400; }
+  .rr-day-row .truncate { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  .rr-day-row > span { flex: 1 1 0; }
+}
+
+/* CHANGED (v3.46): desktop day list (Reels week view): no ring around the selected thumbnail (the row highlight marks the selection) */
+@media (min-width: 900px) { .rr-day-row .rr-sel-ring, .rr-day-row .rr-sel-ring::after, .rr-day-row .rr-sel-ring::before { box-shadow: none; outline: none; border: 0; } }
+
+/* NEW (v3.47): desktop lists: status icon to the left of the status text (moved out of the thumbnail). Same icons and colours as before. */
+@media (min-width: 900px) {
+  .rr-row-status { display: flex; align-items: center; gap: 6px; }
+  .rr-row-ic { flex: none; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; }
+  .rr-row-dot { width: 9px; height: 9px; border-radius: 9999px; display: block; }
+}
+
+/* CHANGED (v3.48): the icon is on the first line, left of the day / design name; no space is reserved when there is none */
+@media (min-width: 900px) {
+  .rr-row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .rr-row-ic { width: 14px; height: 14px; }
+  .rr-row-dot { flex: none; }
+}

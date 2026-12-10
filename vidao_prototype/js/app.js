@@ -24,6 +24,8 @@
   function Sidebar({ section, onSection, reelsBadge, designBadge, onReset }) {
     const [open, setOpen] = useState(false);
     // NEW (v3.9): from 1100px the menu button folds the sidebar into the icon rail and back (kept for the visit); 900-1099px keeps the overlay
+    // CHANGED (v3.39): the sidebar starts collapsed (icon rail) on every desktop size; the menu button still opens it
+    if (RR.sideCollapsed === undefined) RR.sideCollapsed = true;
     const [collapsed, setCollapsed] = useState(!!RR.sideCollapsed);
     const toggle = () => {
       if (window.matchMedia && window.matchMedia('(min-width: 1100px)').matches) { RR.sideCollapsed = !collapsed; setCollapsed(!collapsed); }

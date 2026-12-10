@@ -293,7 +293,7 @@
     // NEW (v3.3): inline: keep the open design's thumbnail in view
     useEffect(() => {
       const el = inline && stripRef.current && stripRef.current.children[index];
-      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, [index]);
 
     // CHANGED (v3.11): being on screen no longer clears the red dot (was "seen" after 1.5 s); it clears when the user decides
@@ -356,34 +356,34 @@
        the action buttons under it, and the comments in the resizable panel on the right. */
     if (inline) {
       const todo = list.filter((x) => RR.isPending(RR.getDesign(state, x.id).status)).length;
+      // CHANGED (v3.43): same layout as Reels › Semana: a left column with a vertical list (thumbnail + name + status text), the design on the dark stage to its right
+      const STATUS_TXT = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Se rehará' };
       return html`<div class="flex min-h-0 flex-1">
-        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-          ${/* CHANGED (v3.4): the status badge sits on its own row above the thumbnails, and the page has side margins (the dark stage is an inset card) */''}
-          ${/* CHANGED (v3.11): the gray "N por revisar" pill is gone (the tab badge already shows the count); "Todo revisado" stays for when nothing is left */''}
-          ${todo === 0 ? html`<div class="shrink-0 px-6 pb-1 pt-5">
-            <span class="inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span>
-          </div>` : html`<div class="shrink-0 pt-3"></div>`}
-          <div class="shrink-0 px-[18px] pb-2">
-            <div ref=${stripRef} class="rr-thin-scroll flex min-w-0 gap-2 overflow-x-auto" style=${{ padding: '6px 6px 10px' }}>
-              ${list.map((x, i) => {
-                const dd = RR.getDesign(state, x.id);
-                const icon = RR.STATUS_ICON[dd.status];
-                return html`<button key=${x.id} type="button" aria-label=${dd.name} aria-current=${i === index} onClick=${() => go(i)}
-                  style=${{ flex: '1 0 64px', maxWidth: 104 }} class="flex min-w-0 flex-col">
-                  <div class=${cx('relative aspect-square w-full rounded-lg', i === index && 'ring-2 ring-foreground ring-offset-2 ring-offset-background')}>
-                    <div class="absolute inset-0 overflow-hidden rounded-lg bg-surface">
-                      <img src=${RR.src(dd.img)} alt="" draggable="false" class=${cx('h-full w-full object-cover', dd.status === 'discarded' && 'opacity-35 grayscale')} />
-                    </div>
-                    ${icon && html`<${RR.StatusGlyph} ...${icon} />`}
-                    ${RR.isPending(dd.status) && html`<${RR.PendingDot} />`}
+        <aside class="rr-side-col" aria-label="Diseños por aprobar">
+          ${todo === 0 && html`<div class="rr-side-head"><span class="inline-flex h-8 shrink-0 items-center self-start whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span></div>`}
+          <div ref=${stripRef} class="rr-day-list">
+            ${list.map((x, i) => {
+              const dd = RR.getDesign(state, x.id);
+              const icon = RR.STATUS_ICON[dd.status];
+              return html`<button key=${x.id} type="button" aria-label=${dd.name} aria-current=${i === index} onClick=${() => go(i)} class=${cx('rr-day-row', i === index && 'is-on')}>
+                <div class=${cx('rr-day-thumb relative rounded-lg', i === index && 'rr-sel-ring')}>
+                  <div class="absolute inset-0 overflow-hidden rounded-lg bg-surface">
+                    <img src=${RR.src(dd.img)} alt="" draggable="false" class=${cx('h-full w-full object-cover', dd.status === 'discarded' && 'opacity-35 grayscale')} />
                   </div>
-                  ${/* NEW (v3.13): the name under each thumbnail (as in the library tiles) */''}
-                  <span class=${cx('mt-2 w-full truncate text-center text-[12px] leading-tight', i === index ? 'font-medium text-foreground' : 'text-muted')}>${dd.name}</span>
-                </button>`;
-              })}
-            </div>
+                </div>
+                <span class="min-w-0 text-left">
+                  <span class="rr-row-line">
+                    ${RR.isPending(dd.status) ? html`<span class="rr-row-dot rr-notify" aria-hidden="true"></span>` : icon ? html`<span class="rr-row-ic" aria-hidden="true"><${RR.StatusIcon} glyph=${icon.glyph} size=${14} /></span>` : null}
+                    <span class=${cx('block truncate text-[14px] leading-tight', i === index ? 'font-semibold text-foreground' : 'text-foreground')}>${dd.name}</span>
+                  </span>
+                  <span class="mt-1 block text-[12px] leading-tight text-muted">${RR.isPending(dd.status) ? 'Por aprobar' : (STATUS_TXT[dd.status] || '')}</span>
+                </span>
+              </button>`;
+            })}
           </div>
-          <div class="relative mx-6 mb-6 flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+        </aside>
+        <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div class="relative mx-6 mb-6 mt-4 flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
             <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
               class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>

@@ -33,11 +33,11 @@
 
   /* NEW (v3.12): "Hoy" button of the desktop top row (Semana and Mes) */
   function HoyButton({ onClick }) {
-    return html`<button type="button" onClick=${onClick} title="Ir a hoy" aria-label="Hoy" class="rr-hoy inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium hover:bg-surface-2"><${Icon} name="calendar-day" variant="regular" class="rr-hoy-icon text-[12px]" /><span class="rr-hoy-text">Hoy</span></button>`;
+    return html`<button type="button" onClick=${onClick} title="Ir a hoy" aria-label="Hoy" class="rr-hoy inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium hover:bg-surface-2">Hoy</button>`;
   }
 
   /* ---------- Status badge + week navigation ---------- */
-  function WeekRow({ state, dispatch, onSummary, desk = false, onView, renewOpen = false, setRenewOpen }) {
+  function WeekRow({ state, dispatch, onSummary, desk = false, side = false, onView, renewOpen = false, setRenewOpen }) {
     const week = RR.WEEKS[state.weekIdx];
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
@@ -67,6 +67,8 @@
     // NEW (v3.0): desktop = one row: toggle left, week arrows centre, status pill right
     // NEW (v3.12): "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
     const today = html`<${HoyButton} onClick=${() => { if (setRenewOpen) setRenewOpen(false); const p = RR.todayPos(); dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day }); }} />`;
+    // NEW (v3.39): desktop "Semana": the controls stack in the left column above the day list (toggle + Hoy, arrows, status pill)
+    if (desk && side) return html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view="semana" onView=${onView} />${today}</div>${nav}${pill}</div>`;
     if (desk) return html`<div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view="semana" onView=${onView} />${today}</div>${nav}${pill}</div>`;
     return html`<div class="flex items-center justify-between px-4 py-1.5">${pill}${nav}</div>`;
   }
@@ -170,10 +172,11 @@
     </div>`;
   }
 
-  function DayStrip({ state, dispatch, desk = false, onRenew }) {
+  function DayStrip({ state, dispatch, desk = false, list = false, onRenew }) {
     const week = RR.WEEKS[state.weekIdx];
     const weekEmpty = week.videos.every((v) => v == null);   // reels still in production: same icon as the empty screen
-    return html`<div class=${desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1'}>
+    // NEW (v3.39): list = desktop Semana: one row per day (thumbnail + date + status text) in the left column instead of a 7-column strip
+    return html`<div class=${list ? 'rr-day-list' : desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1'}>
       ${week.videos.map((num, day) => {
         const v = RR.getVideo(state, state.weekIdx, day);
         const selected = state.day === day;
@@ -188,12 +191,31 @@
           // a quiet text link "Renovar plan ›" that opens the Renovación page. With 1 or 2 columns only the hairline: the next arrow + the page cover renewal.
           // The green button lives only on the Renovación page (v3.25-v3.27 had a dashed box with "Fin del plan" + a green button here: redundant).
           const n = 7 - day;
+          if (list) return html`<div key=${day} class="rr-plan-over rr-plan-over-list" title=${RR.RENEW.outside}>
+            <button type="button" onClick=${onRenew} class="rr-plan-over-link">${RR.RENEW.link}<${Icon} name="chevron-right" class="text-[10px]" /></button></div>`;
           return html`<div key=${day} class="rr-plan-over" style=${{ gridColumn: `span ${n}` }} title=${RR.RENEW.outside}>
             ${n >= 3 && html`<button type="button" onClick=${onRenew} class="rr-plan-over-link">${RR.RENEW.link}<${Icon} name="chevron-right" class="text-[10px]" /></button>`}
           </div>`;
         }
         // CHANGED (v3.18): reels of a week already sent show no status icon (the week says "Revisión enviada"); a discarded one stays dimmed
         const icon = v.locked ? null : STATUS_ICON[v.status];
+        if (list) {
+          const label = num == null ? (weekEmpty ? 'En producción' : 'Sin reel') : RR.reelStatus(v).label;
+          return html`<button key=${day} type="button" onClick=${() => dispatch({ type: 'SET_DAY', day })}
+            aria-label=${`${RR.DAY_LONG[day]} ${week.dates[day]}`} aria-current=${selected} class=${cx('rr-day-row', selected && 'is-on')}>
+            <div class=${cx('rr-day-thumb relative rounded-lg', selected && 'rr-sel-ring')}>
+              <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
+            </div>
+            <span class="min-w-0 text-left">
+              ${/* CHANGED (v3.48): the status icon (red dot when waiting) sits left of the day name; nothing is reserved when a day has no icon. The status text stays below. */''}
+              <span class="rr-row-line">
+                ${RR.needsDecision(v) ? html`<span class="rr-row-dot rr-notify" aria-hidden="true"></span>` : icon ? html`<span class="rr-row-ic" aria-hidden="true"><${RR.StatusIcon} glyph=${icon.glyph} size=${14} /></span>` : null}
+                <span class=${cx('rr-date block text-[14px] leading-tight whitespace-nowrap', selected ? 'font-semibold text-foreground is-on' : 'text-foreground')} title=${RR.isToday(RR.weekDate(state.weekIdx, day)) ? 'Hoy' : undefined}>${cap(RR.DAY_LONG[day])} ${week.dates[day]}${RR.isToday(RR.weekDate(state.weekIdx, day)) ? ' · Hoy' : ''}</span>
+              </span>
+              <span class="mt-1 block text-[12px] leading-tight text-muted">${label}</span>
+            </span>
+          </button>`;
+        }
         return html`<button key=${day} type="button" onClick=${() => dispatch({ type: 'SET_DAY', day })}
           aria-label=${`${RR.DAY_LONG[day]} ${week.dates[day]}`} aria-current=${selected}
           class="relative flex min-w-0 flex-col items-center gap-1.5">
@@ -480,7 +502,7 @@
       </div>`;
   }
 
-  function Player({ video, videoRef, autoPlay, actions = null }) {
+  function Player({ video, videoRef, autoPlay, actions = null, slideClass = '' }) {
     const ref = useRef(null);
     const boxRef = useRef(null);   // NEW (v1.9): the reel's frame, used for fullscreen in canvas mode
     /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
@@ -550,7 +572,9 @@
       onMute=${() => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; }} />`;
 
     // NEW (v3.0): on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
-    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class="rr-reel-col">${picture}${controls}${actions}</div></div>`;
+    // CHANGED (v3.39): a date heading (e.g. "Viernes 18 dic") sits above the picture; the column reserves its height (.rr-reel-col in css/theme.css)
+    const head = video.key ? html`<p class="rr-reel-head">${cap(RR.DAY_LONG[video.day])} ${RR.reelDateLabel(video.weekIdx, video.day).split(' ').slice(1).join(' ')}</p>` : null;
+    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class=${cx('rr-reel-col', slideClass)}>${head}${picture}${controls}${actions}</div></div>`;
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
       <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">${picture}</div>
       ${controls}
@@ -890,9 +914,10 @@
     const prevPos = useRef(pos);
     const navigated = useRef(false);
     let slide = '';
+    let vslide = '';   // NEW (v3.41): vertical version for the desktop day list (down the list = enters from below)
     // CHANGED (v3.10): in "Mes" picking another day only moves the highlight: no slide, and the calendar is not rebuilt (see the key below)
     if (pos !== prevPos.current && state.view === 'mes') navigated.current = true;
-    else if (pos !== prevPos.current) { navigated.current = true; slide = pos > prevPos.current ? 'reel-from-right' : 'reel-from-left'; }
+    else if (pos !== prevPos.current) { navigated.current = true; slide = pos > prevPos.current ? 'reel-from-right' : 'reel-from-left'; vslide = pos > prevPos.current ? 'reel-from-below' : 'reel-from-above'; }
     useEffect(() => { prevPos.current = pos; }, [pos]);
     // CHANGED (v2.4): switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
     const prevView = useRef(state.view);
@@ -907,8 +932,8 @@
       const tm = setTimeout(() => { const b = document.querySelector('[data-rr-composer]'); if (b) b.focus(); }, 80);
       return () => clearTimeout(tm);
     }, [state.view]);
-    const slideRef = useRef({ pos, view: state.view, slide });
-    if (slideRef.current.pos !== pos || slideRef.current.view !== state.view) slideRef.current = { pos, view: state.view, slide };
+    const slideRef = useRef({ pos, view: state.view, slide, vslide });
+    if (slideRef.current.pos !== pos || slideRef.current.view !== state.view) slideRef.current = { pos, view: state.view, slide, vslide };
 
     /* Loading order: the reel on screen first, then the rest of the week in list order (see RR.videoCache) */
     useEffect(() => {
@@ -986,7 +1011,7 @@
           onNext=${onNext} />`;
       body = html`
         <${Player} key=${video.key} video=${video} videoRef=${videoRef} autoPlay=${navigated.current}
-          actions=${desk ? bar : null} />
+          actions=${desk ? bar : null} slideClass=${desk ? slideRef.current.vslide : ''} />
         ${!desk && bar}`;
     }
 
@@ -1035,20 +1060,31 @@
       panel = html`<${RR.PanelWrap}>${inner}<//>`;
     }
 
+    const split = desk && state.view === 'semana';
+    const area = html`<div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
+        <div key=${state.view === 'mes' ? 'mes' : state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
+      </div>`;
     return html`<${React.Fragment}><div class="flex h-full flex-col">
       ${/* NEW (v3.0): desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
       ${desk
         ? (state.view === 'semana'
-          ? html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`
+          ? (split ? html`<h1 class="sr-only">Reels</h1>` : html`<h1 class="sr-only">Reels</h1><${WeekRow} desk=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`)
           : html`<h1 class="sr-only">Reels</h1><div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
             ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>`)
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
-      ${state.view === 'semana' && html`
+      ${state.view === 'semana' && !split && html`
         ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`}
         ${!renewOpen && html`<${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`}
-      <div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
-        <div key=${state.view === 'mes' ? 'mes' : state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
-      </div>
+      ${/* NEW (v3.39): desktop Semana = two columns: week controls + day list on the left, the reel on the right */''}
+      ${split ? html`<div class="rr-split">
+        <aside class="rr-side-col" aria-label="Días de la semana">
+          <${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
+          ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}
+        </aside>
+        <div class="rr-desk-wrap relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div key=${state.view + pos} class="flex min-h-0 w-full flex-1 flex-col">${body}</div>
+        </div>
+      </div>` : area}
       ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
       ${/* CHANGED (v1.11): the "Rehacer reel" button is white (variant inverse), not green: green means "approve / go". */''}
       ${confirmDiscard && html`<${RR.Dialog}
