@@ -155,13 +155,6 @@
     const [scrollToAsset, setScrollToAsset] = useState(null);
     const [flashExtra, setFlashExtra] = useState([]);   // NEW (v1.4): earlier cards highlighted together with the new one
     const scrollRef = useRef(null);
-    // NEW (v3.3): desktop panel: "Tus cambios" is a drawer pinned to the bottom. It folds away while a library is open and only
-    // opens again when the person opens it, or when a change is saved (the new card is then scrolled to and highlighted).
-    const [drawerOpen, setDrawerOpen] = useState(true);
-    const cardsRef = useRef(null);
-    // CHANGED (v3.31): if the person closes the drawer themself it stays closed (only a saved change reopens it); it still folds while a library is open
-    const drawerClosedByUser = useRef(false);
-    useEffect(() => { if (panel) setDrawerOpen(!libCat && !drawerClosedByUser.current); }, [libCat]);
     /* NEW (v1.4): toast shown just above the text box ("Se cambió Mateo por Toño · Deshacer") */
     const [toast, setToast] = useState(null);
     const toastTimer = useRef(null);
@@ -370,18 +363,17 @@
     // Scroll to and flash a newly saved card
     useEffect(() => {
       if (!flashId) return;
-      if (panel && !drawerOpen) { drawerClosedByUser.current = false; setDrawerOpen(true); return undefined; }   // NEW (v3.3): open the drawer first, then come back here
       // CHANGED (v1.4): after a replacement, scroll so the EARLIER card sits at the top of the list (the new card is below it)
       const earlier = flashExtra.map((id) => document.getElementById('cm-' + id)).find(Boolean);
       const el = earlier || document.getElementById('cm-' + flashId);
-      const sc = panel ? cardsRef.current : scrollRef.current;
+      const sc = scrollRef.current;
       if (el && sc) {
         const r = el.getBoundingClientRect(); const sr = sc.getBoundingClientRect();
         sc.scrollTo({ top: sc.scrollTop + (r.top - sr.top) - (earlier ? 12 : sr.height / 3), behavior: 'smooth' });
       }
       const tm = setTimeout(() => { setFlashId(null); setFlashExtra([]); }, 700);
       return () => clearTimeout(tm);
-    }, [flashId, drawerOpen]);
+    }, [flashId]);
 
     // After choosing in the lightbox, bring that card into view in the grid
     // CHANGED (v1.5): scrollToAsset can be { id, pop: true } (tapping a tag in the text box): the item also gets a small "pop"
@@ -827,7 +819,7 @@
     /* FIX (v1.6): line breaks typed in the text box now show on cards, replies and previews ("whitespace-pre-line" on those texts) */
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
-      return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
+      return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
         ${/* CHANGED (v1.4): no outline around the card (was "border border-border"); the lighter fill is enough */''}
         ${/* CHANGED (v1.5): no author name ("Marco") on the client's own cards: the card now starts with the change itself
              (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
@@ -1035,20 +1027,19 @@
                 <div ref=${composerRef}>${composerBox}</div>
               </div>`}
             </div>
-            <div ref=${scrollRef} class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain">
+            ${/* CHANGED (v3.82): the libraries area only takes the height it needs (was flex-1), so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks, scrolls, and the drawer ends up pinned at the bottom */''}
+            <div ref=${scrollRef} class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" style=${{ flex: '1 1 auto' }}>
               ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
               ${!readOnly && html`<div class="mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p><div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
+              ${/* CHANGED (v3.84): "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}
+              ${!readOnly && comments.length > 0 && html`<div class="pb-6">
+                ${/* CHANGED (v3.86): same pattern as the accordion above: caption outside, one surface card, inset hairlines between changes */''}
+                <p class="rr-acc-head text-[13px] font-medium text-muted">Tus cambios</p>
+                <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${comments.map(card)}</div>
+              </div>`}
             </div>
-            ${!readOnly && comments.length > 0 && html`<div class="flex shrink-0 flex-col border-t border-border bg-surface/50" style=${{ maxHeight: '55%' }}>
-              <button type="button" aria-expanded=${drawerOpen} onClick=${() => { drawerClosedByUser.current = drawerOpen; setDrawerOpen(!drawerOpen); }} onMouseDown=${(e) => e.preventDefault()}
-                class="flex h-12 w-full shrink-0 items-center gap-2 px-4 text-left text-[15px] font-semibold hover:bg-surface-2/60">
-                <${RR.CommentCount} n=${comments.length} muted=${true} /><span class="flex-1">Tus cambios</span>
-                <${Icon} name=${drawerOpen ? 'chevron-down' : 'chevron-up'} class="text-[12px] text-muted" />
-              </button>
-              ${drawerOpen && html`<div ref=${cardsRef} class="drawer-in flex min-h-0 flex-col gap-2.5 overflow-y-auto overscroll-contain px-4 pb-4 pt-1">${comments.map(card)}</div>`}
-            </div>`}
           <//>`}
       ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}
       ${sheet && menuComment && html`<${EditSheet} sheet=${sheet} comment=${menuComment} now=${vRef.current ? vRef.current.currentTime : t} onCancel=${() => setSheet(null)} onSubmit=${submitSheet} />`}

@@ -619,11 +619,15 @@
     // CHANGED (v3.63): header + reel column live in ONE wrapper (.rr-stage-in) that carries the vertical slide, so the title moves with the reel; the stage clips it
     if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player">
       <div class=${cx('rr-stage-in', slideClass)}>
-        ${video.media && video.media.title && html`<header class="rr-reel-header rr-reel-header-in">
-          <h2 class="truncate" title=${video.media.title}>${video.media.title}</h2>
-          <p class="truncate">${dateLine}</p>
+        ${/* CHANGED (v3.79): "Aprobar reel" + trash moved from under the picture to the header, right-aligned */''}
+        ${((video.media && video.media.title) || actions) && html`<header class="rr-reel-header rr-reel-header-in">
+          <div class="min-w-0 flex-1">
+            ${video.media && video.media.title && html`<h2 class="truncate" title=${video.media.title}>${video.media.title}</h2>`}
+            <p class="truncate">${dateLine}</p>
+          </div>
+          ${actions}
         </header>`}
-        <div class="rr-reel-col">${picture}${controls}${actions}</div>
+        <div class="rr-reel-col">${picture}${controls}</div>
       </div>
     </div>`;
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
@@ -877,6 +881,8 @@
             <${RR.ReelMeta} video=${video} class="mt-1" />
           </header>`
         : html`<${RR.ReelMeta} video=${video} class="shrink-0 px-4 pb-3 pt-5" />`}
+      ${/* CHANGED (v3.80): the action buttons sit between the header and the video (were under the controls) */''}
+      <div class="shrink-0 px-4 pb-3 pt-3">${actions}</div>
       <div class="rr-prev-stage">
         <div ref=${boxRef} class="rr-prev-box rr-reel-box relative overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
           <video ref=${setRef} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
@@ -889,14 +895,13 @@
       ${/* CHANGED (v3.10): same controls as the Semana player (scrubber, play, time, mute, expand) */''}
       <div class="shrink-0 px-4"><${PlayerControls} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
         onToggle=${toggle} onSeek=${seek} onMute=${mute} onFullscreen=${full} /></div>
-      <div class="shrink-0 px-4 pb-5 pt-2">${actions}</div>
     </aside>`;
   };
 
   /* NEW (v3.9): the reel "grows" from the month panel into the main area when "Pedir cambios" switches to "Semana":
      a copy of the poster flies from the panel's picture to the reel's new place (the real picture is hidden until it lands). */
-  function flyIn(from) {
-    const el = document.querySelector('.rr-reel-box');
+  function flyIn(from, target = '.rr-reel-box') {   // CHANGED (v3.80): target = where the picture lands (.rr-prev-box = the month panel's picture)
+    const el = document.querySelector(target);
     if (!from || !el || !el.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const to = el.getBoundingClientRect();
     const clone = document.createElement('div');
@@ -927,6 +932,16 @@
     const [fromMonth, setFromMonth] = useState(false);
     const [renewOpen, setRenewOpen] = useState(false);   // NEW (v3.27): showing the "Renovación" page (after the last week); any other navigation closes it
     const setView = (view) => {
+      // NEW (v3.80): desktop: the Semana <-> Mes switch moves the picture the same way "Pedir cambios" does (it flies between the main area and the month panel)
+      if (desk && view !== state.view && video && video.media && !RR.flip && !RR.flipOut) {
+        const src = view === 'semana' ? '.rr-prev-box' : '.rr-reel-box';
+        const el = document.querySelector(src);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          const rect = { left: r.left, top: r.top, width: r.width, height: r.height, poster: RR.src(video.media.poster) };
+          if (view === 'semana') RR.flip = rect; else RR.flipOut = rect;
+        }
+      }
       setFromMonth(false);
       if (view === 'mes') setMonth(RR.monthOf(state.weekIdx, state.day));
       dispatch({ type: 'SET_VIEW', view });
@@ -986,9 +1001,10 @@
     useEffect(() => { prevPos.current = pos; }, [pos]);
     // CHANGED (v2.4): switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
     const prevView = useRef(state.view);
-    if (state.view !== prevView.current) slide = RR.flip ? '' : 'view-in';   // (no zoom while the reel flies in from the month panel)
+    if (state.view !== prevView.current) slide = (RR.flip || RR.flipOut) ? '' : 'view-in';   // (no zoom while the reel flies in from the month panel)
     useEffect(() => { prevView.current = state.view; }, [state.view]);
     useEffect(() => {
+      if (desk && state.view === 'mes') { const out = RR.flipOut; RR.flipOut = null; if (out) flyIn(out, '.rr-prev-box'); return undefined; }   // NEW (v3.80): Semana -> Mes
       if (!desk || state.view !== 'semana') return undefined;
       const from = RR.flip; RR.flip = null;
       if (from) flyIn(from);
@@ -1122,7 +1138,7 @@
           : null;
         inner = html`<${RR.ChangesScreen} key=${pv.key} panel=${true} videoRef=${videoRef} video=${pv} dispatch=${dispatch} headerAction=${headerAction} onClose=${() => {}} />`;
       }
-      panel = html`<${RR.PanelWrap} stage=${state.view === 'mes'}>${inner}<//>`;   // CHANGED (v3.71): Mes: the panel has the video's black surface
+      panel = html`<${RR.PanelWrap} stage=${state.view === 'mes'}>${inner}<//>`;   // Mes: the panel has the stage's surface (v3.71)
     }
 
     const semana = state.view === 'semana';

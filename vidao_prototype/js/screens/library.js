@@ -56,10 +56,10 @@
         // CHANGED (v1.5): data-asset lets a tapped tag in the text box scroll to this row
         return html`<div key=${a.id} data-asset=${a.id} style=${{ scrollMarginTop: 8 }} role="button" tabIndex="0" aria-label=${`${playing ? 'Detener' : 'Escuchar'} ${a.name}`}
           onClick=${() => onPreview(a)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPreview(a))}
-          class=${cx('flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-1 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
+          class=${cx('rr-audio-row flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-1 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
           ${/* CHANGED (v1.8): the circle is now "relative" so the progress ring can sit on top of it while playing */''}
           <span aria-hidden="true"
-            class="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
+            class="rr-audio-play relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
             <${Icon} name=${playing ? 'pause' : 'play'} class=${playing ? '' : 'ml-0.5'} />
             ${playing && html`<${PlayRing} />`}
           </span>

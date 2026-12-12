@@ -55,6 +55,10 @@
   color-scheme: dark;
 }
 
+/* NEW (v3.73) / CHANGED (v3.74): desktop only: --player (the video stage, the Diseño stages and the Mes panel card) is 2 3 2 (was 4 5 4, v3.74): darker than --background (9 11 9)
+   and --surface, but not pure black (0 0 0). Phone is unchanged: .bg-player already uses --background there (see the max-width: 899px rule). */
+@media (min-width: 900px) { :root { --player: 2 3 2; --background: 14 16 14; } }   /* CHANGED (v3.77): desktop --background 9 11 9 -> 14 16 14 (still below --surface 22 24 22) for more contrast with the stage; v3.76's --surface bump is reverted */
+
 /* ===================== Base layout (rarely needs edits) ===================== */
 html, body {
   height: 100%;
@@ -229,6 +233,9 @@ html, body {
 .rr-out-month { opacity: .4; }
 .view-in { animation: rr-view-in 200ms cubic-bezier(.2,.8,.2,1); }
 /* Toast: rises a little from below while fading in */
+/* NEW (v3.81): phone keeps the toast at the bottom (it was an inline style before) */
+.rr-toast { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+@keyframes rr-toast-top { from { transform: translateY(-12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes rr-toast { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 .toast-in { animation: rr-toast 200ms cubic-bezier(.2,.8,.2,1); }
 /* Comments / library coming back after the keyboard closes: slide down from behind the video like a drawer */
@@ -361,7 +368,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* CHANGED (v3.70): the card's surface is the app background (--background), no longer black (--player) */
   .rr-panel-box { flex: 1 1 0; min-width: 0; display: flex; border-radius: 16px; overflow: hidden; background: rgb(var(--background)); padding-top: 12px; box-sizing: border-box; }
   .rr-panel-box .bg-background { background-color: transparent; }
-  .rr-panel-box.is-stage { background: rgb(var(--player)); }   /* NEW (v3.71): Mes: same black as the video stage */
+  .rr-panel-box.is-stage { background: rgb(var(--player)); }   /* NEW (v3.71): Mes: same surface as the video stage */
   .rr-panel-box > .rr-panel { flex: 1 1 0; width: auto; height: auto; min-width: 0; min-height: 0; }
   /* CHANGED (v3.67): the hover line sits in the middle of the 16px gap between the stage and the panel card (was on the card's edge) */
   .rr-panel-grip { position: absolute; right: calc(var(--rr-pw) + 4px); top: 16px; bottom: 16px; width: 9px; cursor: col-resize; z-index: 30; touch-action: none; outline: none; }
@@ -389,7 +396,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
      96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 60px - 24px - var(--rr-head, 0px)) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 24px - var(--rr-head, 0px)) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
   .rr-reel-col .rr-controls { padding: 8px 0 0; }
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
@@ -469,15 +476,15 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-sheet-wrap.rr-sheet-wrap { justify-content: center; align-items: center; padding: 24px; box-sizing: border-box; }
   .rr-sheet.rr-sheet { width: min(480px, 100%); max-height: min(85%, 720px); border: 1px solid rgb(var(--border)); border-radius: 16px; padding-bottom: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
   .rr-sheet-grab { display: none; }
-  .rr-toast.rr-toast { left: 0; right: 0; margin-inline: auto; max-width: 456px; }
+  /* CHANGED (v3.81): desktop: toasts at the TOP, centred over the whole content area on every screen (they were centred over the area left of the side panel, so they sat off-centre from the stage) */
+  .rr-toast.rr-toast { left: 0; right: 0; top: 16px; bottom: auto; margin-inline: auto; max-width: 456px; }
+  .rr-toast .toast-in { animation-name: rr-toast-top; }
 }
 @media (min-width: 900px) {
   /* the character preview is a centred panel too (was the whole content area) */
   .rr-lightbox.rr-lightbox { inset: 24px 0; margin-inline: auto; width: min(760px, calc(100% - 48px)); height: auto; border: 1px solid rgb(var(--border)); border-radius: 16px; overflow: hidden;
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .7), 0 20px 60px rgba(0, 0, 0, .6); }
 }
-/* with the "Pedir cambios" panel open, the toast centres over the reel, not over the whole width */
-@media (min-width: 900px) { .rr-content:has(.rr-panel-wrap) > .rr-toast.rr-toast { right: var(--rr-pw); } }
 
 /* NEW (v3.4): utilities the desktop code already used but the pre-built css/tailwind.css doesn't contain (so they did nothing:
    no side margins on "Por aprobar", no width on the search box, etc.). Only desktop-only markup uses them. */
@@ -518,6 +525,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-acc-row { position: relative; }
   /* NEW (v3.14): download button in the top-right corner of the dark stage in Diseño › Por aprobar */
   .rr-stage-dl { position: absolute; top: 12px; right: 12px; z-index: 10; }
+  .rr-stage-share { position: absolute; top: 12px; right: 64px; z-index: 10; }   /* NEW (v3.81): share, left of download (44px + 8px gap) */
 }
 
 /* NEW (v3.15): desktop sidebar: the open section gets a soft fill plus a faint inset outline (defined without going white) */
@@ -657,11 +665,54 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* CHANGED (v3.63): header + reel are one sliding layer (.rr-stage-in); --rr-head = the room the header takes (16px top + 44px + 8px gap), smaller than v3.61's 76px */
   .rr-stage:has(.rr-reel-header-in) { --rr-head: 68px; }
   .rr-stage-in { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding-top: var(--rr-head, 0px); }
-  .rr-reel-header.rr-reel-header-in { position: absolute; top: 16px; left: 24px; right: 24px; padding: 0; z-index: 1; }
+  .rr-reel-header.rr-reel-header-in { position: absolute; top: 16px; left: 24px; right: 24px; padding: 0; z-index: 1; display: flex; align-items: center; gap: 16px; }
+  /* NEW (v3.79): Aprobar + trash live in the header (44px high = the header), right-aligned; the picture column no longer reserves the 60px bar under it */
+  .rr-reel-header.rr-reel-header-in .rr-desk-actions { flex: none; width: auto; padding: 0; }
+  .rr-reel-header.rr-reel-header-in .rr-desk-actions > * { height: 44px; }
+  .rr-reel-header.rr-reel-header-in .rr-desk-actions > .rr-approve-desk { width: auto; padding: 0 16px; white-space: nowrap; }
+  .rr-reel-header.rr-reel-header-in .rr-desk-actions > button:not(.rr-approve-desk) { width: 44px; }
   .rr-side-col { position: relative; flex: none; }
   /* CHANGED (v3.66): back to the plain column (v3.65's black card is reverted); only the border line's color is removed (width kept, so nothing shifts) */
   .rr-side-col { border-right-color: transparent; }
   .rr-side-grip { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; cursor: col-resize; z-index: 5; touch-action: none; outline: none; }
   .rr-side-grip::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s; }
+  /* CHANGED (v3.78): on Reels (Semana) both handles sit exactly on the black stage's side edges (the stage has a 16px margin), so the stage feels like the thing being resized */
+  .rr-split:has(.rr-stage) .rr-side-col { overflow: visible; }
+  .rr-split:has(.rr-stage) .rr-side-grip { right: -20px; top: 16px; bottom: 16px; }
+  .rr-split:has(.rr-stage) .rr-side-grip::after { right: 2px; }
+  .rr-content:has(.rr-stage) .rr-panel-grip { right: calc(var(--rr-pw) + 12px); }
+  /* NEW (v3.79): Diseño › Por aprobar: header holds Aprobar + trash (right-aligned, fixed 72px so the stage starts at 88px); handles on the stage's side edges (24px margins) */
+  .rr-d-head { height: 72px; box-sizing: border-box; }
+  .rr-d-head .rr-dreview-actions { flex: none; width: auto; max-width: none; padding: 0; }
+  .rr-d-head .rr-dreview-actions > * { height: 44px; }
+  .rr-d-head .rr-dreview-actions > .rr-approve-desk { width: auto; padding: 0 16px; white-space: nowrap; }
+  .rr-d-head .rr-dreview-actions > button:not(.rr-approve-desk) { width: 44px; }
+  .rr-dsplit .rr-side-col { overflow: visible; }
+  .rr-dsplit .rr-side-grip { right: -28px; top: 88px; bottom: 24px; }
+  .rr-dsplit .rr-side-grip::after { right: 2px; }
+  .rr-content:has(.rr-dstage) .rr-panel-grip { right: calc(var(--rr-pw) + 20px); top: 88px; bottom: 24px; }
   .rr-side-grip:hover::after, .rr-side-grip:focus-visible::after, .rr-side-grip.is-dragging::after { background: rgb(var(--foreground) / .45); }
+}
+
+/* NEW (v3.85): desktop only: Música / Voz rows are separated by tone, not by a border (tonal ladder: card --surface < row --surface-2 < play button --surface-3).
+   The selectable cue stays on the control (the 1.5px radio ring + green check), the playable cue is the lighter play circle. Selected = one more step up
+   (--surface-3) plus the check and the "EN EL REEL" badge. Keyboard focus keeps a visible outline. Phone keeps its bordered rows. */
+@media (min-width: 900px) {
+  .rr-audio-row.rr-audio-row { border-color: transparent !important; background: rgb(var(--surface-2)); }
+  .rr-audio-row.rr-audio-row.rr-sel-border { background: rgb(var(--surface-3)); }
+  .rr-audio-row .rr-audio-play { background: rgb(var(--foreground) / .08); }
+  .rr-audio-row.rr-sel-border .rr-audio-play { background: rgb(var(--foreground) / .12); }
+  @media (hover: hover) { .rr-audio-row.rr-audio-row:not(.rr-sel-border):hover { background: rgb(var(--surface-3) / .7); } }
+  .rr-audio-row:focus-visible { outline: 2px solid rgb(var(--foreground) / .5); outline-offset: 2px; }
+}
+
+/* NEW (v3.86): desktop only: "Tus cambios" is ONE surface card like the library accordion; the individual change cards lose their own fill / shadow
+   and are separated by inset hairlines. Phone keeps separate cards. */
+@media (min-width: 900px) {
+  .rr-cm-list { margin: 0 16px; gap: 0; border-radius: 16px; background: rgb(var(--surface)); }
+  .rr-cm-list .rr-cm { background: transparent; box-shadow: none; border-radius: 0; padding: 14px 16px; }
+  .rr-cm-list .rr-cm + .rr-cm::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: rgb(var(--border)); pointer-events: none; }
+  .rr-cm-list .rr-cm:first-child { border-radius: 16px 16px 0 0; }
+  .rr-cm-list .rr-cm:last-child { border-radius: 0 0 16px 16px; }
+  .rr-cm-list .rr-cm:only-child { border-radius: 16px; }
 }

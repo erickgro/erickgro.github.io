@@ -105,7 +105,8 @@
       e.preventDefault();
       const grip = e.currentTarget;
       const right = el.getBoundingClientRect().right;
-      const move = (ev) => set(Math.round(Math.min(560, Math.max(320, right - ev.clientX))));
+      const grab = (right - e.clientX) - grip.parentNode.getBoundingClientRect().width;   // CHANGED (v3.78): the handle may sit off the panel's edge (on the stage's edge), so keep the grab offset: no jump
+      const move = (ev) => set(Math.round(Math.min(560, Math.max(320, right - ev.clientX - grab))));
       const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('rr-resizing'); grip.classList.remove('is-dragging'); };
       document.body.classList.add('rr-resizing'); grip.classList.add('is-dragging');   // CHANGED (v3.62): only the dragged handle is highlighted
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
@@ -138,7 +139,8 @@
       e.preventDefault();
       const grip = e.currentTarget;
       const left = el.getBoundingClientRect().left;
-      const move = (ev) => set(ev.clientX - left);
+      const grab = (e.clientX - left) - w;   // CHANGED (v3.78): keep the grab offset (the handle sits on the stage's edge, 16px past the column)
+      const move = (ev) => set(ev.clientX - left - grab);
       const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('rr-resizing'); grip.classList.remove('is-dragging'); };
       document.body.classList.add('rr-resizing'); grip.classList.add('is-dragging');
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);

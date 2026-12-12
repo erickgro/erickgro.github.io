@@ -330,6 +330,7 @@
     };
     // NEW (v3.13): no real files in the prototype: it only confirms with a toast (same as the library's Descargar)
     const download = () => showToast({ icon: 'download', text: 'Descargando', sub: `${d.name}.${d.format.toLowerCase()}` });
+    const share = () => showToast({ icon: 'link', text: 'Enlace copiado' });   // NEW (v3.81): same confirmation as the library's "Compartir"
     const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
 
     const dialogs = html`<${React.Fragment}>
@@ -358,7 +359,7 @@
       const todo = list.filter((x) => RR.isPending(RR.getDesign(state, x.id).status)).length;
       // CHANGED (v3.43): same layout as Reels › Semana: a left column with a vertical list (thumbnail + name + status text), the design on the dark stage to its right
       const STATUS_TXT = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Se rehará' };
-      return html`<div class="flex min-h-0 flex-1">
+      return html`<div class="rr-dsplit flex min-h-0 flex-1">
         ${/* CHANGED (v3.59): with a single design the list column is not needed */''}
         ${list.length > 1 && html`<${RR.SideCol} label="Diseños por aprobar">
           ${todo === 0 && html`<div class="rr-side-head"><span class="inline-flex h-8 shrink-0 items-center self-start whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span></div>`}
@@ -387,12 +388,19 @@
         <//>`}
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
           ${/* CHANGED (v3.60): title + details above the stage, left-aligned, same type as the library detail page (22px title, 14px muted details) */''}
-          <div class="min-w-0 shrink-0 px-6 pt-5">
-            <h1 class="truncate text-[22px] font-semibold leading-tight tracking-tight" title=${d.name}>${d.name}</h1>
-            <p class="mt-0.5 truncate text-[14px] text-muted">${metaLine(d)}</p>
+          ${/* CHANGED (v3.79): "Aprobar diseño" + trash moved from under the picture to this header, right-aligned (fixed 72px high so the resize handles can match the stage's edges, see .rr-d-head) */''}
+          <div class="rr-d-head flex shrink-0 items-center gap-4 px-6 pt-5">
+            <div class="min-w-0 flex-1">
+              <h1 class="truncate text-[22px] font-semibold leading-tight tracking-tight" title=${d.name}>${d.name}</h1>
+              <p class="mt-0.5 truncate text-[14px] text-muted">${metaLine(d)}</p>
+            </div>
+            <${ReviewBar} desk=${true} d=${d} approving=${approving} onApprove=${approve}
+              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} onDownload=${download} />
           </div>
-          <div style=${{ margin: '16px 24px 24px' }} class="relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+          <div style=${{ margin: '16px 24px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
+            <button type="button" onClick=${share} aria-label="Compartir" title="Compartir"
+              class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
             <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
               class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>
             <div class="relative min-h-0 w-full flex-1 overflow-hidden">
@@ -401,8 +409,6 @@
                   onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < list.length - 1 ? () => go(index + 1) : null} />
               </div>
             </div>
-            <${ReviewBar} desk=${true} d=${d} approving=${approving} onApprove=${approve}
-              onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} onDownload=${download} />
           </div>
         </div>
         ${/* CHANGED (v3.6): same rules as the reels' panel; the status and its buttons live here (the bar under the picture is gone) */''}
@@ -423,7 +429,7 @@
 
     return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col bg-background slide-up">
       <${TopBar} title=${d.name} index=${index} total=${list.length} onBack=${onClose}
-        action=${html`<${IconButton} icon="download" label="Descargar" onClick=${download} />`} />
+        action=${html`<${IconButton} icon="share-nodes" label="Compartir" onClick=${share} /><${IconButton} icon="download" label="Descargar" onClick=${download} />`} />
       <div class="relative min-h-0 flex-1 overflow-hidden bg-player">
         <div key=${index} class=${cx('absolute inset-0', slide)}>
           <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
