@@ -24,7 +24,7 @@
 
   /* NEW (v3.0): the Semana / Mes switch, shared by the phone header and the desktop top row */
   function ViewToggle({ view, onView }) {
-    return html`<div role="tablist" class="flex rounded-xl bg-surface-2 p-1">
+    return html`<div role="tablist" class="rr-toggle flex rounded-xl bg-surface-2 p-1">
       ${[['semana', 'Semana'], ['mes', 'Mes']].map(([id, label]) => html`
         <button key=${id} type="button" role="tab" aria-selected=${view === id} onClick=${() => onView(id)}
           class=${cx('h-9 rounded-lg px-3.5 text-[14px] font-medium transition-colors', view === id ? 'rr-toggle-on text-foreground' : 'text-muted')}>${label}</button>`)}
@@ -893,7 +893,7 @@
         </div>
       </div>
       ${/* CHANGED (v3.10): same controls as the Semana player (scrubber, play, time, mute, expand) */''}
-      <div class="shrink-0 px-4"><${PlayerControls} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
+      <div class="rr-prev-controls shrink-0 px-4"><${PlayerControls} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
         onToggle=${toggle} onSeek=${seek} onMute=${mute} onFullscreen=${full} /></div>
     </aside>`;
   };

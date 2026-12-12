@@ -397,7 +397,7 @@
             <${ReviewBar} desk=${true} d=${d} approving=${approving} onApprove=${approve}
               onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} onDownload=${download} />
           </div>
-          <div style=${{ margin: '16px 24px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+          <div style=${{ margin: '16px 8px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
             <button type="button" onClick=${share} aria-label="Compartir" title="Compartir"
               class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
@@ -620,7 +620,7 @@
         <h2 class="rr-panel-title min-w-0 font-semibold tracking-tight">Pedir cambios</h2>${headerAction}
       </div>
       <div ref=${composerRef} class="shrink-0 px-4 pb-4">
-        <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
+        <div class="rr-input rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           <textarea ref=${inputRef} data-rr-composer rows="2" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
             onChange=${(e) => setText(e.target.value)}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
@@ -634,8 +634,8 @@
         ${d.comments.length > 0
           ? html`<div class="pb-6">
             ${/* CHANGED (v3.87): same as the reels' panel: caption outside, one surface card, inset hairlines (no count icon, no top line) */''}
-            <p class="rr-acc-head text-[13px] font-medium text-muted">Tus cambios</p>
-            <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${d.comments.map(card)}</div>
+            <div class="rr-cm-card"><h3 class="rr-cm-title">Tus cambios <span class="rr-cm-count">· ${d.comments.length}</span></h3>
+            <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* CHANGED (v3.95): desktop panel: newest change on top (reversed copy) */''}${[...d.comments].reverse().map(card)}</div></div>
           </div>`
           : null}
       </div>
@@ -779,7 +779,7 @@
           <input ref=${inputRef} type="text" enterkeyhint="search" value=${query} onChange=${(e) => setQuery(e.target.value)}
             onKeyDown=${(e) => { if (e.key === 'Enter') run(query); }}
             placeholder="Buscar en Diseño" aria-label="Buscar en Diseño"
-            class="h-11 w-full rounded-xl border border-border bg-surface pl-3 pr-11 text-[16px] text-foreground outline-none placeholder:text-muted focus:border-foreground/50" />
+            class="rr-input rr-search-input h-11 w-full rounded-xl border border-border bg-surface pl-3 pr-11 text-[16px] text-foreground outline-none placeholder:text-muted focus:border-foreground/50" />
           ${/* CHANGED (v3.58): desktop already has the close X beside the box, so the inner clear button is phone only (two X's) */''}
           ${query && !desk && html`<button type="button" aria-label="Borrar búsqueda" onMouseDown=${(e) => e.preventDefault()}
             onClick=${() => { setQuery(''); if (inputRef.current) inputRef.current.focus(); }}

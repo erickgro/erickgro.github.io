@@ -739,10 +739,10 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-panel .overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
   .rr-panel .overflow-y-auto::-webkit-scrollbar-thumb { background: rgb(var(--foreground) / .18); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
   .rr-panel .overflow-y-auto::-webkit-scrollbar-thumb:hover { background: rgb(var(--foreground) / .32); background-clip: content-box; }
-  .rr-panel .rr-acc-card, .rr-panel .rr-cm-list { margin-right: 6px; }
+  .rr-panel .rr-acc-card, .rr-panel .rr-cm-card { margin-right: 6px; }
 }
 @supports not selector(::-webkit-scrollbar) {
-  @media (min-width: 900px) { .rr-panel .overflow-y-auto { scrollbar-width: thin; } .rr-panel .rr-acc-card, .rr-panel .rr-cm-list { margin-right: 8px; } }
+  @media (min-width: 900px) { .rr-panel .overflow-y-auto { scrollbar-width: thin; } .rr-panel .rr-acc-card, .rr-panel .rr-cm-card { margin-right: 8px; } }
 }
 
 /* CHANGED (v3.92): desktop change cards: row 1 = tags + time chip on the left, "hace X min" on the right; row 2 = the written text on the left and the "⋮" on the right
@@ -765,4 +765,79 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm > .rr-cm-row > .rr-cm-dots { grid-column: 2; grid-row: 2; }
   .rr-cm > .rr-cm-row > .rr-cm-dots > button { height: 28px; }
 }
+
+/* NEW (v3.93): desktop only polish round.
+   - Diseño's top bar: the search box (40px) keeps 8px of air under it (the bar's hairline), the tabs still touch the hairline.
+   - Text inputs of the right panels and the search are one step darker than the panel (the player's dark, not pure black).
+   - Semana / Mes toggle: dark track (--player), lighter selected segment (--surface-2).
+   - Main navigation: the open section is a lighter fill without the inset outline.
+   - Less space between the list column, the stage and the right panel (Reels + Diseño): 8px gaps; resize lines follow the new stage edges. */
+@media (min-width: 900px) {
+  .rr-dbar { align-items: flex-end; }
+  .rr-dbar .rr-dslot { align-items: flex-start; }
+  .rr-dbar .rr-dslot > div { height: 40px; }
+  .rr-dbar .rr-search-input.rr-search-input { height: 40px; }
+  /* CHANGED (v3.94): inputs are --surface (one step above the panel, same as the cards below), no border until focused (was --player + border) */
+  .rr-input.rr-input { background-color: rgb(var(--surface)); border-color: transparent; }
+  .rr-input.rr-input:focus-within { border-color: rgb(var(--foreground) / .5); }
+  .rr-toggle.rr-toggle { background-color: rgb(var(--player)); }
+  .rr-toggle .rr-toggle-on.rr-toggle-on { background-color: rgb(var(--surface-2)); }
+  .rr-sidebar button[aria-current="true"] { background: rgb(var(--surface-3)); box-shadow: none; }
+
+  .rr-split:has(.rr-stage) .rr-side-col, .rr-dsplit .rr-side-col { padding-right: 4px; }
+  .rr-split .rr-desk-wrap { padding: 16px 8px; }
+  .rr-split:has(.rr-stage) .rr-side-grip { right: -12px; }
+  .rr-content:has(.rr-stage) .rr-panel-grip { right: calc(var(--rr-pw) + 4px); }
+  .rr-dsplit .rr-side-grip { right: -12px; }
+  .rr-content:has(.rr-dstage) .rr-panel-grip { right: calc(var(--rr-pw) + 4px); }
+  .rr-d-head.rr-d-head { padding-left: 8px; padding-right: 8px; }
+}
+
+/* NEW (v3.94): desktop: ONE slim scrollbar style everywhere (was only inside the right panels). Low specificity on purpose: the places that hide their
+   scrollbar (.rr-month-scroll, chip rows) keep winning. Chrome/Safari use the ::-webkit rules; Firefox the standard properties (kept inside @supports
+   because Chrome ignores ::-webkit-scrollbar once scrollbar-width is set). */
+@media (min-width: 900px) {
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: rgb(var(--foreground) / .18); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+  *::-webkit-scrollbar-thumb:hover { background: rgb(var(--foreground) / .32); background-clip: content-box; }
+  *::-webkit-scrollbar-corner { background: transparent; }
+}
+@supports not selector(::-webkit-scrollbar) {
+  @media (min-width: 900px) { * { scrollbar-width: thin; scrollbar-color: rgb(var(--foreground) / .25) transparent; } }
+}
+
+/* NEW (v3.95): desktop: (1) the changes card list: .gap-2.5 (tailwind.css loads later) was still adding 10px between changes on top of the card padding, so a change with
+   another below it had more space under it than the last one; the hairline now sits evenly between two paddings. (2) Mes preview panel: room under the player controls. */
+@media (min-width: 900px) {
+  .rr-cm-list.rr-cm-list { gap: 0; }
+  .rr-panel .rr-prev-controls { padding-bottom: 16px; }
+}
+
+/* NEW (v3.97): desktop: the text of a change is a soft off-white (85% of the foreground), not the near-white of the headings; tags / times keep their own colours. */
+@media (min-width: 900px) {
+  .rr-cm .rr-cm-body:not(.text-muted), .rr-cm .wrap-any:not(.text-muted) { color: rgb(var(--foreground) / .85); }
+}
+
+/* NEW (v3.98): desktop: "Tus cambios" is the title INSIDE its card (Spotify-style); the card (not the list) carries the surface, margins and radius, the list inside is transparent.
+   The library accordion's caption sits closer to the text box (14px -> 4px of top padding). */
+@media (min-width: 900px) {
+  .rr-cm-card { margin: 0 16px; border-radius: 16px; background: rgb(var(--surface)); }
+  .rr-cm-card .rr-cm-list { margin: 0; background: transparent; border-radius: 0; }
+  .rr-cm-card .rr-cm-list .rr-cm:first-child { padding-top: 10px; border-radius: 0; }
+  .rr-cm-card .rr-cm-list .rr-cm:last-child { border-radius: 0 0 16px 16px; }
+  .rr-cm-title { padding: 16px 16px 2px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+  .rr-cm-count { font-weight: 400; color: rgb(var(--muted)); }
+  .rr-panel .rr-acc-head { padding-top: 4px; }
+}
+
+/* CHANGED (v3.100): desktop: 32px between the library accordion and the "Tus cambios" card. v4.0's margin-bottom on the card did nothing: a last child's bottom margin collapses
+   into its parent's (the wrapper's mb-4), so it stayed 16px. Padding on the wrapper does not collapse. */
+@media (min-width: 900px) { .rr-acc-wrap { padding-bottom: 16px; } }
+
+/* NEW (v3.101): desktop (hover-capable): the zoom icon on the character photos shows only while the photo is hovered (or the icon has keyboard focus). Opacity only, so it stays
+   clickable / focusable and nothing moves. Phones and touch screens always show it. */
+@media (min-width: 900px) and (hover: hover) {
+  .rr-char .rr-zoom { opacity: 0; transition: opacity .15s; }
+  .rr-char:hover .rr-zoom, .rr-char .rr-zoom:focus-visible { opacity: 1; }
 }

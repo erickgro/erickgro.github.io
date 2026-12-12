@@ -127,7 +127,7 @@
         const selected = selectedId ? selectedId === c.id : i === 0;
         // CHANGED (v1.5): small scroll margin (was scroll-mt-16, for chips that used to sit on top of the grid)
         return html`<div key=${c.id} data-asset=${c.id} class="min-w-0" style=${{ scrollMarginTop: 8 }}>
-          <div class="relative">
+          <div class="rr-char relative">
             <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir a ${c.name}`} onClick=${() => onToggle(c, i)}
               class=${cx('peek-img block w-full overflow-hidden rounded-xl aspect-[4/5] bg-surface-2', selected ? 'rr-sel-ring' : '')}>
               <img src=${RR.src(c.file)} alt="" loading="lazy" draggable="false" class="h-full w-full object-cover" />
@@ -139,7 +139,7 @@
             ${/* CHANGED (v1.8): the badge is now GridBadge (above), so its dark box hugs the text when it breaks into 2 lines */''}
             ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<${GridBadge} text=${i === 0 ? RR.BADGES.current : RR.BADGES.chosen} />`}
             <button type="button" aria-label=${`Ver a ${c.name} en grande`} onClick=${() => onZoom(i)}
-              class="absolute bottom-0 right-0 inline-flex h-11 w-11 items-center justify-center">
+              class="rr-zoom absolute bottom-0 right-0 inline-flex h-11 w-11 items-center justify-center">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white"><${Icon} name="magnifying-glass-plus" class="text-[13px]" /></span>
             </button>
           </div>

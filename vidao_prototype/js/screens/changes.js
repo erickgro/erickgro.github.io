@@ -923,7 +923,7 @@
     else if (swaps.length) placeholder = RR.HINTS.manyReady;
     else if (libCat) placeholder = RR.category(libCat).placeholder;
     /* NEW (v3.0): the text box with its tags, time checkbox and send button, shared by the phone dock and the desktop panel */
-    const composerBox = html`          <div class="overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
+    const composerBox = html`          <div class="rr-input overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${staged.length > 0 && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* CHANGED (v3.1): desktop tags wrap; the carousel is phone only */''}
               ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
@@ -983,6 +983,12 @@
     /* NEW (v3.0): desktop panel. Top to bottom: title, text box, "Comenta o cambia un elemento" accordion (one open at a time,
        same libraries as the phone), then the cards. While the script editor is open it takes the whole panel. */
     if (panel) {
+      const valueOf = (cat) => {
+        if (cat === 'guion') return '';
+        const pick = staged.find((p) => p.cat === cat && p.kind === 'swap');
+        const a = RR.asset(cat, pick ? pick.assetId : (logged[cat] || (RR.libraryFor(cat)[0] || {}).id));
+        return a ? a.name : '';
+      };
       const accordion = RR.CATEGORIES.map((c) => {
         const open = libCat === c.id;
         const n = staged.filter((p) => p.cat === c.id).length;
@@ -991,6 +997,8 @@
           <button type="button" aria-expanded=${open} onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
             class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium hover:bg-surface-2/60">
             <span class="flex-1">${c.label}</span>
+            ${/* NEW (v3.93): the current choice as text on the right (new pick > earlier choice > what the reel uses now); hidden while the row is open; Guion has none */''}
+            ${!open && valueOf(c.id) && html`<span class="min-w-0 max-w-[50%] truncate text-[14px] font-normal text-muted">${valueOf(c.id)}</span>`}
             ${n > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold">${n}</span>`}
             <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="w-3 text-[12px] text-muted" />
           </button>
@@ -1030,14 +1038,15 @@
             ${/* CHANGED (v3.82): the libraries area only takes the height it needs (was flex-1), so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks, scrolls, and the drawer ends up pinned at the bottom */''}
             <div ref=${scrollRef} class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" style=${{ flex: '1 1 auto' }}>
               ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
-              ${!readOnly && html`<div class="mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p><div class="rr-acc-card">${accordion}</div></div>`}
+              ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p><div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
               ${/* CHANGED (v3.84): "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}
               ${!readOnly && comments.length > 0 && html`<div class="pb-6">
                 ${/* CHANGED (v3.86): same pattern as the accordion above: caption outside, one surface card, inset hairlines between changes */''}
-                <p class="rr-acc-head text-[13px] font-medium text-muted">Tus cambios</p>
-                <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${comments.map(card)}</div>
+                ${/* CHANGED (v3.98): the title lives INSIDE the card (Spotify-style), count in muted text next to it */''}
+                <div class="rr-cm-card"><h3 class="rr-cm-title">Tus cambios <span class="rr-cm-count">· ${comments.length}</span></h3>
+                <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* CHANGED (v3.95): desktop panel: newest change on top (reversed copy) */''}${[...comments].reverse().map(card)}</div></div>
               </div>`}
             </div>
           <//>`}
