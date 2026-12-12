@@ -13,7 +13,8 @@
     return html`<button key=${id} type="button" onClick=${onClick} aria-current=${active}
       class=${cx('flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-medium', active ? (strong ? 'bg-surface-2 font-semibold text-foreground' : 'bg-surface-2') : 'hover:bg-surface-2/60')}>   ${/* CHANGED (v3.14): desktop sidebar (strong): the open section is a soft gray fill with white text and icon (was a solid white pill; too heavy, and it competed with today's white date pill). CHANGED (v3.2): was a white pill */''}
       <${Icon} name=${icon} class=${cx('w-5', active && strong ? 'text-foreground' : 'text-muted')} /><span class="rr-nav-label flex-1">${label}</span>
-      ${badge > 0 && html`<span class="rr-nav-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
+      ${/* NEW (v3.58): desktop sidebar (strong): no red badge on the section that is open (you are already looking at it; the tab badges inside still show the count) */''}
+      ${badge > 0 && !(strong && active) && html`<span class="rr-nav-badge inline-flex h-5 min-w-5 items-center justify-center rounded-full rr-notify px-1.5 text-[11px] font-semibold text-white">${badge}</span>`}
     </button>`;
   }
 
@@ -38,7 +39,13 @@
       return () => window.removeEventListener('keydown', h);
     }, [open]);
     const go = (id) => { setOpen(false); onSection(id); };
-    return html`<div class=${cx('rr-side-slot', open && 'is-open', collapsed && 'is-collapsed')}>
+    // NEW (v3.60): hover intent: the rail expands only after the pointer has stayed ~250ms (a fly-by does nothing); leaving collapses it at once
+    const [hover, setHover] = useState(false);
+    const hoverTimer = useRef(null);
+    const hoverIn = () => { clearTimeout(hoverTimer.current); hoverTimer.current = setTimeout(() => setHover(true), 250); };
+    const hoverOut = () => { clearTimeout(hoverTimer.current); setHover(false); };
+    useEffect(() => () => clearTimeout(hoverTimer.current), []);
+    return html`<div class=${cx('rr-side-slot', open && 'is-open', collapsed && 'is-collapsed', hover && 'is-hover')} onMouseEnter=${hoverIn} onMouseLeave=${hoverOut}>
       ${open && html`<div class="rr-side-scrim fade-in" onClick=${() => setOpen(false)}></div>`}
       <nav aria-label="Menú principal" class="rr-sidebar">
         <div class="mb-4 flex items-center gap-2 pt-1">
@@ -86,16 +93,21 @@
 
   /* NEW (v3.3): the resizable right panel (was inline in App). Shared by "Pedir cambios" (Reels) and the comments of "Por aprobar" (Diseño).
      Its width is --rr-panel-w on .rr-content (see theme.css); RR.panelWidth keeps it for the visit. */
-  RR.PanelWrap = function PanelWrap({ children }) {
+  /* NEW (v3.61): the widths the viewer sets (reel list column and right panel) are remembered across visits in localStorage. */
+  const loadNum = (k) => { try { const n = parseInt(localStorage.getItem(k), 10); return Number.isFinite(n) ? n : null; } catch (e) { return null; } };
+  const saveNum = (k, n) => { try { if (n == null) localStorage.removeItem(k); else localStorage.setItem(k, String(n)); } catch (e) { /* ignore */ } };
+  if (RR.panelWidth == null) RR.panelWidth = loadNum('rr.panelW');
+  RR.PanelWrap = function PanelWrap({ children, stage }) {
     const box = () => document.querySelector('.rr-content');
-    const set = (w) => { RR.panelWidth = w; if (RR.setPanelW) RR.setPanelW(w); };
+    const set = (w) => { RR.panelWidth = w; saveNum('rr.panelW', w); if (RR.setPanelW) RR.setPanelW(w); };
     const drag = (e) => {
       const el = box(); if (!el) return;
       e.preventDefault();
+      const grip = e.currentTarget;
       const right = el.getBoundingClientRect().right;
       const move = (ev) => set(Math.round(Math.min(560, Math.max(320, right - ev.clientX))));
-      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('rr-resizing'); };
-      document.body.classList.add('rr-resizing');
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('rr-resizing'); grip.classList.remove('is-dragging'); };
+      document.body.classList.add('rr-resizing'); grip.classList.add('is-dragging');   // CHANGED (v3.62): only the dragged handle is highlighted
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
     };
     const nudge = (e) => {
@@ -107,8 +119,40 @@
     return html`<div class="rr-panel-wrap">
       <div role="separator" aria-orientation="vertical" aria-label="Ajustar el ancho del panel" tabIndex="0" class="rr-panel-grip"
         onPointerDown=${drag} onKeyDown=${nudge} onDoubleClick=${() => set(null)}></div>
-      ${children}
+      <div class=${stage ? "rr-panel-box is-stage" : "rr-panel-box"}>${children}</div>
     </div>`;
+  };
+
+  /* NEW (v3.61): the left column of "Reels" (week controls + day list) and of "Por aprobar" (designs) is resizable.
+     Width unit = 8px: default 256px (32 units), steps of 8px, from 208px to 400px. Drag the strip on its right edge, use the arrow keys
+     (8px per press) or double-click it to go back to the default. The size is kept across visits (localStorage "rr.sideW"). */
+  const SIDE = { def: 256, min: 208, max: 400, unit: 8 };
+  const snapSide = (w) => Math.min(SIDE.max, Math.max(SIDE.min, Math.round(w / SIDE.unit) * SIDE.unit));
+  RR.sideWidth = RR.sideWidth || (loadNum('rr.sideW') != null ? snapSide(loadNum('rr.sideW')) : SIDE.def);
+  RR.SideCol = function SideCol({ label, children }) {
+    const [w, setW] = useState(RR.sideWidth);
+    const ref = useRef(null);
+    const set = (v) => { const c = v == null ? SIDE.def : snapSide(v); RR.sideWidth = c; saveNum('rr.sideW', c === SIDE.def ? null : c); setW(c); };
+    const drag = (e) => {
+      const el = ref.current; if (!el) return;
+      e.preventDefault();
+      const grip = e.currentTarget;
+      const left = el.getBoundingClientRect().left;
+      const move = (ev) => set(ev.clientX - left);
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('rr-resizing'); grip.classList.remove('is-dragging'); };
+      document.body.classList.add('rr-resizing'); grip.classList.add('is-dragging');
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+    };
+    const nudge = (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      set(w + (e.key === 'ArrowRight' ? SIDE.unit : -SIDE.unit));
+    };
+    return html`<aside ref=${ref} class="rr-side-col" style=${{ width: w }} aria-label=${label}>
+      ${children}
+      <div role="separator" aria-orientation="vertical" aria-label="Ajustar el ancho de la lista" aria-valuenow=${w} aria-valuemin=${SIDE.min} aria-valuemax=${SIDE.max} tabIndex="0" class="rr-side-grip"
+        onPointerDown=${drag} onKeyDown=${nudge} onDoubleClick=${() => set(null)}></div>
+    </aside>`;
   };
 
   function App() {

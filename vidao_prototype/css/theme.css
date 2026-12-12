@@ -355,11 +355,18 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
      never more than 45% of the content. The grip is the strip on its left border. */
   .rr-content { --rr-panel-def: 380px; --rr-pw: min(max(var(--rr-panel-w, var(--rr-panel-def)), 320px), 560px, 45%); }
   /* (not positioned on purpose: the panel's own dialogs, sheets and the image viewer then cover the whole content area, not only the panel) */
-  .rr-panel-wrap { flex: none; width: var(--rr-pw); min-width: 0; display: flex; border-left: 1px solid rgb(var(--border)); padding-top: 12px; box-sizing: border-box; background: rgb(var(--background)); }
-  .rr-panel-wrap > .rr-panel { flex: 1 1 0; width: auto; height: auto; min-width: 0; min-height: 0; }
-  .rr-panel-grip { position: absolute; right: calc(var(--rr-pw) - 4px); top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 30; touch-action: none; outline: none; }
+  /* CHANGED (v3.64): the right panel is a black rounded card like the reel stage (16px margin, no border line); .rr-panel-box is the card.
+     The resize grip sits on the card's inner (left) edge. */
+  .rr-panel-wrap { flex: none; width: var(--rr-pw); min-width: 0; display: flex; padding: 16px 16px 16px 0; box-sizing: border-box; background: transparent; }
+  /* CHANGED (v3.70): the card's surface is the app background (--background), no longer black (--player) */
+  .rr-panel-box { flex: 1 1 0; min-width: 0; display: flex; border-radius: 16px; overflow: hidden; background: rgb(var(--background)); padding-top: 12px; box-sizing: border-box; }
+  .rr-panel-box .bg-background { background-color: transparent; }
+  .rr-panel-box.is-stage { background: rgb(var(--player)); }   /* NEW (v3.71): Mes: same black as the video stage */
+  .rr-panel-box > .rr-panel { flex: 1 1 0; width: auto; height: auto; min-width: 0; min-height: 0; }
+  /* CHANGED (v3.67): the hover line sits in the middle of the 16px gap between the stage and the panel card (was on the card's edge) */
+  .rr-panel-grip { position: absolute; right: calc(var(--rr-pw) + 4px); top: 16px; bottom: 16px; width: 9px; cursor: col-resize; z-index: 30; touch-action: none; outline: none; }
   .rr-panel-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s; }
-  .rr-panel-grip:hover::after, .rr-panel-grip:focus-visible::after, .rr-resizing .rr-panel-grip::after { background: rgb(var(--foreground) / .45); }
+  .rr-panel-grip:hover::after, .rr-panel-grip:focus-visible::after, .rr-panel-grip.is-dragging::after { background: rgb(var(--foreground) / .45); }
   .rr-panel-toast { bottom: 12px; right: 12px; width: calc(var(--rr-pw) - 24px); }
   .rr-resizing, .rr-resizing * { cursor: col-resize !important; user-select: none; }
 
@@ -382,7 +389,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
      96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 60px - 24px - 32px) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 60px - 24px - var(--rr-head, 0px)) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
   .rr-reel-col .rr-controls { padding: 8px 0 0; }
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
@@ -395,29 +402,38 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 }
 @media (min-width: 900px) and (max-width: 1099px) {
   .rr-content { --rr-panel-def: 340px; }
-  /* NEW (v3.7): icon rail. The slot keeps 64px in the layout; opened, the sidebar floats over the content (scrim behind it). */
-  .rr-side-slot { position: relative; flex: none; width: 64px; z-index: 40; }
-  .rr-sidebar { position: absolute; inset: 0 auto 0 0; width: 64px; padding: 16px 8px; overflow: hidden; }
-  .rr-sidebar .rr-nav-label { display: none; }
-  .rr-sidebar .rr-side-brand { display: none; }   /* the film icon next to the name repeated the Reels icon: the menu button leads instead */
-  .rr-sidebar button { justify-content: center; padding-inline: 0; }
-  .rr-sidebar .rr-nav-badge { position: absolute; top: 6px; right: 6px; min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; }
-  .rr-sidebar button { position: relative; }
-  .rr-side-slot.is-open .rr-sidebar { width: 208px; padding: 16px 12px; box-shadow: 0 0 40px rgba(0, 0, 0, .6); }
-  .rr-side-slot.is-open .rr-nav-label { display: flex; }
-  .rr-side-slot.is-open .rr-sidebar button { justify-content: flex-start; padding-inline: 12px; }
-  .rr-side-slot.is-open .rr-nav-badge { position: static; width: auto; height: 20px; min-width: 20px; padding: 0 6px; font-size: 11px; }
-  .rr-side-slot.is-open .rr-side-toggle { padding-inline: 0; justify-content: center; }
   .rr-side-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); }
 }
-/* CHANGED (v3.9): the menu button also works from 1100px: .is-collapsed folds the sidebar into the same 64px icon rail as above */
+/* CHANGED (v3.60): the hover expansion waits ~250ms (hover intent, set in js/app.js as .is-hover) so brushing past the rail with the mouse does not open it.
+   CHANGED (v3.58): ONE set of rules for the icon rail (900px and up), with a Gmail-style hover expansion.
+   - Rail = 64px wide. Hovering it (or the menu button) widens the sidebar to 232px (was 208: "Reiniciar prototipo" + the version did not fit) OVER the content (the slot keeps 64px, nothing reflows),
+     animated like Gmail's: ~150ms standard ease; labels fade in a little later so they never wrap mid-transition.
+   - Padding is the same in both states (10px sides) and rows keep their padding, so icons never move: only the width and the labels change.
+     (Icon centre = 10 + 12 + 10 = 32px = the centre of the 64px rail and of the 44px menu button, so the hamburger lines up with them.)
+   - From 1100px the menu button pins it open (.is-pinned = not collapsed); 900-1099px keeps the old overlay + scrim (.is-open). */
+@media (min-width: 900px) {
+  /* NEW (v3.7): icon rail. The slot keeps 64px in the layout; opened, the sidebar floats over the content. */
+  .rr-side-slot { position: relative; flex: none; width: 64px; z-index: 40; }
+  .rr-sidebar { position: absolute; inset: 0 auto 0 0; border-right: 0; }   /* CHANGED (v3.64): no inner-right border line on the main navigation */
+  .rr-sidebar { overflow: hidden; width: 64px; padding: 16px 10px; transition: width .15s cubic-bezier(.4, 0, .2, 1), box-shadow .15s cubic-bezier(.4, 0, .2, 1); }
+  .rr-sidebar button { position: relative; }
+  .rr-sidebar button > :first-child { flex: none; display: inline-block; width: 20px; text-align: center; }   /* icons share one 20px box, so their centre is x=32 like the menu button's */
+  .rr-sidebar .rr-nav-label { white-space: nowrap; opacity: 0; transition: opacity .1s linear; }
+  .rr-sidebar .rr-side-brand { display: none; }
+  .rr-sidebar .rr-nav-badge { position: absolute; top: 6px; left: 30px; min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; transition: none; }
+  /* expanded: hover, keyboard focus inside, or the open overlay */
+  .rr-side-slot.is-open .rr-sidebar, .rr-side-slot.is-hover .rr-sidebar, .rr-side-slot:has(:focus-visible) .rr-sidebar { width: 232px; box-shadow: 0 0 40px rgba(0, 0, 0, .6); }
+  .rr-side-slot.is-open .rr-nav-label, .rr-side-slot.is-hover .rr-nav-label, .rr-side-slot:has(:focus-visible) .rr-nav-label { opacity: 1; transition: opacity .12s linear .06s; }
+  .rr-side-slot.is-open .rr-nav-badge, .rr-side-slot.is-hover .rr-nav-badge, .rr-side-slot:has(:focus-visible) .rr-nav-badge { position: static; width: auto; height: 20px; min-width: 20px; padding: 0 6px; font-size: 11px; }
+}
+@media (min-width: 900px) and (max-width: 1099px) { .rr-side-slot.is-open .rr-sidebar { box-shadow: 0 0 40px rgba(0, 0, 0, .6); } }
+/* From 1100px: the menu button pins the full sidebar (in the layout, no shadow, pushes the content) */
 @media (min-width: 1100px) {
-  .rr-side-name { padding-left: 4px; } .rr-side-slot { flex: none; display: flex; }
-  .rr-side-slot.is-collapsed { width: 64px; }
-  .rr-side-slot.is-collapsed .rr-sidebar { width: 64px; padding: 16px 8px; overflow: hidden; }
-  .rr-side-slot.is-collapsed .rr-nav-label { display: none; }
-  .rr-side-slot.is-collapsed .rr-sidebar button { justify-content: center; padding-inline: 0; position: relative; }
-  .rr-side-slot.is-collapsed .rr-nav-badge { position: absolute; top: 6px; right: 6px; min-width: 8px; width: 8px; height: 8px; padding: 0; font-size: 0; }
+  .rr-side-name { padding-left: 4px; }
+  .rr-side-slot:not(.is-collapsed) { width: 232px; }
+  .rr-side-slot:not(.is-collapsed) .rr-sidebar { width: 232px; box-shadow: none; }
+  .rr-side-slot:not(.is-collapsed) .rr-nav-label { opacity: 1; }
+  .rr-side-slot:not(.is-collapsed) .rr-nav-badge { position: static; width: auto; height: 20px; min-width: 20px; padding: 0 6px; font-size: 11px; }
 }
 
 /* NEW (v3.9): status chip (date + status above the review panel title, month preview) and the month preview's picture box.
@@ -550,8 +566,11 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-day-row .rr-glyph.rr-glyph { width: 18px; height: 18px; right: 2px; top: 2px; }
   .rr-day-row .rr-empty-ic.rr-empty-ic { font-size: 13px; }
   .rr-plan-over-list.rr-plan-over-list { margin: 4px 0 0; padding: 4px 0 0; justify-content: flex-start; border-left: 0; border-top: 1px solid rgb(var(--border)); }
-  .rr-reel-head { margin: 0 0 8px; height: 24px; line-height: 24px; font-size: 14px; font-weight: 600; text-align: center; }
-  .rr-split .rr-desk-wrap { padding: 24px; }   /* CHANGED (v3.49): equal 24px margin on all four sides of the dark stage */
+  /* NEW (v3.59): reel header above the stage: lighter than Diseño's 22px page title because reels need the vertical room */
+  .rr-reel-header { flex: none; padding: 0 0 12px; min-width: 0; }   /* CHANGED (v3.60): no top padding: the title block (44px) starts at the same 16px as the toggle row in the left column */
+  .rr-reel-header h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
+  .rr-reel-header p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: rgb(var(--muted)); }
+  .rr-split .rr-desk-wrap { padding: 16px; }   /* CHANGED (v3.63): 16px margin on all four sides of the dark stage (was 24px, v3.49) */
 }
 
 /* CHANGED (v3.39): size of the day-list thumbnail (the Tailwind w-/aspect- classes are not in the pre-built css/tailwind.css, so it collapsed to 0) */
@@ -630,3 +649,19 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* CHANGED (v3.57): the selected Semana / Mes segment is pure black, like the video stage (was the page background) */
 .rr-toggle-on.rr-toggle-on { background-color: #000; }
+
+/* CHANGED (v3.61): the reel title sits INSIDE the black stage (top-left, 24px from its edges); the stage's own top padding reserves the room, so the reel column
+   (sized from the stage's content box) never goes under it. The stage's outer margins are 24px on every side again. */
+@media (min-width: 900px) {
+  .rr-stage { position: relative; box-sizing: border-box; }
+  /* CHANGED (v3.63): header + reel are one sliding layer (.rr-stage-in); --rr-head = the room the header takes (16px top + 44px + 8px gap), smaller than v3.61's 76px */
+  .rr-stage:has(.rr-reel-header-in) { --rr-head: 68px; }
+  .rr-stage-in { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding-top: var(--rr-head, 0px); }
+  .rr-reel-header.rr-reel-header-in { position: absolute; top: 16px; left: 24px; right: 24px; padding: 0; z-index: 1; }
+  .rr-side-col { position: relative; flex: none; }
+  /* CHANGED (v3.66): back to the plain column (v3.65's black card is reverted); only the border line's color is removed (width kept, so nothing shifts) */
+  .rr-side-col { border-right-color: transparent; }
+  .rr-side-grip { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; cursor: col-resize; z-index: 5; touch-action: none; outline: none; }
+  .rr-side-grip::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s; }
+  .rr-side-grip:hover::after, .rr-side-grip:focus-visible::after, .rr-side-grip.is-dragging::after { background: rgb(var(--foreground) / .45); }
+}

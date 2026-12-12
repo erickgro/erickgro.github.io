@@ -359,7 +359,8 @@
       // CHANGED (v3.43): same layout as Reels › Semana: a left column with a vertical list (thumbnail + name + status text), the design on the dark stage to its right
       const STATUS_TXT = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Se rehará' };
       return html`<div class="flex min-h-0 flex-1">
-        <aside class="rr-side-col" aria-label="Diseños por aprobar">
+        ${/* CHANGED (v3.59): with a single design the list column is not needed */''}
+        ${list.length > 1 && html`<${RR.SideCol} label="Diseños por aprobar">
           ${todo === 0 && html`<div class="rr-side-head"><span class="inline-flex h-8 shrink-0 items-center self-start whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span></div>`}
           <div ref=${stripRef} class="rr-day-list">
             ${list.map((x, i) => {
@@ -383,9 +384,14 @@
               </button>`;
             })}
           </div>
-        </aside>
+        <//>`}
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div style=${{ margin: 24 }} class="relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
+          ${/* CHANGED (v3.60): title + details above the stage, left-aligned, same type as the library detail page (22px title, 14px muted details) */''}
+          <div class="min-w-0 shrink-0 px-6 pt-5">
+            <h1 class="truncate text-[22px] font-semibold leading-tight tracking-tight" title=${d.name}>${d.name}</h1>
+            <p class="mt-0.5 truncate text-[14px] text-muted">${metaLine(d)}</p>
+          </div>
+          <div style=${{ margin: '16px 24px 24px' }} class="relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
             <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
               class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>
@@ -395,7 +401,6 @@
                   onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < list.length - 1 ? () => go(index + 1) : null} />
               </div>
             </div>
-            <p class="w-full max-w-[560px] shrink-0 truncate pt-3 text-center text-[13px] text-muted"><span class="font-medium text-foreground">${d.name}</span> · ${tabLabel(d.tab)} · ${metaLine(d)}</p>
             <${ReviewBar} desk=${true} d=${d} approving=${approving} onApprove=${approve}
               onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} onDownload=${download} />
           </div>
@@ -619,11 +624,11 @@
           </div>
         </div>
       </div>
-      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-border">
+      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class=${'min-h-0 flex-1 overflow-y-auto overscroll-contain ' + (d.comments.length > 0 ? 'border-t border-border' : '')}>   ${/* CHANGED (v3.58): no divider and no "Aún no hay cambios" text while there are no changes */''}
         ${d.comments.length > 0
           ? html`<h3 class="flex items-center gap-2 px-4 pb-1 pt-4 text-[15px] font-semibold"><${RR.CommentCount} n=${d.comments.length} muted=${true} />Tus cambios</h3>
             <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${d.comments.map(card)}</div>`
-          : html`<p class="px-4 pt-4 text-[14px] text-muted">Aún no hay cambios para este diseño.</p>`}
+          : null}
       </div>
       ${overlays}
     </aside>`;
@@ -766,7 +771,8 @@
             onKeyDown=${(e) => { if (e.key === 'Enter') run(query); }}
             placeholder="Buscar en Diseño" aria-label="Buscar en Diseño"
             class="h-11 w-full rounded-xl border border-border bg-surface pl-3 pr-11 text-[16px] text-foreground outline-none placeholder:text-muted focus:border-foreground/50" />
-          ${query && html`<button type="button" aria-label="Borrar búsqueda" onMouseDown=${(e) => e.preventDefault()}
+          ${/* CHANGED (v3.58): desktop already has the close X beside the box, so the inner clear button is phone only (two X's) */''}
+          ${query && !desk && html`<button type="button" aria-label="Borrar búsqueda" onMouseDown=${(e) => e.preventDefault()}
             onClick=${() => { setQuery(''); if (inputRef.current) inputRef.current.focus(); }}
             class="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center text-muted"><${Icon} name="circle-xmark" class="text-[16px]" /></button>`}
         </div>`;

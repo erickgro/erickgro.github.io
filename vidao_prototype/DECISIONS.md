@@ -18,6 +18,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - The week / month arrows show a red dot when reels waiting for a decision exist in that direction (`RR.pendingAround`, `RR.pendingAroundMonth`; same `needsDecision` rule, sent weeks never count).
 - The month pill "N por aprobar" is a button: it jumps to the next waiting reel, even in another month (`RR.nextWaiting`).
 - Reels in a sent (`locked`) week show **no status icon** on the week strip or the month calendar (the week pill says "Revisión enviada"); a discarded reel stays dimmed. Icons are for the week being reviewed, in production, or with no reel.
+- Desktop sidebar (v3.58): the open section shows **no** red badge (you are already on it); the other section keeps it. The tab badges inside the page still show the count.
 - Wording is always **"Por aprobar"** (not "por revisar"). "Todo revisado" is the empty state.
 - Diseño › Por aprobar on desktop has **no count pill** on purpose: the tab badge already shows it (it was repeated four times). Phones keep the pill.
 
@@ -57,6 +58,8 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - A disabled filled button (`Enviar cambio`, `Guardar`) is flat gray with readable text, not the green at low opacity (`.rr-btn-fill:disabled`).
 
 ## 6. Placeholder data to edit
+
+- Reel titles: `RR.VIDEOS[n].title` (placeholders).
 
 - `RR.WEEKS[].cutoff`, `RR.WEEKS[].delivery` (expected delivery of a week still in production; leave it out if unknown), `RR.PLAN.end`, `RR.RENEW`: placeholder values.
 - Progress is saved in `localStorage`; after changing seed data use "Reiniciar prototipo".

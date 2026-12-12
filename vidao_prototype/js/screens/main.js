@@ -612,7 +612,20 @@
     // NEW (v3.0): on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
     // CHANGED (v3.39): a date heading (e.g. "Viernes 18 dic") sits above the picture; the column reserves its height (.rr-reel-col in css/theme.css)
     const head = video.key ? html`<p class="rr-reel-head">${cap(RR.DAY_LONG[video.day])} ${RR.reelDateLabel(video.weekIdx, video.day).split(' ').slice(1).join(' ')}</p>` : null;
-    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player"><div class=${cx('rr-reel-col', slideClass)}>${head}${picture}${controls}${actions}</div></div>`;
+    // CHANGED (v3.59): the title + date are a left-aligned header ABOVE the dark stage (same pattern as the Diseño page: title, then a muted details line).
+    // It lives outside the narrow reel column, so it never wraps letter by letter when the window shrinks; it truncates with an ellipsis instead.
+    const dateLine = video.key ? `${cap(RR.DAY_LONG[video.day])} ${RR.reelDateLabel(video.weekIdx, video.day).split(' ').slice(1).join(' ')}` : '';
+    // CHANGED (v3.61): the title header is INSIDE the black stage (top-left), not above it; the stage reserves room for it (.rr-stage:has(.rr-reel-header) in css/theme.css)
+    // CHANGED (v3.63): header + reel column live in ONE wrapper (.rr-stage-in) that carries the vertical slide, so the title moves with the reel; the stage clips it
+    if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player">
+      <div class=${cx('rr-stage-in', slideClass)}>
+        ${video.media && video.media.title && html`<header class="rr-reel-header rr-reel-header-in">
+          <h2 class="truncate" title=${video.media.title}>${video.media.title}</h2>
+          <p class="truncate">${dateLine}</p>
+        </header>`}
+        <div class="rr-reel-col">${picture}${controls}${actions}</div>
+      </div>
+    </div>`;
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
       <div class="flex min-h-0 flex-1 items-center justify-center px-4 pt-3">${picture}</div>
       ${controls}
@@ -810,7 +823,7 @@
   /* NEW (v3.9): desktop "Mes": clicking a day shows that reel in the right panel instead of jumping to "Semana".
      Date + status on top, the reel with a play button (nothing starts by itself), a "Pantalla completa" button, and the buttons that
      apply to the status. "Pedir cambios" goes to "Semana" on this reel with the text box focused (see askChanges in RR.MainScreen). */
-  RR.MonthPreview = function MonthPreview({ video, onApprove, onUndoApprove, onRestore, onAsk }) {
+  RR.MonthPreview = function MonthPreview({ video, onApprove, onUndoApprove, onRestore, onAsk, onDiscard }) {
     const vRef = useRef(null);
     const boxRef = useRef(null);
     const [playing, setPlaying] = useState(false);
@@ -839,17 +852,31 @@
     } else if (video.status === 'approved') {
       actions = html`<${Button} variant="secondary" class="w-full" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer aprobación<//>`;
     } else if (video.status === 'discarded') {
-      actions = html`<${Button} variant="secondary" class="w-full" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>`;
+      // CHANGED (v3.64): smaller "Deshacer" with the "Se rehará por completo" label on its left
+      actions = html`<div class="flex items-center justify-between gap-3">
+        <span class="min-w-0 text-[14px] text-muted">${RR.REDO.status}</span>
+        <${Button} variant="secondary" size="sm" class="h-10 shrink-0 px-3 text-[14px]" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>
+      </div>`;
     } else if (video.status === 'changes') {
       actions = html`<${Button} variant="secondary" class="w-full" onClick=${ask}><${RR.CommentCount} n=${video.comments.length} />Pedir cambios<//>`;
     } else {
       actions = html`<div class="flex gap-2">
         <${Button} onClick=${onApprove} class="min-w-0 flex-1"><${Icon} name="check" />Aprobar<//>
         <${Button} variant="secondary" onClick=${ask} class="min-w-0 flex-1">Pedir cambios<//>
+        ${/* NEW (v3.63): "Se rehará" (trash) to the right of "Pedir cambios", same button as under the picture in Semana */''}
+        ${onDiscard && html`<button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm} title=${RR.REDO.confirm}
+          class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
+          <${Icon} name="trash-can" variant="regular" class="text-[17px]" /></button>`}
       </div>`;
     }
     return html`<aside aria-label="Vista previa del reel" class="rr-panel flex h-full flex-col bg-background">
-      <${RR.ReelMeta} video=${video} class="shrink-0 px-4 pb-3 pt-5" />
+      ${/* CHANGED (v3.60): same title header as the Semana player (title, then date + status), instead of date + status alone */''}
+      ${video.media && video.media.title
+        ? html`<header class="rr-reel-header shrink-0 px-4" style=${{ paddingTop: 4 }}>
+            <h2 class="truncate" title=${video.media.title}>${video.media.title}</h2>
+            <${RR.ReelMeta} video=${video} class="mt-1" />
+          </header>`
+        : html`<${RR.ReelMeta} video=${video} class="shrink-0 px-4 pb-3 pt-5" />`}
       <div class="rr-prev-stage">
         <div ref=${boxRef} class="rr-prev-box rr-reel-box relative overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
           <video ref=${setRef} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
@@ -1072,7 +1099,7 @@
           ? (!stats.total ? html`<${RR.PanelEmpty} icon="clapperboard" title=${RR.IDLE.producing(RR.MONTH_LONG[RR.weekDate(state.weekIdx, state.day).getMonth()])}
               body=${week.delivery ? RR.IDLE.deliveryKnown(week.delivery) : RR.IDLE.deliveryUnknown} />`
             : html`<${RR.PanelEmpty} icon="calendar-xmark" title="Sin reel este día" body=${RR.IDLE.pick} />`)
-          : html`<${RR.MonthPreview} key=${pv.key} video=${pv} onAsk=${askChanges}
+          : html`<${RR.MonthPreview} key=${pv.key} video=${pv} onAsk=${askChanges} onDiscard=${() => { setRedoReason(''); setConfirmDiscard(true); }}
               onApprove=${() => { dispatch({ type: 'APPROVE', key: pv.key }); showToast({ icon: 'check', text: `Reel ${dayName(pv.day)} aprobado`, action: 'Deshacer', onAction: () => dispatch({ type: 'UNAPPROVE', key: pv.key }) }); }}
               onUndoApprove=${undoOk} onRestore=${() => dispatch({ type: 'RESTORE', key: pv.key })} />`;
       } else if (!pv) inner = html`<${RR.PanelEmpty} icon="hand-pointer" title="Selecciona un reel" body=${RR.IDLE.pick} />`;
@@ -1095,7 +1122,7 @@
           : null;
         inner = html`<${RR.ChangesScreen} key=${pv.key} panel=${true} videoRef=${videoRef} video=${pv} dispatch=${dispatch} headerAction=${headerAction} onClose=${() => {}} />`;
       }
-      panel = html`<${RR.PanelWrap}>${inner}<//>`;
+      panel = html`<${RR.PanelWrap} stage=${state.view === 'mes'}>${inner}<//>`;   // CHANGED (v3.71): Mes: the panel has the video's black surface
     }
 
     const semana = state.view === 'semana';
@@ -1113,14 +1140,14 @@
         ${!renewOpen && html`<${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`}
       ${/* NEW (v3.39): desktop Semana = two columns: week controls + day list on the left, the reel on the right */''}
       ${split ? html`<div class="rr-split">
-        <aside class="rr-side-col" aria-label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'}>
+        <${RR.SideCol} label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'}>
           ${semana
             ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
               ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`
             : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
                 ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>
               <${MonthWaitingList} state=${state} month=${month} onPick=${pickDay} />`}
-        </aside>
+        <//>
         <div class=${cx('relative flex min-h-0 min-w-0 flex-1 overflow-hidden', semana && 'rr-desk-wrap')}>
           <div key=${semana ? state.view + pos : 'mes'} class=${cx('flex min-h-0 w-full flex-1 flex-col', !semana && slideRef.current.slide)}>${body}</div>
         </div>
