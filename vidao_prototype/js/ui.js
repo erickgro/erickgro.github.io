@@ -564,6 +564,8 @@
     React.useLayoutEffect(() => {
       const grid = gridRef.current;
       if (!grid) return undefined;
+      // NEW (v3.88): desktop (panel): no row-peek. The photos keep their normal 4:5 shape; the peek stretched them whenever the accordion opened or the scrollbar appeared. Phone / tablet keep it.
+      if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) return undefined;
       const scroller = grid.closest('.overflow-y-auto');
       if (!scroller) return undefined;
       const fit = () => {

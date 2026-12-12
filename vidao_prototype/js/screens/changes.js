@@ -823,15 +823,15 @@
         ${/* CHANGED (v1.4): no outline around the card (was "border border-border"); the lighter fill is enough */''}
         ${/* CHANGED (v1.5): no author name ("Marco") on the client's own cards: the card now starts with the change itself
              (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
-        <div class="flex items-start gap-2">
+        <div class="rr-cm-row flex items-start gap-2">
           ${hasHead(c)
-            ? html`<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            ? html`<div class="rr-cm-head flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
                 ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
                 ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
               </div>`
             : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
-          <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
-          ${!readOnly && html`<div class="relative -mr-2 -mt-2.5">
+          <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
+          ${!readOnly && html`<div class=${cx('rr-cm-dots relative -mr-2 -mt-2.5', menuOpen && 'is-open')}>
             <${IconButton} icon="ellipsis-vertical" label="Opciones del comentario" onClick=${(e) => openMenu(e, c.id)} size="h-10 w-10" />
             ${menuOpen && html`<${CardMenu} pos=${menu} items=${[
               { label: 'Responder', icon: 'reply', onClick: () => { setMenu(null); setSheet({ type: 'reply', commentId: c.id, text: '' }); } },
@@ -840,19 +840,19 @@
             ]} />`}
           </div>`}
         </div>
-        ${hasHead(c) && c.text && html`<p class="wrap-any whitespace-pre-line mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
+        ${hasHead(c) && c.text && html`<p class="rr-cm-body wrap-any whitespace-pre-line mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
         ${/* NEW: no written comment -> say the replacement in words (gray italic, so it doesn't read as Marco's own text).
              Generated from the tags, never put into the edit box. Wording: RR.SWAP_SENTENCE in data.js. */''}
-        ${!c.text && RR.swapSentence(c.tags) && html`<p class="wrap-any mt-1 text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(c.tags)}</p>`}
+        ${!c.text && RR.swapSentence(c.tags) && html`<p class="rr-cm-body wrap-any mt-1 text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(c.tags)}</p>`}
         ${c.replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
           ${c.replies.map((r) => {
             const rOpen = menu && menu.replyId === r.id;
             // CHANGED (v1.5): no author name on replies either; the reply text sits on the same row as its time and "..." menu
             return html`<div key=${r.id}>
-              <div class="flex items-start gap-2">
+              <div class="rr-cm-row flex items-start gap-2">
                 <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
-                <span class="whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
-                ${!readOnly && html`<div class="relative -mr-2" style=${{ marginTop: -7 }}>
+                <span class="rr-cm-time whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
+                ${!readOnly && html`<div class=${cx('rr-cm-dots rr-cm-dots-sm relative -mr-2', rOpen && 'is-open')} style=${{ marginTop: -7 }}>
                   <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c.id, r.id)} size="h-9 w-9" />
                   ${rOpen && html`<${CardMenu} pos=${menu} items=${[
                     { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setSheet({ type: 'editReply', commentId: c.id, replyId: r.id, text: r.text }); } },

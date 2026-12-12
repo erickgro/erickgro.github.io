@@ -571,11 +571,11 @@
     </div>`;
     const card = (c) => {
       const replies = c.replies || [];
-      return html`<div key=${c.id} class=${cx('relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
-      <div class="flex items-start gap-2">
+      return html`<div key=${c.id} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop')}>
+      <div class="rr-cm-row flex items-start gap-2">
         <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>
-        <span class="mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
-        <div class="relative -mr-2 -mt-2.5">
+        <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
+        <div class=${cx('rr-cm-dots relative -mr-2 -mt-2.5', menu && menu.id === c.id && !menu.replyId && 'is-open')}>
           <${IconButton} icon="ellipsis-vertical" label="Opciones del cambio" onClick=${(e) => openMenu(e, c)} size="h-10 w-10" />
           ${menu && menu.id === c.id && !menu.replyId && menuList([
             { label: 'Responder', icon: 'reply', onClick: () => { setMenu(null); setEdit({ mode: 'reply', c }); } },
@@ -585,10 +585,10 @@
         </div>
       </div>
       ${replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
-        ${replies.map((r) => html`<div key=${r.id} class="flex items-start gap-2">
+        ${replies.map((r) => html`<div key=${r.id} class="rr-cm-row flex items-start gap-2">
           <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
-          <span class="whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
-          <div class="relative -mr-2" style=${{ marginTop: -7 }}>
+          <span class="rr-cm-time whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
+          <div class=${cx('rr-cm-dots rr-cm-dots-sm relative -mr-2', menu && menu.replyId === r.id && 'is-open')} style=${{ marginTop: -7 }}>
             <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c, r)} size="h-9 w-9" />
             ${menu && menu.replyId === r.id && menuList([
               { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setEdit({ mode: 'editReply', c, r }); } },
@@ -630,10 +630,13 @@
           </div>
         </div>
       </div>
-      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class=${'min-h-0 flex-1 overflow-y-auto overscroll-contain ' + (d.comments.length > 0 ? 'border-t border-border' : '')}>   ${/* CHANGED (v3.58): no divider and no "Aún no hay cambios" text while there are no changes */''}
+      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="min-h-0 flex-1 overflow-y-auto overscroll-contain">   ${/* CHANGED (v3.58): no "Aún no hay cambios" text while there are no changes */''}
         ${d.comments.length > 0
-          ? html`<h3 class="flex items-center gap-2 px-4 pb-1 pt-4 text-[15px] font-semibold"><${RR.CommentCount} n=${d.comments.length} muted=${true} />Tus cambios</h3>
-            <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${d.comments.map(card)}</div>`
+          ? html`<div class="pb-6">
+            ${/* CHANGED (v3.87): same as the reels' panel: caption outside, one surface card, inset hairlines (no count icon, no top line) */''}
+            <p class="rr-acc-head text-[13px] font-medium text-muted">Tus cambios</p>
+            <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${d.comments.map(card)}</div>
+          </div>`
           : null}
       </div>
       ${overlays}
