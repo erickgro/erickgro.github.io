@@ -76,8 +76,8 @@
     // NEW (v3.12): "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
     const today = html`<${HoyButton} onClick=${() => { if (setRenewOpen) setRenewOpen(false); const p = RR.todayPos(); dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day }); }} />`;
     // NEW (v3.39): desktop "Semana": the controls stack in the left column above the day list (toggle + Hoy, arrows, status pill)
-    if (desk && side) return html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view="semana" onView=${onView} />${today}</div>${nav}${pill}</div>`;
-    if (desk) return html`<div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view="semana" onView=${onView} />${today}</div>${nav}${pill}</div>`;
+    if (desk && side) return html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view="semana" onView=${onView} /></div>${nav}${pill}</div>`;   // CHANGED (v3.126): no "Hoy" in desktop Semana (the week of today is already reviewed; the pill jumps to what is waiting)
+    if (desk) return html`<div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view="semana" onView=${onView} /></div>${nav}${pill}</div>`;
     return html`<div class="flex items-center justify-between px-4 py-1.5">${pill}${nav}</div>`;
   }
 
@@ -1174,7 +1174,7 @@
           ${semana
             ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} onJump=${jumpWaiting} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
               ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`
-            : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
+            : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} />${/* CHANGED (v3.126): "Hoy" only when the month on screen is not today's month */''}${month !== RR.monthOf(RR.todayPos().weekIdx, RR.todayPos().day) && html`<${HoyButton} onClick=${goToday} />`}</div>${monthNav(month, setMonth, state)}
                 ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true)}</div>
               ${/* NEW (v3.123): a heading so it is clear this list is filtered (only reels waiting), unlike Semana's full week */''}
               <p class="rr-list-title">Por aprobar este mes</p>

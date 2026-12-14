@@ -1049,3 +1049,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-pill-num { font-weight: 600; color: rgb(var(--foreground)); font-variant-numeric: tabular-nums; }
   .rr-pill-rest { color: rgb(var(--muted)); }
 }
+
+/* NEW (v3.127): desktop side column: the Semana / Mes switch fills the row's width (shares it with "Hoy" in Mes when that shows), each half centred and equal. */
+@media (min-width: 900px) {
+  .rr-side-head .rr-toggle { flex: 1 1 0; min-width: 0; }
+  .rr-side-head .rr-toggle > button { flex: 1 1 0; text-align: center; }
+}
