@@ -865,7 +865,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-acc-card.rr-acc-card { overflow: visible; }
   .rr-acc-row.rr-acc-row { margin: 0 -8px; padding: 0 8px; border-radius: 14px; }
   .rr-acc-row.rr-acc-open { background: rgb(var(--surface)); padding-bottom: 8px; }
-  .rr-acc-row.rr-acc-open > .rr-acc-btn { position: sticky; top: 0; z-index: 3; background: rgb(var(--surface)); border-radius: 14px 14px 0 0; box-shadow: 0 1px 0 rgb(var(--border)); }
+  .rr-acc-row.rr-acc-open > .rr-acc-btn { position: sticky; top: 0; z-index: 3; background: rgb(var(--surface)); border-radius: 14px 14px 0 0; }   /* CHANGED (v3.133): no hairline under the open header */
   .rr-acc-btn[aria-expanded="true"] .rr-acc-chev { opacity: 1; }
 }
 
