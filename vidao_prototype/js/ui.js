@@ -274,6 +274,15 @@
   /* CHANGED (v1.6): outline=true draws the same bubble as a line (no fill, no number), e.g. on "Pedir cambios"
      before there are any changes. It replaces the generic Font Awesome comment icon there. */
   const BUBBLE = 'M4 0h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8.6l-3.4 2.8a.6.6 0 0 1-1-.46V13H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z';
+  /* NEW (v3.109): the line that opens a reply: the author's name ("Marco", RR.USER_NAME) with its "hace X min" right beside it. Replies simulate someone else
+     answering, so they carry a name (comments do not, see v1.5). Used by reels and designs, phone and desktop. */
+  RR.ReplyHead = function ReplyHead({ createdAt }) {
+    return html`<div class="rr-reply-head flex min-w-0 flex-1 items-baseline gap-2">
+      <span class="min-w-0 truncate text-[13px] font-semibold">${RR.USER_NAME}</span>
+      <span class="whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(createdAt)}</span>
+    </div>`;
+  };
+
   RR.CommentCount = function CommentCount({ n, muted = false, outline = false, class: className = '' }) {
     const label = n > 9 ? '+9' : String(n);
     // Sizes and colours live in css/theme.css (".comment-count" and ".comment-count.is-muted")

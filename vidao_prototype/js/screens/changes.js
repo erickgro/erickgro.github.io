@@ -57,7 +57,7 @@
       ${sheet.type === 'reply' && (comment.tags.length > 0 || comment.text) && html`
         <div class="min-h-0 shrink overflow-y-auto px-4 pb-2">
           ${comment.tags.length > 0 && html`<div class="flex flex-wrap gap-1.5">${comment.tags.map((t, i) => html`<${TagBadge} key=${i} tag=${t} size="sm" />`)}</div>`}
-          ${comment.text && html`<p class="wrap-any whitespace-pre-line mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
+          ${comment.text && html`<p class="rr-quote wrap-any whitespace-pre-line mt-2 rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${comment.text}</p>`}
         </div>`}
       <div class="shrink-0 px-4 pb-3 pt-1">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
@@ -847,12 +847,11 @@
         ${c.replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
           ${c.replies.map((r) => {
             const rOpen = menu && menu.replyId === r.id;
-            // CHANGED (v1.5): no author name on replies either; the reply text sits on the same row as its time and "..." menu
-            return html`<div key=${r.id}>
-              <div class="rr-cm-row flex items-start gap-2">
-                <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
-                <span class="rr-cm-time whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
-                ${!readOnly && html`<div class=${cx('rr-cm-dots rr-cm-dots-sm relative -mr-2', rOpen && 'is-open')} style=${{ marginTop: -7 }}>
+            // CHANGED (v3.109): replies DO show an author name now (RR.USER_NAME) with the time beside it, menu on the right, text below (was v1.5: no name, text + time on one row)
+            return html`<div key=${r.id} class="rr-reply">
+              <div class="rr-reply-row flex items-center gap-2">
+                <${RR.ReplyHead} createdAt=${r.createdAt} />
+                ${!readOnly && html`<div class=${cx('rr-cm-dots rr-cm-dots-sm relative -my-2 -mr-2', rOpen && 'is-open')}>
                   <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c.id, r.id)} size="h-9 w-9" />
                   ${rOpen && html`<${CardMenu} pos=${menu} items=${[
                     { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setSheet({ type: 'editReply', commentId: c.id, replyId: r.id, text: r.text }); } },
@@ -860,6 +859,7 @@
                   ]} />`}
                 </div>`}
               </div>
+              <p class="wrap-any whitespace-pre-line mt-0.5 text-[14px] leading-relaxed">${r.text}</p>
             </div>`;
           })}
         </div>`}
@@ -993,14 +993,17 @@
         const open = libCat === c.id;
         const n = staged.filter((p) => p.cat === c.id).length;
         // CHANGED (v3.14): no bounding box: only the rows (hairline between them); label aligned with the heading, count + chevron on the right
-        return html`<div key=${c.id} class="rr-acc-row">
+        return html`<div key=${c.id} class=${cx('rr-acc-row', open && 'rr-acc-open')}>
           <button type="button" aria-expanded=${open} onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
-            class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-medium hover:bg-surface-2/60">
-            <span class="flex-1">${c.label}</span>
-            ${/* NEW (v3.93): the current choice as text on the right (new pick > earlier choice > what the reel uses now); hidden while the row is open; Guion has none */''}
-            ${!open && valueOf(c.id) && html`<span class="min-w-0 max-w-[50%] truncate text-[14px] font-normal text-muted">${valueOf(c.id)}</span>`}
+            class="rr-acc-btn flex h-12 w-full items-center gap-2 px-4 text-left text-[15px] font-medium">
+            ${/* CHANGED (v3.103): label + "· value" sit together on the left (the value used to be pushed to the right); the spacer keeps count + chevron on the right */''}
+            ${/* CHANGED (v3.111): the chevron leads the label (was on the right) and is always visible, but light (small, muted at 55%) */''}
+            <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="rr-acc-chev w-3 shrink-0 text-[11px] text-muted" />
+            <span class="rr-acc-label shrink-0">${c.label}</span>
+            ${/* NEW (v3.93): the current choice as text (new pick > earlier choice > what the reel uses now); CHANGED (v3.105): stays visible while the row is open; Guion has none */''}
+            ${valueOf(c.id) && html`<span class="rr-acc-value flex min-w-0 items-center gap-2 text-[14px] font-normal text-muted"><span aria-hidden="true">·</span><span class="truncate">${valueOf(c.id)}</span></span>`}
+            <span class="flex-1"></span>
             ${n > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold">${n}</span>`}
-            <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="w-3 text-[12px] text-muted" />
           </button>
           ${open && html`<div class="drawer-in pt-1">
             <${RR.LibraryPanel} cat=${c.id} staged=${staged} logged=${logged}
@@ -1038,7 +1041,7 @@
             ${/* CHANGED (v3.82): the libraries area only takes the height it needs (was flex-1), so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks, scrolls, and the drawer ends up pinned at the bottom */''}
             <div ref=${scrollRef} class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" style=${{ flex: '1 1 auto' }}>
               ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
-              ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}</p><div class="rr-acc-card">${accordion}</div></div>`}
+              ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}:</p><div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
               ${/* CHANGED (v3.84): "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}

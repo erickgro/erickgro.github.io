@@ -477,7 +477,7 @@
         <${IconButton} icon="xmark" label="Cerrar" onClick=${onClose} />
       </div>
       ${quote && html`<div class="min-h-0 shrink overflow-y-auto px-4 pb-2">
-        <p class="wrap-any whitespace-pre-line rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${quote}</p>
+        <p class="rr-quote wrap-any whitespace-pre-line rounded-lg bg-background p-3 text-[14px] leading-relaxed text-muted">${quote}</p>
       </div>`}
       <div class="min-h-0 shrink-0 px-4 pb-3">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
@@ -585,16 +585,18 @@
         </div>
       </div>
       ${replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
-        ${replies.map((r) => html`<div key=${r.id} class="rr-cm-row flex items-start gap-2">
-          <p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[14px] leading-relaxed">${r.text}</p>
-          <span class="rr-cm-time whitespace-nowrap text-[13px] text-muted" style=${{ marginTop: 2 }}>${RR.timeAgo(r.createdAt)}</span>
-          <div class=${cx('rr-cm-dots rr-cm-dots-sm relative -mr-2', menu && menu.replyId === r.id && 'is-open')} style=${{ marginTop: -7 }}>
-            <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c, r)} size="h-9 w-9" />
-            ${menu && menu.replyId === r.id && menuList([
-              { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setEdit({ mode: 'editReply', c, r }); } },
-              { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c, r) },
-            ])}
+        ${replies.map((r) => html`<div key=${r.id} class="rr-reply">
+          <div class="rr-reply-row flex items-center gap-2">
+            <${RR.ReplyHead} createdAt=${r.createdAt} />
+            <div class=${cx('rr-cm-dots rr-cm-dots-sm relative -my-2 -mr-2', menu && menu.replyId === r.id && 'is-open')}>
+              <${IconButton} icon="ellipsis-vertical" label="Opciones de la respuesta" onClick=${(e) => openMenu(e, c, r)} size="h-9 w-9" />
+              ${menu && menu.replyId === r.id && menuList([
+                { label: 'Editar', icon: 'pen', onClick: () => { setMenu(null); setEdit({ mode: 'editReply', c, r }); } },
+                { label: 'Eliminar', icon: 'trash-can', variant: 'regular', danger: true, onClick: () => confirmDelete(c, r) },
+              ])}
+            </div>
           </div>
+          <p class="wrap-any whitespace-pre-line mt-0.5 text-[14px] leading-relaxed">${r.text}</p>
         </div>`)}
       </div>`}
     </div>`;

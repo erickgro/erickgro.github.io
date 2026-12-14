@@ -841,3 +841,141 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-char .rr-zoom { opacity: 0; transition: opacity .15s; }
   .rr-char:hover .rr-zoom, .rr-char .rr-zoom:focus-visible { opacity: 1; }
 }
+
+/* NEW (v3.103): desktop "Pedir cambios" accordion restyled: no card and no hairlines, rows sit directly on the panel and line up with the text box's edges;
+   label (bold) + "· value" (muted) on the left, chevron on the right. On hover-capable screens the chevron only shows while the row is hovered (or has keyboard
+   focus): opacity only, so nothing moves. Touch screens >= 900px always show it. Phones don't use this panel. Doubled selectors: tailwind.css loads later. */
+@media (min-width: 900px) {
+  .rr-acc-card.rr-acc-card { background: transparent; border-radius: 0; }
+  .rr-acc-card .rr-acc-row + .rr-acc-row::before { display: none; }
+  .rr-acc-btn.rr-acc-btn { padding-left: 0; padding-right: 8px; border-radius: 0; background: transparent; }
+  .rr-acc-btn .rr-acc-label { font-weight: 600; }
+  .rr-acc-btn:hover .rr-acc-label, .rr-acc-btn[aria-expanded="true"] .rr-acc-label { color: rgb(var(--foreground)); }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .rr-acc-chev { opacity: 0; transition: opacity .15s; }
+  .rr-acc-btn:hover .rr-acc-chev, .rr-acc-btn:focus-visible .rr-acc-chev { opacity: 1; }
+}
+
+/* NEW (v3.104): Figma-style accordion (desktop). The open section is one tinted surface (header + library) and its header is sticky: it stays pinned to the top of
+   the panel's scroll area while the library scrolls, so it can always be collapsed. Rows extend 8px past the text edges (negative margin + same padding) so the tint
+   has room around the text and nothing shifts when a row opens. The card must not clip (overflow: visible), or the header would stick to the card instead of the scroll area.
+   The chevron of the open header stays visible (hover-only is for closed rows). */
+@media (min-width: 900px) {
+  .rr-acc-card.rr-acc-card { overflow: visible; }
+  .rr-acc-row.rr-acc-row { margin: 0 -8px; padding: 0 8px; border-radius: 14px; }
+  .rr-acc-row.rr-acc-open { background: rgb(var(--surface)); padding-bottom: 8px; }
+  .rr-acc-row.rr-acc-open > .rr-acc-btn { position: sticky; top: 0; z-index: 3; background: rgb(var(--surface)); border-radius: 14px 14px 0 0; box-shadow: 0 1px 0 rgb(var(--border)); }
+  .rr-acc-btn[aria-expanded="true"] .rr-acc-chev { opacity: 1; }
+}
+
+/* NEW (v3.105): desktop: hovering a closed section's header paints it with the same surface as an expanded section (--surface, same radius). Closed rows are only their
+   header, so hovering the row = hovering the header. The "· value" stays in the header while the section is open (see changes.js). */
+@media (min-width: 900px) and (hover: hover) {
+  .rr-acc-row.rr-acc-row:not(.rr-acc-open):hover { background: rgb(var(--surface)); }
+}
+
+/* NEW (v3.106): desktop "Tus cambios" reads as a history, not a card: no surface behind it (title + entries sit directly on the panel, aligned with the text box edges;
+   hairlines between entries stay). The text of a change is --foreground at 70% (~9:1 on the panel background, well above the 4.5:1 AA minimum) in 14px: clearly readable,
+   but one step quieter than the headings and the library, so the history does not compete with them. Tags, times and "hace X" keep their own colours. */
+@media (min-width: 900px) {
+  .rr-cm-card.rr-cm-card { background: transparent; border-radius: 0; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm { padding-left: 0; padding-right: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .rr-cm-card .rr-cm-list .rr-cm + .rr-cm::before { left: 0; right: 0; }
+  .rr-cm-card .rr-cm-title { padding-left: 0; padding-right: 0; }
+  .rr-cm .rr-cm-body:not(.text-muted), .rr-cm .wrap-any:not(.text-muted) { color: rgb(var(--foreground) / .7); font-size: 14px; }
+}
+
+/* NEW (v3.107): desktop.
+   - A hairline separates "Tus cambios" from the library accordion above it (top border of its card; the 32px gap above stays).
+   - An open library gets 14px of air between its header and its content (was 4px).
+   - Each change: the "hace X min" time now leads (top row, left) and the "⋮" menu sits on that same row at the right; tags + time chip / the written text come
+     on the row below, then the replies. Same grid as v3.92, only the rows moved: row 1 = time + menu, row 2 = tags (or the text when there are no tags),
+     row 3 = text. Replies keep their own layout (text left, time + menu stacked). */
+@media (min-width: 900px) {
+  .rr-cm-card.rr-cm-card { border-top: 0; border-radius: 0; position: relative; }
+  .rr-cm-card .rr-cm-title { padding-top: 16px; }
+  .rr-acc-open > .drawer-in.drawer-in { padding-top: 14px; }
+
+  .rr-cm.rr-cm { row-gap: 6px; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-time { grid-column: 1; grid-row: 1; justify-self: start; align-self: center; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots { grid-column: 2; grid-row: 1; align-self: center; margin: 0 !important; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots > button { height: 24px; }
+  .rr-cm.rr-cm > .rr-cm-row > :first-child { grid-column: 1 / -1; grid-row: 2; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-head { grid-row: 2; }
+  .rr-cm.rr-cm > .rr-cm-body { grid-column: 1 / -1; grid-row: 3; margin-top: 0; }
+}
+
+/* NEW (v3.108): desktop.
+   1. Pinned accordion header: the open row's own surface kept filling the corners behind the pinned header (its rounded corners had scrolled away), so it looked square.
+      Now the header is square and two small "inverted corner" masks painted in the panel colour sit on its top corners (at the row's edges, 8px outside the button),
+      so the pinned header is rounded exactly like the open row at rest (where the mask is invisible: same colour as the panel).
+   2. Music / voice rows: no fill at rest (row and play button); the tint only shows on hover and on the selected row (same tones as before).
+   3. The divider above "Tus cambios" runs edge to edge of the scroll area: a pseudo-element wider than the card, clipped at the scroll area edges by overflow-x hidden (the
+      scrollbar's space is already outside the content). */
+@media (min-width: 900px) {
+  .rr-acc-row.rr-acc-open > .rr-acc-btn { border-radius: 0; }
+  .rr-acc-row.rr-acc-open > .rr-acc-btn::before, .rr-acc-row.rr-acc-open > .rr-acc-btn::after { content: ''; position: absolute; top: 0; width: 14px; height: 14px; pointer-events: none; }
+  .rr-acc-row.rr-acc-open > .rr-acc-btn::before { left: -8px; background: radial-gradient(circle at 100% 100%, transparent 13.5px, rgb(var(--background)) 14px); }
+  .rr-acc-row.rr-acc-open > .rr-acc-btn::after { right: -8px; background: radial-gradient(circle at 0 100%, transparent 13.5px, rgb(var(--background)) 14px); }
+
+  .rr-audio-row.rr-audio-row { background: transparent; }
+  .rr-audio-row.rr-audio-row.rr-sel-border { background: rgb(var(--surface-3)); }
+  .rr-audio-row .rr-audio-play { background: transparent; }
+  .rr-audio-row.rr-sel-border .rr-audio-play { background: rgb(var(--foreground) / .12); }
+  @media (hover: hover) { .rr-audio-row:hover .rr-audio-play { background: rgb(var(--foreground) / .08); } }
+
+  .rr-cm-card.rr-cm-card::before { content: ''; position: absolute; top: 0; left: -24px; right: -24px; height: 1px; background: rgb(var(--foreground) / .12); pointer-events: none; }
+}
+
+/* NEW (v3.109): desktop only.
+   - No hairlines between individual changes; each one is told apart by its own breathing room (12px above and below, 24px between two) instead.
+   - Music / voice rows: the play / pause circle has a default tone (foreground 8%), one step up on row hover (12%) and on the selected row (16%). The row itself
+     stays unfilled (v3.108). */
+@media (min-width: 900px) {
+  .rr-cm-card .rr-cm-list .rr-cm + .rr-cm::before { display: none; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm { padding-top: 12px; padding-bottom: 12px; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm:first-child { padding-top: 10px; }
+  .rr-audio-row.rr-audio-row .rr-audio-play { background: rgb(var(--foreground) / .08); }
+  .rr-audio-row.rr-audio-row.rr-sel-border .rr-audio-play { background: rgb(var(--foreground) / .16); }
+  @media (hover: hover) { .rr-audio-row.rr-audio-row:not(.rr-sel-border):hover .rr-audio-play { background: rgb(var(--foreground) / .12); } }
+}
+
+/* NEW (v3.110): desktop.
+   1. Quoted comment in the "Respondiendo" dialog: .rr-panel-box .bg-background is transparent (v3.64), which also removed the quote's box that the phone shows.
+      .rr-quote brings back the same box (--background fill, rounded, muted text). Only inside the panel card, so the phone is untouched.
+   2. Each change and each reply has a subtle hover surface (foreground 5%), extended 8px past the text (negative margin + padding, so nothing moves). While a reply is
+      hovered the parent change does not highlight, and the parent's "⋮" stays hidden: each "⋮" only shows for the item under the cursor.
+   3. The "⋮" buttons are round (28px circles; they were 32x24 pills).
+   4. Panel scroll area: it now runs 16px past the card's right edge (the panel wrapper's padding) up to the viewport edge, so the divider above "Tus cambios" reaches the
+      viewport's right edge and the card's left edge. The scrollbar keeps the distance it had: its track is 16px wider, with the extra 16px as transparent right border of the
+      thumb. The card stops clipping with overflow (the scroll area rounds its own bottom-left corner instead). Content width is unchanged (extra 16px margin = extra
+      16px of scrollbar). Firefox's thin scrollbar sits at the viewport edge (no inset possible there). */
+.rr-panel-box .rr-quote.rr-quote { background-color: rgb(var(--background)); }
+@media (min-width: 900px) {
+  .rr-cm-card .rr-cm-list.rr-cm-list { gap: 2px; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm { margin: 0 -8px; padding-left: 8px; padding-right: 8px; border-radius: 12px; transition: background-color .15s; }
+  .rr-reply { margin: 0 -8px; padding: 6px 8px; border-radius: 10px; transition: background-color .15s; }
+  .rr-cm .rr-cm-dots > button, .rr-cm .rr-cm-dots.rr-cm-dots-sm > button { width: 28px; height: 28px; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots > button { width: 28px; height: 28px; }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover:not(:has(.rr-reply:hover)) { background: rgb(var(--foreground) / .05); }
+  .rr-cm .rr-reply:hover { background: rgb(var(--foreground) / .05); }
+  .rr-cm .rr-reply .rr-cm-dots:not(.is-open) { opacity: 0; }
+  .rr-cm .rr-reply:hover .rr-cm-dots, .rr-cm .rr-reply:focus-within .rr-cm-dots { opacity: 1; }
+  .rr-cm:has(.rr-reply:hover) > .rr-cm-row > .rr-cm-dots:not(.is-open) { opacity: 0; }
+}
+@media (min-width: 900px) {
+  .rr-panel-box { overflow: visible; }
+  .rr-panel-box > .rr-panel > .overflow-y-auto { margin-right: -16px; border-bottom-left-radius: 16px; }
+  .rr-panel-box > .rr-panel > .overflow-y-auto::-webkit-scrollbar { width: 26px; }
+  .rr-panel-box > .rr-panel > .overflow-y-auto::-webkit-scrollbar-thumb { border-width: 3px 19px 3px 3px; }
+}
+
+/* NEW (v3.111): desktop accordion: the chevron leads the label and is ALWAYS visible (replaces the hover-only chevron of v3.103): light, small, muted at 55%,
+   a touch stronger (85%) while the row is hovered or open. Fixed 12px box so labels line up whether the chevron points right or down. */
+@media (min-width: 900px) {
+  .rr-acc-btn .rr-acc-chev.rr-acc-chev { opacity: .55; width: 12px; text-align: center; transition: opacity .15s; }
+  .rr-acc-btn:hover .rr-acc-chev.rr-acc-chev, .rr-acc-btn[aria-expanded="true"] .rr-acc-chev.rr-acc-chev, .rr-acc-btn:focus-visible .rr-acc-chev.rr-acc-chev { opacity: .85; }
+}

@@ -309,7 +309,7 @@
     const around = RR.pendingAroundMonth(state, month);   // NEW (v3.17)
     return html`<div class="flex shrink-0 items-center">
       <${IconButton} icon="chevron-left" label="Mes anterior" dot=${around.before} disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
-      <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[month % 12])} ${Math.floor(month / 12)}</span>
+      <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[month % 12])}${Math.floor(month / 12) < new Date().getFullYear() ? ' ' + Math.floor(month / 12) : ''}</span>
       <${IconButton} icon="chevron-right" label="Mes siguiente" dot=${around.after} disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
     </div>`;
   }
