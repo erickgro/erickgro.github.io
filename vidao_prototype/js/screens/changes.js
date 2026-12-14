@@ -1132,7 +1132,7 @@
             ${/* CHANGED (v3.82): the libraries area only takes the height it needs (was flex-1), so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks, scrolls, and the drawer ends up pinned at the bottom */''}
             <div ref=${scrollRef} class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" style=${{ flex: '1 1 auto' }}>
               ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
-              ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}:</p><div class="rr-acc-card">${accordion}</div></div>`}
+              ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}<span class="rr-colon">:</span></p><div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
               ${/* CHANGED (v3.84): "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}

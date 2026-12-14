@@ -1070,3 +1070,50 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-mcell:hover .rr-mthumb:not(.rr-sel-ring) { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 3.5px rgb(var(--foreground) / .3); }
   .rr-mcell:hover .rr-date.text-muted { color: rgb(var(--foreground)); }
 }
+
+/* NEW (v3.130): desktop "Pedir cambios" panel, three hierarchy fixes.
+   1. Each change is its own card: same --surface fill and 16px corners as the "Escribe tu comentario" box, so changes read as "things you wrote" and the
+      accordion options stay flat. Hover = hairline ring (a fill would be invisible on the card); 8px between cards.
+   2. "O cambia algo específico" and "Tus cambios" share one section-title style (12px, uppercase, wide tracking, muted) so neither can be mistaken for an option.
+   3. More air between sections than inside them: 24px under the library + 24px above the title, with the hairline in between (48px total, was ~32px). */
+@media (min-width: 900px) {
+  .rr-cm-card .rr-cm-list.rr-cm-list { gap: 8px; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm { margin: 0; padding: 12px 14px; border-radius: 16px; background: rgb(var(--surface)); }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:first-child { padding-top: 12px; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: rgb(var(--surface)); box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:has(.rr-reply:hover) { box-shadow: none; }
+  .rr-cm .rr-reply { margin: 0 -6px; padding: 6px; }
+  .rr-cm .rr-reply:hover { box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); }
+
+  .rr-panel .rr-acc-head.rr-acc-head, .rr-cm-card .rr-cm-title.rr-cm-title {
+    font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: rgb(var(--muted)); }
+  .rr-acc-head .rr-colon { display: none; }
+  .rr-cm-card .rr-cm-title .rr-cm-count { color: rgb(var(--muted)); font-weight: 600; }
+
+  .rr-acc-wrap.rr-acc-wrap { padding-bottom: 24px; }
+}
+
+/* CHANGED (v3.131): desktop section titles in sentence case: 13px, medium weight, the same muted grey as the date under the reel title; the "· n" is one step dimmer.
+   No hairline above "Tus cambios" (the space and the cards do that job); a hovered change card has no ring (only a hovered reply keeps its own);
+   tags and text inside a change sit closer (row gap 6px -> 2px). */
+@media (min-width: 900px) {
+  .rr-panel .rr-acc-head.rr-acc-head, .rr-cm-card .rr-cm-title.rr-cm-title {
+    font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; color: rgb(var(--muted)); }
+  .rr-cm-card .rr-cm-title .rr-cm-count { font-weight: 500; opacity: .7; }
+  .rr-cm-card.rr-cm-card::before { display: none; }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { box-shadow: none; }
+  .rr-cm.rr-cm { row-gap: 2px; }
+}
+
+/* CHANGED (v3.132): desktop "Pedir cambios" hierarchy.
+   - "Tus cambios": white, semibold, 16px (above the accordion options, below the 22px panel title); "O cambia algo específico" keeps the quiet 13px grey.
+   - The text box reads as an input: hairline border one step lighter than its fill (was transparent until focus; focus keeps the stronger ring).
+   - Change cards are lighter than the box: halfway between --surface and --background, so the box is the heaviest thing in the panel. */
+@media (min-width: 900px) {
+  .rr-cm-card .rr-cm-title.rr-cm-title { font-size: 16px; font-weight: 600; color: rgb(var(--foreground)); }
+  .rr-cm-card .rr-cm-title .rr-cm-count { font-weight: 500; color: rgb(var(--muted)); opacity: .8; }
+  .rr-input.rr-input { border-color: rgb(var(--foreground) / .14); }
+  .rr-input.rr-input:focus-within { border-color: rgb(var(--foreground) / .5); }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm,
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: color-mix(in srgb, rgb(var(--surface)) 50%, rgb(var(--background))); }
+}

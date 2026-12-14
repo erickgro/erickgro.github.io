@@ -297,9 +297,11 @@
     return `${RR.DAY_SHORT[day]} ${dt.getDate()} ${RR.MONTH_LONG[dt.getMonth()].slice(0, 3)}`;
   };
   RR.reelStatus = (v) => {
-    if (v.status === 'discarded') return { label: v.locked ? 'Se rehará · enviado' : 'Se rehará' };
-    if (v.status === 'approved') return { label: v.locked ? 'Aprobado · enviado' : 'Aprobado', tone: 'ok' };
-    if (v.locked) return { label: 'Enviado al equipo' };
+    /* CHANGED (v3.129): desktop drops the "· enviado" suffix (a sent week is already announced by the "Revisión enviada" label); sent reels with changes read "Con cambios". Phone unchanged. */
+    const wide = window.matchMedia('(min-width: 900px)').matches;
+    if (v.status === 'discarded') return { label: v.locked && !wide ? 'Se rehará · enviado' : 'Se rehará' };
+    if (v.status === 'approved') return { label: v.locked && !wide ? 'Aprobado · enviado' : 'Aprobado', tone: 'ok' };
+    if (v.locked && !wide) return { label: 'Enviado al equipo' };
     if (v.status === 'changes') return { label: 'Con cambios' };
     return { label: 'Por aprobar' };
   };
@@ -1177,8 +1179,9 @@
             : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} />${/* CHANGED (v3.126): "Hoy" only when the month on screen is not today's month */''}${month !== RR.monthOf(RR.todayPos().weekIdx, RR.todayPos().day) && html`<${HoyButton} onClick=${goToday} />`}</div>${monthNav(month, setMonth, state)}
                 ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true)}</div>
               ${/* NEW (v3.123): a heading so it is clear this list is filtered (only reels waiting), unlike Semana's full week */''}
-              <p class="rr-list-title">Por aprobar este mes</p>
-              <${MonthWaitingList} state=${state} month=${month} onPick=${pickDay} />`}
+              ${/* CHANGED (v3.129): with nothing waiting, only the status line stays ("Todo revisado" ...): no heading + "Nada por aprobar" repeating it */''}
+              ${monthBadge(state, month).count > 0 && html`<p class="rr-list-title">Por aprobar este mes</p>
+              <${MonthWaitingList} state=${state} month=${month} onPick=${pickDay} />`}`}
         <//>
         <div class=${cx('relative flex min-h-0 min-w-0 flex-1 overflow-hidden', semana && 'rr-desk-wrap')}>
           <div key=${semana ? state.view + pos : 'mes'} class=${cx('flex min-h-0 w-full flex-1 flex-col', !semana && slideRef.current.slide)}>${body}</div>
