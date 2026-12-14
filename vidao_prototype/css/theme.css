@@ -1117,3 +1117,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm,
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: color-mix(in srgb, rgb(var(--surface)) 50%, rgb(var(--background))); }
 }
+
+/* CHANGED (v3.137): v3.136 reverted (chevron leads the label again, always visible: .55 at rest, .85 on hover / open). The row hover now fades (.15s) instead of switching at once. */
+@media (min-width: 900px) {
+  .rr-acc-row.rr-acc-row { transition: background-color .15s; }
+  .rr-acc-btn .rr-acc-chev.rr-acc-chev { transition: opacity .15s; }
+}
