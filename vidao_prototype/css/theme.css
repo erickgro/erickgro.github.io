@@ -1055,3 +1055,18 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-side-head .rr-toggle { flex: 1 1 0; min-width: 0; }
   .rr-side-head .rr-toggle > button { flex: 1 1 0; text-align: center; }
 }
+
+/* NEW (v3.128): desktop hover states with a short transition (.15s, same as the rest of the panel).
+   Semana / Mes switch: the unselected half brightens its text and gets a soft fill. Day lists: the row fill fades in / out.
+   Month calendar: the thumbnail gets a hairline ring and the date brightens (the selected day keeps its own ring). */
+@media (min-width: 900px) {
+  .rr-toggle > button { transition: background-color .15s, color .15s; }
+  .rr-day-row.rr-day-row { transition: background-color .15s; }
+  .rr-mcell .rr-date { transition: color .15s; }
+  .rr-mthumb { transition: box-shadow .15s; }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .rr-toggle > button.text-muted:hover { color: rgb(var(--foreground)); background-color: rgb(var(--foreground) / .06); }
+  .rr-mcell:hover .rr-mthumb:not(.rr-sel-ring) { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 3.5px rgb(var(--foreground) / .3); }
+  .rr-mcell:hover .rr-date.text-muted { color: rgb(var(--foreground)); }
+}

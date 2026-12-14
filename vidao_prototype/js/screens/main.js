@@ -422,7 +422,7 @@
       return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
         aria-label=${label} aria-current=${selected} class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
         ${num(selected ? 'font-semibold text-foreground' : 'text-muted')}
-        <div class=${cx('relative w-full aspect-[3/4] rounded-lg', selected && 'rr-sel-ring')}>
+        <div class=${cx('rr-mthumb relative w-full aspect-[3/4] rounded-lg', selected && 'rr-sel-ring')}>
           <${Thumb} src=${vnum != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
           ${icon && html`<${StatusGlyph} ...${icon} />`}
           ${/* CHANGED (v3.11): faded days of the next / previous month show no dot, so the month count equals the dots in the month */''}
