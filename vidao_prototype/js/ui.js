@@ -329,10 +329,11 @@
 
   RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', dot = false, ...rest }) {
     // NEW (v3.17): dot = red "Por aprobar" dot on the corner (arrows that lead to reels waiting for a decision)
-    return html`<button type="button" aria-label=${dot ? `${label} (hay reels por aprobar)` : label} ...${rest}
+    return html`<button type="button" aria-label=${dot ? `${label} (${typeof dot === 'number' ? dot + (dot === 1 ? ' reel por aprobar' : ' reels por aprobar') : 'hay reels por aprobar'})` : label} ...${rest}
       class=${RR.cx(dot && 'relative', 'inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>
       <${Icon} name=${icon} variant=${variant} class="text-[17px]" />
-      ${dot && html`<span class="rr-dot rr-arrow-dot rr-notify" aria-hidden="true"></span>`}
+      ${/* CHANGED (v3.124): when dot is a number it is printed inside the dot on desktop ("9+" from 10); the phone keeps the plain dot (CSS) */''}
+      ${!!dot && html`<span class="rr-dot rr-arrow-dot rr-notify" aria-hidden="true">${typeof dot === 'number' ? (dot > 9 ? '9+' : dot) : ''}</span>`}
     </button>`;
   };
 

@@ -98,6 +98,14 @@
      handling of its own. Everything else (composer, libraries, cards, sending rules) is the same code as the phone.
      Drafts are kept per reel (RR.panelDrafts), because the panel stays on screen while the person moves between reels. */
   RR.panelDrafts = {};
+  RR.pendingDraft = null;
+  /* NEW (v3.121): the current reel's unsent change, or null (see the effect in ChangesScreen) */
+  RR.usePendingDraft = (key) => {
+    const [, bump] = useState(0);
+    useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-pending', h); return () => window.removeEventListener('rr-pending', h); }, []);
+    const p = RR.pendingDraft;
+    return p && p.key === key && p.active ? p : null;
+  };
   RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null, headerAction = null }) {
     const readOnly = video.locked;
     const comments = video.comments;
@@ -151,6 +159,9 @@
     const [dialog, setDialog] = useState(null);
     const [lightbox, setLightbox] = useState(null);     // { index, mode }
     const [scriptView, setScriptView] = useState(null);
+    const [sendAfterScript, setSendAfterScript] = useState(false);   // NEW (v3.113)
+    const skipDrawerAnim = useRef(false);   // NEW (v3.118)
+    const [scriptLeaving, setScriptLeaving] = useState(false);       // NEW (v3.116): desktop: the editor slides back out to the right before it closes
     const [flashId, setFlashId] = useState(null);
     const [scrollToAsset, setScrollToAsset] = useState(null);
     const [flashExtra, setFlashExtra] = useState([]);   // NEW (v1.4): earlier cards highlighted together with the new one
@@ -461,6 +472,7 @@
     // Round comments button on the video: back to the comments list and close the keyboard
     const showComments = () => { setLibCat(null); setKbOpen(false); if (inputRef.current) inputRef.current.blur(); };
     const tapChip = (cat) => {
+      skipDrawerAnim.current = false;
       if (libCat === cat) { closeLibrary(); return; }
       setLibCat(cat);
       if (text.trim()) addCatPill(cat);
@@ -597,6 +609,7 @@
       // CHANGED (v1.2): the sheet is titled "Editando comentario anterior" so it isn't mistaken for the comment just sent
       if (opts.editAfter) setSheet({ type: 'edit', commentId: opts.editAfter.id, text: opts.editAfter.text || '', title: RR.REPLACE.editTitle });
       if (opts.thenClose) close();   // "Enviar y salir": leave only once the change has really been sent
+      if (opts.after) opts.after();   // NEW (v3.119): desktop: resume the navigation that was waiting
     };
 
     /* ----- Leaving ----- */
@@ -605,6 +618,13 @@
       if (scriptEdit) { setScriptEdit(null); return; }
       // Inside a library the arrow means "back to the comments" (the pick stays in the composer)
       if (libCat) { showComments(); return; }
+      if (leaveGuard(null)) return;
+      close();
+    };
+    /* CHANGED (v3.119): the "unsent change" alert is shared. On the phone it guards closing this screen (proceed = null: leave through close());
+       on desktop it guards navigating away (day list, week / month, sidebar): proceed = the navigation to resume after "Enviar y salir" / "Salir sin enviar".
+       Returns true when the alert was shown. */
+    const leaveGuard = (proceed, mode) => {
       // Only warn when there is something to send (a lone category tag is not worth a warning)
       if (canSend && !readOnly) {
         // Shows what is pending: the draft text and its tags
@@ -621,25 +641,62 @@
            the text box; the keyboard is NOT opened automatically). */
         setDialog({
           sheet: true,
-          title: '¿Salir sin enviar tu cambio?',
-          body: 'Aún no se lo has enviado al equipo:',
+          title: mode === 'approve' ? '¿Aprobar el reel sin enviar tu cambio?' : '¿Salir sin enviar tu cambio?',
+          body: mode === 'approve' ? 'Aún no se lo has enviado al equipo. Si apruebas ahora, se descartará:' : 'Aún no se lo has enviado al equipo:',
           extra: pending,
           actions: [
-            { label: 'Enviar y salir', variant: 'primary', onClick: () => { setDialog(null); send({ thenClose: true }); } },
-            { label: 'Salir sin enviar', variant: 'dangerGhost', onClick: () => { setDialog(null); close(); } },
+            /* NEW (v3.121): approving: the main action sends the change (the reel then stays under review, so there is nothing to approve); the other discards it and approves */
+            { label: mode === 'approve' ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: () => { setDialog(null); send(mode === 'approve' ? {} : proceed ? { after: proceed } : { thenClose: true }); } },
+            { label: mode === 'approve' ? 'Aprobar sin enviar' : 'Salir sin enviar', variant: 'dangerGhost', onClick: () => {
+              setDialog(null);
+              if (!proceed) { close(); return; }
+              resetComposer(); delete RR.panelDrafts[key];   // desktop: the draft is dropped, then the navigation goes ahead
+              proceed();
+            } },
           ],
         });
-        return;
+        return true;
       }
-      close();
+      return false;
     };
+    const guardRef = useRef(null);
+    guardRef.current = leaveGuard;
+    /* NEW (v3.121): tells the main screen whether this reel has an unsent change, so "Aprobar reel" can look disabled and ask first (RR.usePendingDraft) */
+    useEffect(() => {
+      if (!panel) return undefined;
+      RR.pendingDraft = { key, active: canSend && !readOnly, ask: (proceed) => guardRef.current(proceed, 'approve') };
+      window.dispatchEvent(new Event('rr-pending'));
+      return () => { RR.pendingDraft = null; window.dispatchEvent(new Event('rr-pending')); };
+    }, [canSend, readOnly, key]);
+    /* NEW (v3.119): desktop: any click on the main menu or the day list / week / month controls asks first when there is an unsent change.
+       Capture phase so it runs before the app's own handlers; the click is replayed (with the guard off) once the person decides. */
+    useEffect(() => {
+      if (!panel) return undefined;
+      let bypass = false;
+      const onClick = (e) => {
+        if (bypass || !e.target.closest) return;
+        const el = e.target.closest('button, [role="tab"], a');
+        if (!el || !el.closest('nav[aria-label="Menú principal"], aside[aria-label="Días de la semana"]')) return;
+        if (el.getAttribute('aria-label') === 'Abrir menú' || el.getAttribute('aria-current') === 'true' || el.getAttribute('aria-selected') === 'true') return;
+        const resume = () => setTimeout(() => { bypass = true; try { el.click(); } finally { bypass = false; } }, 60);
+        if (guardRef.current(resume)) { e.stopPropagation(); e.preventDefault(); }
+      };
+      document.addEventListener('click', onClick, true);
+      return () => document.removeEventListener('click', onClick, true);
+    }, []);
 
     /* ----- Script editing ----- */
-    const finishScript = () => {
+    const leaveScript = (then) => {
+      if (!panel) { then(); return; }
+      setScriptLeaving(true);
+      setTimeout(() => { skipDrawerAnim.current = true; setScriptLeaving(false); then(); }, 240);   // NEW (v3.118): the accordion comes back already open (no unfolding animation)
+    };
+    const finishScript = (sendNow) => {
       const val = scriptEdit.text;
       if (scriptEdit.target === 'stage') {
         setStagedScript(val);
         upsertPill({ kind: 'script', cat: 'guion' });
+        if (sendNow === true) setSendAfterScript(true);   // NEW (v3.113): desktop "Enviar cambio" in the editor sends right away
       } else {
         const c = comments.find((x) => x.id === scriptEdit.target);
         if (c) {
@@ -650,6 +707,15 @@
       }
       setScriptEdit(null);
     };
+
+    // NEW (v3.113): once the edited script is staged (next render), send it: the user needn't go back to the main text box
+    useEffect(() => {
+      if (!sendAfterScript) return;
+      setSendAfterScript(false); send();
+      /* NEW (v3.115): after sending, the panel shows the "Guion" accordion open and scrolled to the first changed line */
+      setLibCat('guion');
+      setTimeout(() => { const root = scrollRef.current; const row = root && (root.querySelector('.rr-diff-row.is-add, .rr-diff-row.is-del') || root.querySelector('.rr-acc-open')); if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+    }, [sendAfterScript]);
 
     /* ----- Card actions ----- */
     const openMenu = (e, commentId, replyId) => {
@@ -684,7 +750,16 @@
           { label: 'Eliminar', variant: 'danger', onClick: () => {
             setDialog(null);
             if (r) dispatch({ type: 'DELETE_REPLY', key, commentId: c.id, id: r.id });
-            else { restorePrev(c); dispatch({ type: 'DELETE_COMMENT', key, id: c.id }); }
+            else {
+              restorePrev(c);
+              /* NEW (v3.115): deleting a change that edited the script puts the script back as it was before that change:
+                 the text of the closest earlier script edit, or the original script when there is none */
+              if (c.tags.some((tg) => tg.kind === 'script' && !tg.replaced && !tg.prev)) {   // with "prev", restorePrev above already put the earlier script back
+                const earlier = comments.slice(0, comments.findIndex((x) => x.id === c.id)).flatMap((x) => x.tags).filter((tg) => tg.kind === 'script' && tg.text != null);
+                dispatch({ type: 'SET_SCRIPT', key, text: earlier.length ? earlier[earlier.length - 1].text : null });
+              }
+              dispatch({ type: 'DELETE_COMMENT', key, id: c.id });
+            }
           } },
         ],
       });
@@ -954,12 +1029,18 @@
               </div>
             </div>
           </div>`;
+    const scriptEditBase = scriptEdit ? (scriptEdit.target === 'stage' ? latestScript : ((comments.find((x) => x.id === scriptEdit.target) || { tags: [] }).tags.find((tg) => tg.kind === 'script' && !tg.replaced) || {}).text) : null;
     const zone4 = readOnly ? null : scriptEdit
-      ? html`<div class="flex gap-2 border-t border-border bg-background px-4 py-3">
-          <${Button} variant="secondary" class="flex-1" onClick=${() => setScriptEdit(null)}>Cancelar<//>
+      ? html`<div class=${cx('flex gap-2 bg-background px-4 py-3', !panel && 'border-t border-border')}>
+          ${/* CHANGED (v3.115): desktop: no divider above the buttons */''}
+          <${Button} variant="secondary" class="flex-1" disabled=${scriptLeaving} onClick=${() => leaveScript(() => setScriptEdit(null))}>Cancelar<//>
           ${/* CHANGED (v1.12): no check icon (was "Listo ✓"). The check is kept for approving a reel and for
                selection controls (radios, checkboxes, the chosen character), so it keeps one meaning. */''}
-          <${Button} class="flex-1" onClick=${finishScript}>Listo<//>
+          ${/* CHANGED (v3.113): desktop: same label and behaviour as the main "Enviar cambio" (saves the edit AND sends it as a change; disabled until the text changes) */''}
+          ${panel
+            ? html`<button type="button" disabled=${scriptEdit.text === scriptEditBase || scriptLeaving} onClick=${() => leaveScript(() => finishScript(true))}
+                class="inline-flex h-12 flex-1 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>`
+            : html`<${Button} class="flex-1" onClick=${finishScript}>Listo<//>`}
         </div>`
       : html`<div ref=${composerRef} style=${libVisible ? DOCK_TOP : null}
           class=${cx('relative z-[5] shrink-0 bg-surface px-4 pb-3', libVisible ? 'rounded-t-2xl pt-3' : 'pt-1')}>
@@ -984,14 +1065,21 @@
        same libraries as the phone), then the cards. While the script editor is open it takes the whole panel. */
     if (panel) {
       const valueOf = (cat) => {
-        if (cat === 'guion') return '';
+        if (cat === 'guion') return (video.media && video.media.scriptName) || '';   // CHANGED (v3.112): the script's name, like the other sections' selected item
         const pick = staged.find((p) => p.cat === cat && p.kind === 'swap');
         const a = RR.asset(cat, pick ? pick.assetId : (logged[cat] || (RR.libraryFor(cat)[0] || {}).id));
         return a ? a.name : '';
       };
+      /* NEW (v3.119): when the reel's item is being replaced (new pick or an earlier choice), the header reads
+         "<reel's item, struck through> → <chosen item>" instead of only the chosen name */
+      const fromOf = (cat) => {
+        if (cat === 'guion') return '';
+        const reelItem = RR.libraryFor(cat)[0];
+        const now = valueOf(cat);
+        return reelItem && reelItem.name !== now ? reelItem.name : '';
+      };
       const accordion = RR.CATEGORIES.map((c) => {
         const open = libCat === c.id;
-        const n = staged.filter((p) => p.cat === c.id).length;
         // CHANGED (v3.14): no bounding box: only the rows (hairline between them); label aligned with the heading, count + chevron on the right
         return html`<div key=${c.id} class=${cx('rr-acc-row', open && 'rr-acc-open')}>
           <button type="button" aria-expanded=${open} onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
@@ -1001,22 +1089,25 @@
             <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="rr-acc-chev w-3 shrink-0 text-[11px] text-muted" />
             <span class="rr-acc-label shrink-0">${c.label}</span>
             ${/* NEW (v3.93): the current choice as text (new pick > earlier choice > what the reel uses now); CHANGED (v3.105): stays visible while the row is open; Guion has none */''}
-            ${valueOf(c.id) && html`<span class="rr-acc-value flex min-w-0 items-center gap-2 text-[14px] font-normal text-muted"><span aria-hidden="true">·</span><span class="truncate">${valueOf(c.id)}</span></span>`}
+            ${valueOf(c.id) && html`<span class="rr-acc-value flex min-w-0 items-center gap-2 text-[14px] font-normal text-muted"><span aria-hidden="true">·</span>
+              ${fromOf(c.id)
+                ? html`${/* CHANGED (v3.120): both names share the muted grey; the struck one is inline-styled (no dependency on cached CSS) and is the first to be truncated (shrink 100 vs 1) */''}<span class="rr-acc-from truncate" style=${{ textDecoration: 'line-through', flex: '0 100 auto' }} title=${'Antes: ' + fromOf(c.id)}><span class="sr-only">Antes: </span>${fromOf(c.id)}</span><${Icon} name="arrow-right-long" class="shrink-0 text-[11px]" /><span class="truncate" style=${{ flex: '0 1 auto' }}><span class="sr-only">Ahora: </span>${valueOf(c.id)}</span>`
+                : html`<span class="truncate">${valueOf(c.id)}</span>`}</span>`}
             <span class="flex-1"></span>
-            ${n > 0 && html`<span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-surface-2 px-1.5 text-[11px] font-semibold">${n}</span>`}
+            ${/* CHANGED (v3.119): no count badge on the accordion rows (the header text already shows the change) */''}
           </button>
-          ${open && html`<div class="drawer-in pt-1">
+          ${open && html`<div class=${cx(!skipDrawerAnim.current && 'drawer-in', 'pt-1')}>
             <${RR.LibraryPanel} cat=${c.id} staged=${staged} logged=${logged}
               onToggleAsset=${toggleAsset} onPreview=${preview}
               onZoom=${(i) => setLightbox({ mode: 'carousel', index: i })}
-              scriptText=${latestScript} scriptEdited=${stagedScript != null || video.script != null}
+              scriptText=${latestScript} scriptBase=${RR.SCRIPT} scriptName=${video.media && video.media.scriptName} scriptEdited=${stagedScript != null || video.script != null}
               onEditScript=${() => setScriptEdit({ target: 'stage', text: latestScript })} />
           </div>`}
         </div>`;
       });
       return html`<aside ref=${rootRef} aria-label=${readOnly ? 'Cambios enviados' : 'Pedir cambios'} class="rr-panel flex h-full flex-col bg-background">
         ${scriptEdit
-          ? html`<div class="min-h-0 flex-1 overflow-y-auto pt-4"><${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} /></div>${zone4}`
+          ? html`<div class=${cx(scriptLeaving ? 'rr-edit-out' : 'rr-edit-in', 'min-h-0 flex-1 overflow-y-auto pt-4')}><${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} />${/* CHANGED (v3.114): the buttons sit right under the text box; when the box is taller than the panel they stick to the bottom */''}<div class="sticky bottom-0 z-[1] bg-background">${zone4}</div></div>`
           : html`<${React.Fragment}>
             ${/* CHANGED (v3.3): title + text box are pinned to the top; only the libraries scroll underneath */''}
             <div class="shrink-0">
@@ -1048,7 +1139,7 @@
               ${!readOnly && comments.length > 0 && html`<div class="pb-6">
                 ${/* CHANGED (v3.86): same pattern as the accordion above: caption outside, one surface card, inset hairlines between changes */''}
                 ${/* CHANGED (v3.98): the title lives INSIDE the card (Spotify-style), count in muted text next to it */''}
-                <div class="rr-cm-card"><h3 class="rr-cm-title">Tus cambios <span class="rr-cm-count">· ${comments.length}</span></h3>
+                <div class="rr-cm-card"><h3 class="rr-cm-title">Tus cambios <span class="rr-cm-count"><span aria-hidden="true">·</span><span>${comments.length}</span></span></h3>
                 <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* CHANGED (v3.95): desktop panel: newest change on top (reversed copy) */''}${[...comments].reverse().map(card)}</div></div>
               </div>`}
             </div>

@@ -336,7 +336,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* NEW (v3.12): today's date: a white pill with dark text (same idea as the open section in the sidebar). Margin offsets the padding so rows keep their height. */
 .rr-date.rr-today.rr-today.rr-today.rr-today, .rr-today.rr-today.rr-today.rr-today { background: rgb(var(--foreground)); color: rgb(var(--background)); font-weight: 700; border-radius: 9999px; padding: 3px 6px; margin: -3px 0; }
 /* NEW (v3.12): a disabled "Enviar cambio" / "Guardar" stays readable: a flat gray button with clear text (was the green at 30% opacity) */
-.rr-btn-fill.rr-btn-fill:disabled { opacity: 1; background-color: rgb(var(--surface-3)); color: rgb(var(--foreground) / .6); cursor: not-allowed; }
+.rr-btn-fill.rr-btn-fill:disabled, .rr-btn-fill.rr-btn-fill[aria-disabled="true"] { opacity: 1; background-color: rgb(var(--surface-3)); color: rgb(var(--foreground) / .6); cursor: not-allowed; }
 /* NEW (v3.12): "Hoy" shrinks to its icon when the desktop top row is tight (narrow window + side panel), so the status pill is not cut off */
 @media (min-width: 900px) and (max-width: 1279px) {
   /* CHANGED (v3.38): "Hoy" stays as text on tablet too (the icon versions were unclear); only the bar gap tightens */
@@ -872,7 +872,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* NEW (v3.105): desktop: hovering a closed section's header paints it with the same surface as an expanded section (--surface, same radius). Closed rows are only their
    header, so hovering the row = hovering the header. The "· value" stays in the header while the section is open (see changes.js). */
 @media (min-width: 900px) and (hover: hover) {
-  .rr-acc-row.rr-acc-row:not(.rr-acc-open):hover { background: rgb(var(--surface)); }
+  .rr-acc-row.rr-acc-row:not(.rr-acc-open):hover { background: rgb(var(--foreground) / .05); }   /* CHANGED (v3.116): swapped with the changes' hover tone (was --surface) */
 }
 
 /* NEW (v3.106): desktop "Tus cambios" reads as a history, not a card: no surface behind it (title + entries sit directly on the panel, aligned with the text box edges;
@@ -897,13 +897,16 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm-card .rr-cm-title { padding-top: 16px; }
   .rr-acc-open > .drawer-in.drawer-in { padding-top: 14px; }
 
-  .rr-cm.rr-cm { row-gap: 6px; }
-  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-time { grid-column: 1; grid-row: 1; justify-self: start; align-self: center; }
-  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots { grid-column: 2; grid-row: 1; align-self: center; margin: 0 !important; }
+  /* CHANGED (v3.122): the time moves down to the first content row, flush right, with the "⋮" button to its LEFT:
+     row 1 = tags (or the text when there are no tags) + "⋮" + time; row 2 = the text under the tags. Same on Diseño (text only). */
+  .rr-cm.rr-cm { row-gap: 6px; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; }
+  .rr-cm.rr-cm > .rr-cm-row > :first-child { grid-column: 1; grid-row: 1; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots { grid-column: 2; grid-row: 1; align-self: start; margin: -3px 0 0 !important; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-time { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin-top: 1px; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-head ~ .rr-cm-time { align-self: center; margin-top: 0; }
+  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-head ~ .rr-cm-dots { align-self: center; margin: 0 !important; }
   .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots > button { height: 24px; }
-  .rr-cm.rr-cm > .rr-cm-row > :first-child { grid-column: 1 / -1; grid-row: 2; }
-  .rr-cm.rr-cm > .rr-cm-row > .rr-cm-head { grid-row: 2; }
-  .rr-cm.rr-cm > .rr-cm-body { grid-column: 1 / -1; grid-row: 3; margin-top: 0; }
+  .rr-cm.rr-cm > .rr-cm-body { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
 }
 
 /* NEW (v3.108): desktop.
@@ -925,7 +928,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-audio-row.rr-sel-border .rr-audio-play { background: rgb(var(--foreground) / .12); }
   @media (hover: hover) { .rr-audio-row:hover .rr-audio-play { background: rgb(var(--foreground) / .08); } }
 
-  .rr-cm-card.rr-cm-card::before { content: ''; position: absolute; top: 0; left: -24px; right: -24px; height: 1px; background: rgb(var(--foreground) / .12); pointer-events: none; }
+  .rr-cm-card.rr-cm-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: rgb(var(--foreground) / .12); pointer-events: none; }
 }
 
 /* NEW (v3.109): desktop only.
@@ -960,8 +963,8 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots > button { width: 28px; height: 28px; }
 }
 @media (min-width: 900px) and (hover: hover) {
-  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover:not(:has(.rr-reply:hover)) { background: rgb(var(--foreground) / .05); }
-  .rr-cm .rr-reply:hover { background: rgb(var(--foreground) / .05); }
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: rgb(var(--surface)); }   /* CHANGED (v3.118): back to the v3.116 surface; the parent keeps it while a reply is hovered */   /* CHANGED (v3.116): tone swapped with the library's hover (was foreground 5%); the parent keeps it while a reply is hovered */
+  .rr-cm .rr-reply:hover { box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); }   /* NEW (v3.116): the reply lifts one step above its parent's surface and gets a hairline ring */
   .rr-cm .rr-reply .rr-cm-dots:not(.is-open) { opacity: 0; }
   .rr-cm .rr-reply:hover .rr-cm-dots, .rr-cm .rr-reply:focus-within .rr-cm-dots { opacity: 1; }
   .rr-cm:has(.rr-reply:hover) > .rr-cm-row > .rr-cm-dots:not(.is-open) { opacity: 0; }
@@ -978,4 +981,71 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 @media (min-width: 900px) {
   .rr-acc-btn .rr-acc-chev.rr-acc-chev { opacity: .55; width: 12px; text-align: center; transition: opacity .15s; }
   .rr-acc-btn:hover .rr-acc-chev.rr-acc-chev, .rr-acc-btn[aria-expanded="true"] .rr-acc-chev.rr-acc-chev, .rr-acc-btn:focus-visible .rr-acc-chev.rr-acc-chev { opacity: .85; }
+}
+
+/* NEW (v3.112): GitHub-style diff of an edited script (desktop): green added lines, red removed lines, stronger tint on the changed words */
+.rr-diff { font-size: 15px; line-height: 1.6; border-radius: 10px; overflow: hidden; }   /* CHANGED (v3.113): no border */
+.rr-diff-sum { padding: 6px 10px; font-size: 12px; color: rgb(var(--muted)); background: rgb(var(--surface-2)); }
+.rr-diff-add-t { color: rgb(74 222 128); font-weight: 600; }
+.rr-diff-del-t { color: rgb(var(--danger)); font-weight: 600; }
+.rr-diff-row { display: flex; gap: 8px; padding: 1px 10px 1px 6px; color: rgb(var(--foreground) / .8); }
+.rr-diff-row.is-add { background: rgb(74 222 128 / .12); color: rgb(var(--foreground)); }
+.rr-diff-row.is-del { background: rgb(var(--danger) / .12); color: rgb(var(--foreground)); }
+.rr-diff-sign { flex: none; width: 12px; text-align: center; user-select: none; }
+.rr-diff-row.is-add .rr-diff-sign { color: rgb(74 222 128); }
+.rr-diff-row.is-del .rr-diff-sign { color: rgb(var(--danger)); }
+.rr-diff-line { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rr-diff-add { background: rgb(74 222 128 / .35); color: inherit; border-radius: 3px; }
+.rr-diff-del { background: rgb(var(--danger) / .35); color: inherit; border-radius: 3px; text-decoration: line-through; text-decoration-thickness: 1px; }
+
+/* NEW (v3.115): desktop script text: 15px, 80% foreground (about 11:1 on the dark surface; muted was dimmer and 14px); diff text matches */
+.rr-script-text { font-size: 15px; color: rgb(var(--foreground) / .8); }
+/* NEW (v3.115): the script editor slides in from the right */
+.rr-edit-in { animation: rr-from-right 260ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .rr-edit-in { animation: none; } }
+
+/* NEW (v3.116): the editor slides back out to the right (reverse of rr-edit-in) when it is cancelled or sent */
+@keyframes rr-to-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
+.rr-edit-out { animation: rr-to-right 240ms cubic-bezier(.4,0,.8,.2) forwards; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .rr-edit-out { animation: none; } }
+
+/* NEW (v3.117): desktop "Tus cambios": the divider above it lines up with the content edges (was 24px wider each side); 24px between divider and title,
+   12px more between the title and the first change. Hover on a change or a reply only draws a hairline ring (no fill); while a reply is hovered only the reply has it. */
+@media (min-width: 900px) {
+  .rr-cm-card .rr-cm-title.rr-cm-title { padding-top: 24px; padding-bottom: 12px; }
+}
+
+/* NEW (v3.118): a hovered reply only changes its border (no fill; the parent's surface stays). Balanced spacing around the "Tus cambios" divider:
+   the library used to sit ~32px above it (16 margin + 16 padding) against 24px below. */
+@media (min-width: 900px) {
+  .rr-acc-wrap.rr-acc-wrap { margin-bottom: 0; padding-bottom: 8px; }
+}
+
+/* NEW (v3.119): the reel's current item in an accordion header while it is being replaced (tailwind.css has no line-through class) */
+.rr-acc-from { text-decoration: line-through; }
+
+/* NEW (v3.120): "Tus cambios · n" uses the same spacing as "Personaje · name" in the accordion (8px each side of the dot); the strike keeps the default thickness */
+.rr-cm-title { display: flex; align-items: baseline; gap: 8px; }
+.rr-cm-count { display: inline-flex; align-items: baseline; gap: 8px; }
+.rr-acc-from { text-decoration-thickness: auto; }
+
+/* NEW (v3.123): desktop: heading above Mes' filtered list ("Por aprobar este mes") */
+.rr-list-title { margin: 4px 4px 0; font-size: 13px; font-weight: 500; color: rgb(var(--muted)); }
+
+/* NEW (v3.124): desktop. Side pill ("N por aprobar"): as wide as its content, aligned left; without a decision to jump to it is plain muted text, no fill.
+   Arrow badge: the count sits inside the red dot (phone keeps the plain 8px dot: font-size 0). */
+.rr-arrow-dot.rr-arrow-dot { font-size: 0; }
+@media (min-width: 900px) {
+  .rr-side-head > .rr-side-pill { align-self: flex-start; }
+  .rr-side-head > .rr-side-pill.is-plain { background: transparent; padding-left: 4px; padding-right: 4px; color: rgb(var(--muted)); }
+  .rr-arrow-dot.rr-arrow-dot { right: 2px; top: 2px; width: auto; min-width: 16px; height: 16px; padding: 0 4px; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px rgb(var(--background)); }
+}
+
+/* CHANGED (v3.125): desktop side pill as a quiet secondary button: hairline border, no fill at rest (soft fill on hover), 28px tall, number emphasised. */
+@media (min-width: 900px) {
+  .rr-side-head > .rr-side-pill:not(.is-plain) { background: transparent; box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); min-height: 28px; height: 28px; padding: 0 12px; gap: 5px; }
+  .rr-side-head > .rr-side-pill:not(.is-plain):hover { background: rgb(var(--foreground) / .06); }
+  .rr-pill-num { font-weight: 600; color: rgb(var(--foreground)); font-variant-numeric: tabular-nums; }
+  .rr-pill-rest { color: rgb(var(--muted)); }
 }

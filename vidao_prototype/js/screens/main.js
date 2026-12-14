@@ -37,7 +37,7 @@
   }
 
   /* ---------- Status badge + week navigation ---------- */
-  function WeekRow({ state, dispatch, onSummary, desk = false, side = false, onView, renewOpen = false, setRenewOpen }) {
+  function WeekRow({ state, dispatch, onSummary, onJump, desk = false, side = false, onView, renewOpen = false, setRenewOpen }) {
     const week = RR.WEEKS[state.weekIdx];
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
@@ -56,8 +56,16 @@
     if (!stats.total) badge = 'Sin reels esta semana';
     else if (submitted) badge = html`<${Icon} name="lock" class="mr-1.5 text-[11px]" />Revisión enviada`;
     else badge = `${stats.approved.length} de ${stats.total} reels aprobados`;
-    const pill = renewOpen ? html`<span class="rr-status-spacer"></span>` : html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
+    let pill = renewOpen ? html`<span class="rr-status-spacer"></span>` : html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
         class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>`;
+    /* NEW (v3.123): desktop only: the week pill works like the month's: "N por aprobar" jumps to the next reel waiting (any week);
+       with nothing waiting it is a plain label ("Todo revisado" / "Revisión enviada" / "Sin reels esta semana"). Phone keeps "n de n reels aprobados". */
+    if (desk && !renewOpen) {
+      const waiting = [...stats.approved, ...stats.changes, ...stats.discarded, ...stats.pending]
+        .filter((d) => RR.needsDecision(RR.getVideo(state, state.weekIdx, d))).length;
+      const text = !stats.total ? badge : submitted ? badge : waiting ? `${waiting} por aprobar` : 'Todo revisado';
+      pill = monthPill({ text, count: submitted ? 0 : waiting }, onJump, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true);
+    }
     const around = RR.pendingAround(state, state.weekIdx);   // NEW (v3.17)
     const nav = html`<div class="flex items-center">
         <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0 && !renewOpen} onClick=${() => go(-1)} class="disabled:opacity-30" />
@@ -339,10 +347,13 @@
   }
 
   /* NEW (v3.11): the month pill. With reels waiting ("4 por aprobar") it is a button that jumps to the next one, even in another month. */
-  function monthPill(badge, onJump, cls) {
-    if (!badge.count) return html`<span class=${cls}>${badge.text}</span>`;
+  function monthPill(badge, onJump, cls, side = false) {
+    /* CHANGED (v3.125): desktop side pill (side = true): fits its content; plain text when it does nothing; as a button it is a hairline-bordered
+       pill with the number emphasised ("6" bright, "por aprobar" muted), no red dot (red stays for the reels themselves) and no chevron. */
+    if (!badge.count) return html`<span class=${cx(cls, side && 'rr-side-pill is-plain')}>${badge.text}</span>`;
+    const m = side && /^(\d+)\s(.*)$/.exec(badge.text);
     return html`<button type="button" onClick=${onJump} title="Ir al siguiente reel por aprobar" aria-label=${`${badge.text}. Ir al siguiente`}
-      class=${cx(cls, 'rr-pill-link')}>${badge.text}</button>`;
+      class=${cx(cls, 'rr-pill-link', side && 'rr-side-pill')}>${m ? html`<span class="rr-pill-num">${m[1]}</span><span class="rr-pill-rest">${m[2]}</span>` : badge.text}</button>`;
   }
 
   /* NEW (v3.55): desktop "Mes": the left column lists the month's reels waiting for a decision (same ones the "N por aprobar" pill counts and the red dots mark).
@@ -747,6 +758,7 @@
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
     const n = video.comments.length;
     const desk = RR.useDesktop();   // NEW (v3.0)
+    const pend = RR.usePendingDraft(video.key);   // NEW (v3.121): an unsent change is in the panel
     // CHANGED (v1.11): rr-bottom-bar (css/theme.css) keeps the bar the same height in every state
     const wrap = (children) => html`<div class=${desk ? 'rr-desk-actions' : 'rr-bottom-bar flex items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
     // CHANGED (v3.8): desktop: "Aprobar reel" + trash stay under the picture (back as in v3.5); every other status is shown in the side panel
@@ -754,7 +766,9 @@
     if (desk) {
       if (video.locked || video.status === 'discarded' || video.status === 'approved' || n > 0) return null;
       return wrap(html`
-        <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
+        ${/* NEW (v3.121): with an unsent change the button looks disabled (like "Enviar cambio") but stays clickable: it asks before approving */''}
+        <${Button} variant=${approving ? 'success' : 'primary'} aria-disabled=${pend ? 'true' : undefined}
+          onClick=${approving ? undefined : pend ? () => pend.ask(onApprove) : onApprove} class="rr-approve-desk">
           <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
         <//>
         <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
@@ -1158,10 +1172,12 @@
       ${split ? html`<div class="rr-split">
         <${RR.SideCol} label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'}>
           ${semana
-            ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
+            ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} onJump=${jumpWaiting} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
               ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`
             : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} /><${HoyButton} onClick=${goToday} /></div>${monthNav(month, setMonth, state)}
-                ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium')}</div>
+                ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true)}</div>
+              ${/* NEW (v3.123): a heading so it is clear this list is filtered (only reels waiting), unlike Semana's full week */''}
+              <p class="rr-list-title">Por aprobar este mes</p>
               <${MonthWaitingList} state=${state} month=${month} onPick=${pickDay} />`}
         <//>
         <div class=${cx('relative flex min-h-0 min-w-0 flex-1 overflow-hidden', semana && 'rr-desk-wrap')}>

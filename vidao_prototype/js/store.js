@@ -100,16 +100,17 @@
   /* NEW (v3.17): is something waiting for the user BEFORE / AFTER the week (or month) on screen? Drives the red dot on the
      navigation arrows. Uses RR.needsDecision, so sent weeks never count. For months, a reel belongs to the month of its own date
      (same rule as the dots on the calendar, which hide the faded days of neighbouring months). */
+  /* CHANGED (v3.124): before / after are COUNTS now (0 = nothing waiting, still falsy for the phone's dot); desktop shows the number on the arrow */
   RR.pendingAround = (state, weekIdx) => {
-    let before = false, after = false;
-    RR.WEEKS.forEach((w, wi) => { if (wi === weekIdx) return; w.videos.forEach((n, d) => { if (RR.needsDecision(RR.getVideo(state, wi, d))) { if (wi < weekIdx) before = true; else after = true; } }); });
+    let before = 0, after = 0;
+    RR.WEEKS.forEach((w, wi) => { if (wi === weekIdx) return; w.videos.forEach((n, d) => { if (RR.needsDecision(RR.getVideo(state, wi, d))) { if (wi < weekIdx) before++; else after++; } }); });
     return { before, after };
   };
   RR.pendingAroundMonth = (state, month) => {
-    let before = false, after = false;
+    let before = 0, after = 0;
     RR.WEEKS.forEach((w, wi) => w.videos.forEach((n, d) => {
       if (!RR.needsDecision(RR.getVideo(state, wi, d))) return;
-      const m = RR.monthOf(wi, d); if (m < month) before = true; else if (m > month) after = true;
+      const m = RR.monthOf(wi, d); if (m < month) before++; else if (m > month) after++;
     }));
     return { before, after };
   };

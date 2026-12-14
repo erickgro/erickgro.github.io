@@ -151,31 +151,97 @@
   }
 
   /* ---------- Guion card ---------- */
-  function ScriptCard({ text, edited, onEdit }) {
-    return html`<div class="rounded-xl border border-border bg-surface p-4">
-      <div class="mb-2 flex items-center gap-2">
+  /* NEW (v3.112): GitHub-style diff (desktop). CHANGED (v3.113): not granular: spaces, blank lines, capitals and punctuation are ignored
+     (a line only counts as changed when its words changed), and a pair of lines that share few words is shown as a whole
+     line replaced instead of word by word. */
+  const wordKey = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const lineKey = (l) => l.split(/\s+/).map(wordKey).filter(Boolean).join(' ');
+  function lcs(a, b) {
+    const n = a.length, m = b.length, t = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = a[i].k === b[j].k ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    const out = []; let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (a[i].k === b[j].k) { out.push({ t: '=', v: b[j].v }); i++; j++; }
+      else if (t[i + 1][j] >= t[i][j + 1]) out.push({ t: '-', v: a[i++].v });
+      else out.push({ t: '+', v: b[j++].v });
+    }
+    while (i < n) out.push({ t: '-', v: a[i++].v });
+    while (j < m) out.push({ t: '+', v: b[j++].v });
+    return out;
+  }
+  const toLines = (txt) => txt.split('\n').map((v) => ({ v, k: lineKey(v) })).filter((x) => x.k);   // blank lines don't count
+  const toWords = (l) => l.split(/(\s+)/).filter((x) => x !== '').map((v) => ({ v, k: /^\s+$/.test(v) ? ' ' : wordKey(v) })).filter((x) => x.k);
+  function wordParts(oldL, newL) {
+    const ow = toWords(oldL), nw = toWords(newL);
+    const ops = lcs(ow, nw);
+    const same = ops.filter((o) => o.t === '=').length;
+    if (same < Math.max(ow.length, nw.length) * 0.4) return null;   // too different: whole line
+    return ops;
+  }
+  RR.ScriptDiff = function ScriptDiff({ base, text }) {
+    const ops = lcs(toLines(base), toLines(text));
+    const rows = []; let k = 0;
+    for (let i = 0; i < ops.length; i++) {
+      const o = ops[i];
+      if (o.t === '=') { rows.push({ t: '=', parts: [{ t: '=', v: o.v }] }); continue; }
+      // gather a run of removals followed by additions and pair them up line by line
+      const dels = [], adds = [];
+      while (i < ops.length && ops[i].t === '-') dels.push(ops[i++].v);
+      while (i < ops.length && ops[i].t === '+') adds.push(ops[i++].v);
+      i--;
+      const pairs = Math.min(dels.length, adds.length);
+      const wp = Array.from({ length: pairs }, (_, x) => wordParts(dels[x], adds[x]));
+      dels.forEach((d, x) => rows.push({ t: '-', parts: wp[x] ? wp[x].filter((q) => q.t !== '+') : [{ t: '=', v: d }], whole: !wp[x] }));
+      adds.forEach((a, x) => rows.push({ t: '+', parts: wp[x] ? wp[x].filter((q) => q.t !== '-') : [{ t: '=', v: a }], whole: !wp[x] }));
+    }
+    const added = rows.filter((r) => r.t === '+').length, removed = rows.filter((r) => r.t === '-').length;
+    if (!added && !removed) return html`<p class="text-[13px] text-muted">Sin cambios relevantes respecto al guion original.</p>`;
+    return html`<div class="rr-diff" role="group" aria-label="Cambios en el guion">
+      ${rows.map((r) => html`<div key=${k++} class=${cx('rr-diff-row', r.t === '+' && 'is-add', r.t === '-' && 'is-del')}>
+        <span class="rr-diff-sign" aria-hidden="true">${r.t === '=' ? '' : r.t === '+' ? '+' : '\u2212'}</span>
+        <span class="rr-diff-line">${r.parts.map((p, x) => p.t === '=' ? html`<${React.Fragment} key=${x}>${p.v}<//>` : html`<mark key=${x} class=${r.t === '+' ? 'rr-diff-add' : 'rr-diff-del'}>${p.v}</mark>`)}</span>
+        <span class="sr-only">${r.t === '+' ? ' (añadido)' : r.t === '-' ? ' (eliminado)' : ''}</span>
+      </div>`)}
+    </div>`;
+  };
+
+  /* ---------- Guion card ---------- */
+  /* CHANGED (v3.112): on desktop an edited script shows what changed (GitHub-style diff against the original); the phone keeps the plain text
+     CHANGED (v3.113): desktop: no box around the script (no border / fill / padding); the title is the script's own name */
+  function ScriptCard({ text, base, name, edited, onEdit }) {
+    const desk = RR.useDesktop();
+    const diff = desk && edited && base != null && lineKey(text) !== lineKey(base);
+    return html`<div class=${desk ? 'px-4 pb-1 pt-1' : 'rounded-xl border border-border bg-surface p-4'}>
+      ${/* CHANGED (v3.114): desktop: no header (icon + title + "Editado"); the phone keeps it */''}
+      ${!desk && html`<div class="mb-2 flex items-center gap-2">
         <${Icon} name="file-lines" class="text-muted" />
-        <p class="flex-1 text-[15px] font-medium">Guion del reel</p>
+        <p class="min-w-0 flex-1 truncate text-[15px] font-medium">Guion del reel</p>
         ${edited && html`<span class="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Editado</span>`}
-      </div>
-      <p class="whitespace-pre-line text-[14px] leading-relaxed text-muted">${text}</p>
-      <${Button} variant="secondary" class="mt-4 w-full" onClick=${onEdit}><${Icon} name="pen" />Editar texto<//>
+      </div>`}
+      ${diff ? html`<${RR.ScriptDiff} base=${base} text=${text} />` : html`<p class=${cx('whitespace-pre-line leading-relaxed', desk ? 'rr-script-text' : 'text-[14px] text-muted')}>${text}</p>`}
+      ${/* CHANGED (v3.115): no pencil icon; label "Editar guion" */''}
+      <${Button} variant="secondary" class="mt-4 w-full" onClick=${onEdit}>Editar guion<//>
     </div>`;
   }
 
   /* Inline script editor (Zone 2) */
+  /* CHANGED (v3.112): desktop: the box is as tall as its text (no inner scroll); the panel around it scrolls instead */
   RR.ScriptEditor = function ScriptEditor({ text, onChange }) {
     const ref = useRef(null);
+    const desk = RR.useDesktop();
+    const grow = () => { const el = ref.current; if (desk && el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; } };
     useEffect(() => { ref.current && ref.current.focus({ preventScroll: true }); }, []);
+    useLayoutEffect(grow, [text, desk]);
+    useEffect(() => { window.addEventListener('resize', grow); return () => window.removeEventListener('resize', grow); }, [desk]);
     return html`<div class="px-4 pb-4 pt-2">
       <p class="mb-2 text-[15px] font-semibold">Editando guion</p>
-      <textarea ref=${ref} value=${text} onChange=${(e) => onChange(e.target.value)} aria-label="Texto del guion"
-        class="min-h-[260px] w-full resize-none rounded-xl border border-border bg-surface p-3 text-[15px] leading-relaxed text-foreground outline-none focus:border-foreground/60"></textarea>
+      <textarea ref=${ref} value=${text} onInput=${grow} onChange=${(e) => onChange(e.target.value)} aria-label="Texto del guion"
+        class=${cx('w-full resize-none rounded-xl border border-border bg-surface p-3 text-[15px] leading-relaxed text-foreground outline-none focus:border-foreground/60', desk ? 'min-h-[260px] overflow-hidden' : 'min-h-[260px]')}></textarea>
     </div>`;
   };
 
   /* ---------- Library panel (Mode 2B) ---------- */
-  RR.LibraryPanel = function LibraryPanel({ cat, staged, logged, onToggleAsset, onZoom, onPreview, scriptText, scriptEdited, onEditScript }) {
+  RR.LibraryPanel = function LibraryPanel({ cat, staged, logged, onToggleAsset, onZoom, onPreview, scriptText, scriptBase, scriptName, scriptEdited, onEditScript }) {
     const playingId = RR.useAudioCurrent();
     const stagedSwap = staged.find((p) => p.cat === cat && p.kind === 'swap');
     const loggedId = logged[cat];
@@ -184,7 +250,7 @@
     return html`<div class="px-4 pb-4">
       ${(cat === 'musica' || cat === 'voz') && html`<${AudioList} cat=${cat} selectedId=${selectedId} loggedId=${loggedId} playingId=${playingId} onToggle=${onToggleAsset} onPreview=${onPreview} />`}
       ${cat === 'personaje' && html`<${CharacterGrid} selectedId=${selectedId} loggedId=${loggedId} onToggle=${onToggleAsset} onZoom=${onZoom} />`}
-      ${cat === 'guion' && html`<${ScriptCard} text=${scriptText} edited=${scriptEdited} onEdit=${onEditScript} />`}
+      ${cat === 'guion' && html`<${ScriptCard} text=${scriptText} base=${scriptBase} name=${scriptName} edited=${scriptEdited} onEdit=${onEditScript} />`}
     </div>`;
   };
 
