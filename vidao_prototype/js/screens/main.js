@@ -552,7 +552,7 @@
      { accepts, pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token, onSnapshot(token, dataUrl), onPinClick(n) }.
      accepts = the panel takes changes: then a click on the picture pauses the reel and marks a point on that frame (another click moves it);
      otherwise the click plays / pauses. Play / pause also lives on the controls' button and on the Space key. */
-  function Player({ video, videoRef, autoPlay, actions = null, slideClass = '', pinMode = null }) {
+  function Player({ video, videoRef, autoPlay, actions = null, slideClass = '', pinMode = null, holdAt = null }) {
     const ref = useRef(null);
     const boxRef = useRef(null);   // the reel's frame, used for fullscreen in canvas mode
     /* Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
@@ -571,8 +571,18 @@
     // After sliding to a new reel, start playing it ~500ms later
     // Never on arrival. A reel only starts by itself once the person has tapped something
     // on the page (RR.userActed, set below). Until then, the first reel waits for a tap on the video.
+    /* holdAt = the moment of this reel's point not sent yet (phone and desktop): arriving at the reel shows that frame, paused,
+       so the point is on screen. Only read on arrival (the Player is keyed by reel). */
+    const startAt = useRef(holdAt).current;
     useEffect(() => {
-      if (!autoPlay || prefs.paused || !RR.userActed) return;   // a manual pause is remembered
+      const v = ref.current;
+      if (startAt == null || !v) return undefined;
+      const go = () => { v.pause(); v.currentTime = startAt; };
+      if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
+      return () => v.removeEventListener('loadedmetadata', go);
+    }, []);
+    useEffect(() => {
+      if (startAt != null || !autoPlay || prefs.paused || !RR.userActed) return;   // a manual pause is remembered
       const tm = setTimeout(() => {
         const v = ref.current; if (!v || RR.playerHold) return;   // never start under the summary sheet
         v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}); });
@@ -619,22 +629,18 @@
     const shownMedia = () => { const box = boxRef.current; if (!box) return null; return useCanvas ? box.querySelector('canvas') : ref.current; };
     const videoSize = () => { const v = ref.current; return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null; };
     const mapNow = () => { const el = shownMedia(); const nat = videoSize(); return el && nat ? RR.mediaMap(el, nat) : null; };
-    // A click on the picture: pause, mark the point on this frame (the empty bands do nothing)
+    /* A click (or a tap on an iPad) on the picture: pause, mark the point on this frame (the empty bands do nothing). The reel is
+       then seeked to exactly the stored (rounded) t, so the frame on screen is the one the admin will see, and a still of it is kept. */
     const pick = (e) => {
       const map = mapNow();
       const at = map && map.toMedia(e.clientX, e.clientY);
       const v = ref.current;
       if (!at || !v) return;
+      RR.primeKeyboard();   // iPad: still inside the tap, before any state change (iPhone/iPad workaround, see js/ui.js)
       if (!v.paused) v.pause();
       const tt = Math.round(v.currentTime * 1000) / 1000;
       const tok = pinMode.onPlace({ x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
-      /* Seek to exactly the stored (rounded) t, so the frame on screen is the one the admin will see, then keep a still of it.
-         'seeked' says the frame is ready; the timer is a safety net (it still grabs whatever is shown). */
-      let done = false;
-      const grab = () => { if (done) return; done = true; v.removeEventListener('seeked', grab); pinMode.onSnapshot(tok, RR.videoSnapshot(v)); };
-      v.addEventListener('seeked', grab);
-      v.currentTime = tt;
-      setTimeout(grab, 800);
+      RR.seekAndSnap(v, tt, (snap) => pinMode.onSnapshot(tok, snap));
     };
     // Crosshair on the picture itself, plain arrow on the empty bands (a click there does nothing)
     const aimCursor = (e) => {
@@ -683,7 +689,7 @@
           ${!playing && !buffering && !desk && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
           ${/* same hint as Diseño, while paused and taking changes (gone once a point is placed); it never catches the click */''}
-          ${aims && !playing && !pinMode.hasNew && html`<span class="rr-pin-hint rr-pin-hint-reel"><${Icon} name="location-dot" />${RR.REEL_PIN_WORDS.hint}</span>`}
+          ${aims && !playing && !pinMode.hasNew && html`<span class="rr-pin-hint rr-pin-hint-reel"><${Icon} name="location-dot" />${RR.isTouch ? RR.REEL_PIN_WORDS.hintTouch : RR.REEL_PIN_WORDS.hint}</span>`}
         </div>`;
 
     const controls = html`<${PlayerControls} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
@@ -1004,7 +1010,6 @@
 
   /* ---------- Screen 1 ---------- */
   RR.RedoReasonSheet = RedoReasonSheet;   // reused by the design review (js/screens/design.js)
-  RR.reelPinDrafts = {};   // the point not sent yet, per reel key (see RR.MainScreen; UI state, not saved in progress)
 
   RR.MainScreen = function MainScreen({ state, dispatch, showToast, openChanges, changesOpen, openSummary, openMenu, videoRef }) {
     const [approving, setApproving] = useState(false);
@@ -1073,22 +1078,17 @@
     // Reset the approve animation when switching videos
     useEffect(() => { setApproving(false); setReasonSheet(false); }, [video.key]);
 
-    /* pins on reels (desktop). The point not sent yet lives HERE because the player (where it is placed) and the panel
-       (its "Punto N" chip, sent with the text) are two separate components that only share videoRef. One per reel, kept per reel like
-       the text draft (RR.reelPinDrafts next to RR.panelDrafts), so moving to another reel and back keeps it. Placing it is NOT a
-       decision: nothing in the store changes, so no red dot or count can move (DECISIONS.md §1, §8). Value: { tok, pin }. */
-    const [reelPins, setReelPinsRaw] = useState(() => ({ ...RR.reelPinDrafts }));
-    const setReelPin = (key, fn) => setReelPinsRaw((m) => {
-      const val = typeof fn === 'function' ? fn(m[key] || null) : fn;
-      const next = { ...m };
-      if (val) next[key] = val; else delete next[key];
-      RR.reelPinDrafts = next;
-      return next;
-    });
-    // The panel takes changes (same rules that pick ChangesScreen, editable, below): only then a click on the reel marks a point
-    const pinAccepts = desk && state.view === 'semana' && !renewOpen && !!video.key && !video.locked && video.status !== 'discarded'
-      && !(video.status === 'approved' && video.comments.length === 0);
-    const newReelPin = pinAccepts && reelPins[video.key] ? reelPins[video.key].pin : null;
+    /* pins on reels. The point not sent yet is shared with the phone "Pedir cambios" (RR.reelPinDrafts in js/pins.js, one per
+       reel), so moving to another reel and back, closing "Pedir cambios" or turning an iPad between layouts keeps it. On desktop
+       it is placed on the player and sent from the panel (two components that only share videoRef). Placing it is NOT a
+       decision: nothing in the store changes, so no red dot or count can move (DECISIONS.md §1, §8). */
+    const reelPins = RR.useReelPinDrafts();
+    const setReelPin = RR.setReelPinDraft;
+    const takesPins = state.view === 'semana' && !renewOpen && RR.reelTakesPins(video);
+    // desktop: only while the panel takes changes does a click on the reel mark a point
+    const pinAccepts = desk && takesPins;
+    const draftReelPin = takesPins && reelPins[video.key] ? reelPins[video.key].pin : null;
+    const newReelPin = pinAccepts ? draftReelPin : null;
     const pinFocus = RR.usePinFocus(video.key ? video.comments.filter((c) => c.pin).map((c) => c.pin.n) : []);
     const [pinTick, setPinTick] = useState(0);   // +1 = put the cursor in the text box (a point was just placed)
     useEffect(() => { pinFocus.clear(); }, [video.key]);
@@ -1100,17 +1100,13 @@
       window.addEventListener('keydown', h);
       return () => window.removeEventListener('keydown', h);
     }, [!!newReelPin, video.key]);
-    const placeReelPin = ({ x, y, t, w, h }) => {
-      const key = video.key; const media = video.media;
-      const tok = Date.now() + Math.random();
-      setReelPin(key, (old) => ({ tok, pin: RR.makePin({
-        n: old ? old.pin.n : RR.nextPinN(stateRef.current.videos[key]), x, y, t, fps: media.fps, createdAt: old && old.pin.createdAt,
-        media: { id: key, src: media.file, w, h } }) }));
+    const placeReelPin = (at) => {
+      const tok = RR.placeReelDraft(video, at);
       pinFocus.clear();
       setPinTick((k) => k + 1);
       return tok;
     };
-    const snapReelPin = (key) => (tok, snapshot) => setReelPin(key, (old) => (old && old.tok === tok ? { ...old, pin: { ...old.pin, snapshot } } : old));
+    const snapReelPin = (key) => (tok, snapshot) => RR.snapReelDraft(key, tok, snapshot);
     const sentReelPins = video.key && video.status !== 'discarded'
       ? video.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, t: c.pin.t, state: 'sent' })) : [];
     const reelPinMode = desk && video.key ? {
@@ -1222,7 +1218,7 @@
           onNext=${onNext} />`;
       body = html`
         <${Player} key=${video.key} video=${video} videoRef=${videoRef} autoPlay=${navigated.current}
-          actions=${desk ? bar : null} slideClass=${desk ? slideRef.current.vslide : ''} pinMode=${reelPinMode} />
+          actions=${desk ? bar : null} slideClass=${desk ? slideRef.current.vslide : ''} pinMode=${reelPinMode} holdAt=${draftReelPin ? draftReelPin.t : null} />
         ${!desk && bar}`;
     }
 

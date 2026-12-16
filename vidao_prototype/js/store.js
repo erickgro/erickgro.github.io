@@ -58,12 +58,33 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       // progress saved by v1.x has no "Diseño" state yet: add it, keep the reels progress
       // progress saved before the week list changed (a week id is missing) can't be used: start fresh
-      if (raw) { const s = JSON.parse(raw); if (!RR.WEEKS.every((w) => s.weeks && s.weeks[w.id])) return buildInitial(); return { section: 'reels', ...s, designs: { ...buildDesigns(), ...(s.designs || {}) } }; }
+      if (raw) { const s = JSON.parse(raw); snapIds(s).forEach((id) => storedSnaps.add(id)); if (!RR.WEEKS.every((w) => s.weeks && s.weeks[w.id])) return buildInitial(); return { section: 'reels', ...s, designs: { ...buildDesigns(), ...(s.designs || {}) } }; }
     } catch (e) { /* storage unavailable: start fresh */ }
     return buildInitial();
   }
+  /* Reel pins carry a JPEG snapshot (~15–30 KB each, js/pins.js), so a change can be what fills the storage quota. If saving
+     fails, save again without the snapshots that were not stored yet (then, if still too big, without any): the change itself is
+     never lost, only its still, and the console says so. The snapshot stays in memory for this visit. */
+  const storedSnaps = new Set();   // "reelKey:n" of the snapshots already saved
+  const snapIds = (state) => Object.entries(state.videos || {}).flatMap(([k, v]) => (v.comments || [])
+    .filter((c) => c.pin && c.pin.snapshot).map((c) => k + ':' + c.pin.n));
+  const withoutSnaps = (state, keep) => ({ ...state, videos: Object.fromEntries(Object.entries(state.videos).map(([k, v]) => [k,
+    !(v.comments || []).some((c) => c.pin && c.pin.snapshot && !keep(k + ':' + c.pin.n)) ? v
+      : { ...v, comments: v.comments.map((c) => (c.pin && c.pin.snapshot && !keep(k + ':' + c.pin.n) ? { ...c, pin: { ...c.pin, snapshot: null } } : c)) }])) });
   function save(state) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    const tries = [() => state, () => withoutSnaps(state, (id) => storedSnaps.has(id)), () => withoutSnaps(state, () => false)];
+    for (let i = 0; i < tries.length; i += 1) {
+      const s = tries[i]();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        storedSnaps.clear(); snapIds(s).forEach((id) => storedSnaps.add(id));
+        if (i > 0) console.warn('[RR] localStorage está lleno: el cambio se guardó sin la imagen del fotograma del punto.');
+        return;
+      } catch (e) {
+        if (!state.videos) return;   // storage unavailable: nothing else to try
+      }
+    }
+    console.warn('[RR] No se pudo guardar el progreso en localStorage.');
   }
 
   /* ---------- Status rules ----------

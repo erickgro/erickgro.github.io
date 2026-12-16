@@ -36,7 +36,8 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 1 | Base + pines en Diseño (escritorio), lectura en teléfono, exportar | **Hecho y verificado** (v3.138) |
 | 2 | Pines en Reels (escritorio): t, frame, snapshot, #canvas, Espacio | **Hecho y verificado** (v3.139) |
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
-| 3b | Crear pines en **Reels** en móvil e iPad + medio más grande en pantallas medianas | **Siguiente**: prompt en `drafts/pines-prompt-paso-3b.md` (v3.143) |
+| 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
+| 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Siguiente**: prompt en `drafts/pines-prompt-paso-3c.md` (v3.144) |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -67,16 +68,63 @@ Diseño baja de 3 a 2), el siguiente pin es n.º 2 y "Quitar punto". Los contado
 se ve el mismo píxel del archivo. iPad con un toque simulado: coloca el pin y lleva el foco al campo. Escritorio a 1440 px: clic, Esc y
 `maxPx 0`. Consola sin errores. localStorage restaurado idéntico.
 Observaciones:
-- A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el 3b (decisión 9).
+- A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Verificación del Paso 3b (orquestador, 2026-12-16) · aprobado
+Con clics reales y el banco, en el servidor del usuario.
+- **Teléfono 375×812**:
+  - "Marcar punto" no aparece en la vista principal. Con el reel en marcha, lo pausa y pasa a `contain` 351×680; se ocultan
+    comentarios, librería y composer, y siguen la barra y play.
+  - Franja vacía: no hace nada. El toque coloca el pin (t 5,4, frame 162, 12 KB, foco TEXTAREA, maxPx 0 en `contain` y en `cover`).
+  - Mover: mismo n.º 1. Cancelar, ✕ y Atrás solo salen del modo.
+  - Cerrar, cambiar de día y volver, y reabrir: 8 s, en pausa, con el chip y el mismo píxel.
+  - Contadores iguales hasta enviar. Al enviar, los reels por aprobar pasan de 4 a 3.
+- **Cuota** (`PC.quota(2000)`): el cambio se guardó con texto, `time` 8 y n.º 1, sin snapshot, con `console.warn`.
+- **Reel cuadrado + `#canvas`**: el canvas pasa a `contain`; pin en x 0,0798, t 3, frame 90, dt 0, oculto en `cover` (correcto).
+  Al pasar a 1440 px, mismo píxel (44,278) y video en 3 s en pausa.
+- **Escritorio 1440**: clic con el video en marcha → pausa y pin (t 5,47, frame 164, 13 KB), foco al campo, maxPx 0. Espacio
+  reproduce. Ir a otro día y volver: 5,47 en pausa.
+- **iPad** (toque simulado, `RR.isTouch = true`): a 1024×768, `primeKeyboard` se llama una vez y el foco va al campo. El píxel
+  501,766 es el mismo en 1024, en 820×1180 normal y en 820 marcando.
+- Consola sin errores. localStorage restaurado idéntico.
+
+No bloquean:
+- Un snapshot que no cupo vive solo en memoria hasta el siguiente guardado; si se recarga antes, se pierde (el cambio no).
+- "Deshacer" con pin (choque de etiquetas en modo `undo`) sigue sin probarse.
+- El menú "Opciones del comentario" del teléfono no se cierra con Esc (ya pasaba; fuera del milestone).
+
+## Decisiones confirmadas para el Paso 3c y el Paso 4 (usuario, 2026-12-16)
+- **3c, teclado**: en ≥ 900 px la app **no se encoge** (`--app-h` conserva la altura de la ventana; el teclado tapa la parte de abajo).
+  En el teléfono, sigue a `visualViewport` como hoy.
+- **3c, ancho**: en 900–~1200 px la lista (`RR.SideCol`) pasa a un **cajón** que se abre con un botón encima del contenido.
+  En ≥ 1200 px nada cambia.
+- **3c, arreglo pedido por el usuario**: en escritorio, al quitar el pin sin enviar (✕ del chip o Esc) con el cuadro de texto vacío,
+  se suelta el foco para que Espacio vuelva a reproducir o pausar. Si hay texto, el foco se queda. Lo mismo en Diseño.
+- **4, muestreo**: los elementos detectados de los reels se guardan **cada 1 s y en cada corte de escena**; el pin usa el muestreo más cercano.
+- **4, recuadros en el teléfono**: **solo al tocar**. El gesto no cambia: el toque coloca el pin y resalta el recuadro del elemento
+  bajo el dedo, con su etiqueta en el chip ("Punto 1 · Personaje"). No se muestran todos los recuadros a la vez.
 
 ## Decisiones confirmadas para el Paso 3b (usuario, 2026-12-15)
 - (a) El mismo botón "Marcar punto": pausa el video y lo muestra completo (`contain`) en la vista fija.
 - (b) En el modo marcar siguen visibles la barra de tiempo y reproducir/pausar, para elegir el fotograma. Se ocultan los comentarios,
   la librería y el cuadro de texto.
 - (c) El snapshot se toma al colocar el pin, igual que en escritorio.
-- Además, el 3b agranda el medio entre 900 y ~1200 px de ancho (iPad): oculta o estrecha la lista lateral en Diseño y en Reels.
+- El layout del iPad **sale del 3b y pasa a un Paso 3c propio** (usuario, 2026-12-15), antes del Paso 4: el 3b queda más pequeño
+  y los pasos 4 y 5 necesitan un medio de tamaño útil en el iPad.
+
+## Alcance del Paso 3c (layout del iPad; prompt escrito el 2026-12-16 en `drafts/pines-prompt-paso-3c.md`, decisiones arriba)
+Problema, visto por el usuario en un iPad real (captura, 2026-12-15): en el layout de escritorio con el dedo, el medio es demasiado pequeño.
+- **Ancho**: entre 900 y ~1200 px, las tres columnas (lista, medio, panel) dejan el diseño en ~176 px a 1024×768, y el video de Reels
+  en ~167 px a 950 px. Idea: ocultar o estrechar la lista lateral en ese rango (por ancho, no por táctil), sin romper los separadores
+  (`rr.panelW` y el de la lista) ni el escritorio ≥ 1200 px. Objetivo orientativo a 1024×768: diseño ≥ 320 px de ancho.
+- **Altura con teclado**: `js/app.js` hace que `--app-h` siga a `visualViewport` en todos los layouts. En el teléfono es lo correcto; en el
+  iPad, el teclado ocupa media pantalla, toda la app se encoge y el video queda de ~40 px (pasa justo al colocar un pin, porque el teclado
+  se abre a propósito). Hay que decidir cómo se comporta el layout de escritorio con el teclado abierto: por ejemplo, que no se encoja y el
+  teclado tape la parte de abajo, o que el medio conserve un mínimo. Que el cuadro de texto y el pin sigan visibles. Confirmarlo con el
+  usuario antes de escribir el prompt.
+- Verificar con emulación (1024×768, 820×1180, altura reducida para simular el teclado) y con una lista de pruebas en un iPad real.
 
 ## Decisiones confirmadas para el Paso 3 (usuario, 2026-12-15)
 Se aceptaron las 8 propuestas del orquestador anterior:
@@ -100,7 +148,8 @@ Reparto: 3a (Diseño) usa 1, 2, 6, 8 y las dos decisiones añadidas. 3b (Reels) 
 3. El usuario vuelve con el orquestador, que **verifica por su cuenta** (no confía solo en el reporte) y actualiza este archivo.
 4. Recomendado: el usuario hace un **commit local** al cerrar cada paso verificado (no hace falta push; el push publica el sitio
    en GitHub Pages). Así cada verificación revisa solo el diff de ese paso y se puede deshacer un paso sin perder los demás.
-5. Cuando el chat del orquestador se alarga (más o menos cada 2 pasos), se abre uno nuevo que empieza leyendo este archivo.
+5. Cuando el chat del orquestador se alarga (más o menos cada 2 pasos), se abre uno nuevo con el prompt de
+   `drafts/pines-prompt-orquestador.md` (empieza leyendo este archivo).
 
 ## Reglas de economía (orquestador e implementadores)
 - **Archivos con líneas muy largas**: `js/screens/*.js`, `css/theme.css` y `js/data.js` tienen comentarios en línea enormes.

@@ -18,8 +18,6 @@ El cliente puede **crear** un pin en un **fotograma de un reel** desde el teléf
 - hay como máximo un pin sin enviar por reel;
 - marcar un punto nunca es decidir.
 
-Además, este paso agranda el medio en el layout de escritorio de pantallas medianas (iPad).
-
 ## Decisiones confirmadas por el usuario (no las reabras)
 1. **Botón "Marcar punto"** (no un toque largo).
    - Solo aparece en "Pedir cambios / Ver cambios" del reel en el teléfono (`ChangesScreen` sin `panel`). Nunca en la vista principal (Semana).
@@ -57,16 +55,13 @@ Además, este paso agranda el medio en el layout de escritorio de pantallas medi
    - Pruébalo forzando el error (por ejemplo, sustituyendo temporalmente `localStorage.setItem` en la consola).
 9. **iPad (≥ 900 px con dedo)**:
    - El layout de escritorio funciona con toques: el toque coloca el pin y abre el teclado con el mismo truco. La barra espaciadora no aplica.
-   - **Medio más grande en pantallas medianas.** A 1024×768, Diseño › Por aprobar muestra el diseño en una columna de solo ~176 px (lista + diseño + panel), y Reels a 950 px muestra el video de ~167 px.
-   - Entre 900 px y ~1200 px de ancho (por ancho, no por táctil), oculta o estrecha la lista lateral (lista de diseños y lista de días). Por ejemplo: un ícono para abrirla encima, o una lista compacta de miniaturas.
-   - Objetivo orientativo a 1024×768: el diseño ≥ 320 px de ancho, y el video del reel claramente más grande que hoy.
-   - No rompas los separadores para redimensionar (`rr.panelW` y el de la lista), ni el escritorio ≥ 1200 px.
-   - Mide antes y después.
+   - **No arregles aquí el tamaño del medio en el iPad.** Hoy, en el layout de escritorio de pantallas medianas, el medio queda muy pequeño: la lista lateral le quita ancho, y al abrirse el teclado toda la app se encoge (`--app-h` sigue a `visualViewport`, en `js/app.js`). Eso es el **Paso 3c**. En el 3b basta con que el pin quede bien colocado y medido; anota en "No comprobado" lo que el tamaño no deje ver.
 
 ## Fuera de alcance
 - Elementos detectados y recuadros (pasos 4 y 5).
 - Cambiar el workaround del canvas de Samsung en sí (`RR.ReelCanvas`): solo su `object-fit` en el modo marcar.
-- Cambiar el comportamiento de Diseño del 3a, salvo el layout de pantallas medianas.
+- Cambiar el comportamiento de Diseño del 3a.
+- El layout del iPad (ancho de la lista lateral, altura con el teclado abierto): es el Paso 3c.
 
 ## Arreglo pequeño pendiente
 El título de `DECISIONS.md` §8 tiene un paréntesis sin cerrar ("(step 2, Reels on desktop, v3.142 …"). Corrígelo al añadir el apartado del 3b.
@@ -102,12 +97,11 @@ Casos:
 - **iPad**: emula 1024×768 y 820×1180 con toques simulados (`pointerType: 'touch'`; el navegador integrado no emula toques a ≥ 768 px).
   - En Reels, el pin se coloca y el foco va al campo.
   - Al girar entre layouts, el pin conserva el mismo píxel (`PC.tips()`).
-  - Reporta el ancho de diseño y de video antes y después del cambio de layout a 1024×768 y 950 px.
 - **Sin regresiones**: escritorio a 1440 px con ratón en Reels (clic = pin + pausa, Espacio, salto desde la tarjeta) y en Diseño (pin, zoom +/−), y el teléfono de Diseño del 3a.
 - **Consola** sin errores.
 
 ## Si te acercas al límite de uso
-Antes de quedarte sin margen, guarda en `drafts/pines-paso-3b-notas.md` lo leído, lo hecho y lo que falta, para que otra sesión siga sin repetir lecturas. Haz primero lo de Reels en el teléfono (decisiones 1–8) y deja el layout de pantallas medianas (decisión 9) al final.
+Antes de quedarte sin margen, guarda en `drafts/pines-paso-3b-notas.md` lo leído, lo hecho y lo que falta, para que otra sesión siga sin repetir lecturas. Haz primero lo de Reels en el teléfono (decisiones 1–8) y deja el iPad (decisión 9) al final.
 
 ## Pruebas para el usuario en teléfonos reales
 Al final del reporte, deja una lista de ≤ 8 puntos para iPhone Safari, iPad y Samsung Internet. Por ejemplo:

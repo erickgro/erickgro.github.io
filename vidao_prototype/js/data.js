@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v3.142';
+RR.VERSION = 'v3.143';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -353,9 +353,10 @@ RR.DESIGN_WORDS = {
   pinRemove: 'Quitar punto',
   pinPlaceholder: 'Escribe qué quieres cambiar en este punto',
 };
-/* pins on a reel (desktop "Pedir cambios"); the chip and the card number reuse RR.DESIGN_WORDS.pinLabel / pinRemove */
+/* pins on a reel; the chip and the card number reuse RR.DESIGN_WORDS.pinLabel / pinRemove, the phone button RR.DESIGN_WORDS.pinMark */
 RR.REEL_PIN_WORDS = {
   hint: 'Haz clic en el video para marcar un punto',
+  hintTouch: 'Toca el video para marcar un punto',
   placeholder: 'Escribe qué quieres cambiar en este punto del video',
   timeLocked: 'El punto ya marca este momento del video',
 };

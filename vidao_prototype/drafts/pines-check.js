@@ -10,6 +10,9 @@
      PC.mark()        paso 3a: estado de "Marcar punto" en el teléfono (modo, tamaño de la imagen, lista/composer, botón, chip, foco)
      PC.tips()        paso 3a: píxel del archivo bajo la punta de cada pin visible (comparar entre layouts)
      PC.tap(sel,x,y)  paso 3a: toque simulado (pointerType 'touch' + click) en el punto (x, y) del archivo del <img> `sel`
+                      (paso 3b: también <video> y <canvas>, con el tamaño del video; x o y fuera de 0–1 = franja vacía)
+     PC.reel()        paso 3b: estado de "Pedir cambios" de un reel en el teléfono (modo marcar, object-fit, tamaño, qué partes se ven)
+     PC.quota(extra)  paso 3b: hace fallar localStorage.setItem cuando el valor crece más de `extra` caracteres; PC.quota(null) lo devuelve
    Cálculo "independiente": no usa RR.mediaMap; toma el rect del elemento que se VE (img / video / canvas), su object-fit y el tamaño
    del archivo (naturalWidth o videoWidth; en modo canvas, el del <video> hermano). Supone sin borde ni padding en el medio.
    Creado por el orquestador en el paso 2 (v3.139). Cada paso lo amplía y anota el paso junto a cada función nueva. */
@@ -18,7 +21,9 @@
   const BK = 'pines-check-backup';
   const visible = (el) => !!el && el.offsetWidth > 0 && el.offsetHeight > 0 && getComputedStyle(el).visibility !== 'hidden'
     && getComputedStyle(el).display !== 'none' && getComputedStyle(el).opacity !== '0';
-  const path = (u) => { try { return new URL(u, location.href).pathname.replace(/^.*?\/(assets\/)/, '$1'); } catch (e) { return u || ''; } };
+  // paso 3b: un video descargado por RR.videoCache se sirve como blob: → se traduce a su archivo
+  const unblob = (u) => { if (!/^blob:/.test(u || '')) return u; const f = Object.values(RR.VIDEOS).find((x) => RR.videoCache.src(x.file) === u); return f ? f.file : u; };
+  const path = (u) => { u = unblob(u); try { return new URL(u, location.href).pathname.replace(/^.*?\/(assets\/)/, '$1'); } catch (e) { return u || ''; } };
 
   // El medio que la capa de pines cubre: sube por los ancestros hasta encontrar img / video / canvas; prefiere el que se ve
   function mediaOf(layer) {
@@ -109,7 +114,9 @@
       return { ok: casos.length > 0 && !bad.length, maxPx: Math.max(0, ...casos.map((c) => c.dPx || 0)), n: casos.length, casos, bad };
     },
     time(n) {
-      const v = [...document.querySelectorAll('video')].find((x) => x.closest('.rr-reel-box') && (visible(x) || x.closest('.rr-reel-box').querySelector('canvas')))
+      // paso 3b: el video de la capa de pines visible de más arriba (en el teléfono hay dos: pantalla de atrás y de encima)
+      const layers = [...document.querySelectorAll('.rr-pin-layer')].filter((l) => l.offsetParent).map(mediaOf).filter((m) => m && m.video);
+      const v = (layers.length && layers[layers.length - 1].video) || [...document.querySelectorAll('video')].find((x) => x.closest('.rr-reel-box') && (visible(x) || x.closest('.rr-reel-box').querySelector('canvas')))
         || document.querySelector('video');
       const src = path(v.currentSrc || v.getAttribute('src'));
       const p = pinData().find((d) => d.n === n && d.t != null && path(d.media.src) === src);
@@ -156,7 +163,8 @@
     // pointerId 1 (el del ratón en Chrome, siempre activo): con un id inventado, setPointerCapture de SwipeImage lanza un error
     tap(sel, fx, fy) {
       const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
-      const g = place({ el, nat: { w: el.naturalWidth, h: el.naturalHeight } });
+      const vid = el.tagName === 'VIDEO' ? el : el.tagName === 'CANVAS' ? el.parentElement.querySelector('video') : null;   // paso 3b
+      const g = place({ el, nat: vid ? { w: vid.videoWidth, h: vid.videoHeight } : { w: el.naturalWidth, h: el.naturalHeight } });
       const x = g.left + fx * g.w, y = g.top + fy * g.h;
       const target = document.elementFromPoint(x, y) || el;
       const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0 };
@@ -164,6 +172,35 @@
       target.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
       target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
       return { x: Math.round(x), y: Math.round(y), target: target.tagName + '.' + String(target.className).slice(0, 40) };
+    },
+    // paso 3b: "Pedir cambios" de un reel en el teléfono
+    reel() {
+      const root = [...document.querySelectorAll('.rr-cs-part')].map((p) => p.parentElement).find(Boolean);
+      if (!root) return { abierto: false };
+      const v = [...root.querySelectorAll('video')][0];
+      const c = root.querySelector('canvas');
+      const shown = c && visible(c) ? c : v;
+      const box = shown.parentElement.getBoundingClientRect();
+      const btn = (txt) => [...root.querySelectorAll('button')].some((b) => visible(b) && (b.textContent.trim() === txt || b.getAttribute('aria-label') === txt));
+      return { abierto: true, marcando: root.classList.contains('is-marking'), el: shown.tagName.toLowerCase(), fit: getComputedStyle(shown).objectFit,
+        caja: Math.round(box.width) + '×' + Math.round(box.height), video: v.videoWidth + '×' + v.videoHeight, pausado: v.paused, t: Math.round(v.currentTime * 1000) / 1000,
+        resto: visible(root.querySelector('[data-rr-composer]')), barra: visible(root.querySelector('.scrubber')),
+        play: btn('Reproducir') || btn('Pausar'), marcar: btn('Marcar punto'), cancelar: btn('Cancelar'),
+        chip: (root.querySelector('.rr-pin-chip') || {}).textContent || null, foco: document.activeElement && document.activeElement.tagName };
+    },
+    // paso 3b: simula la cuota llena. PC.quota(2000): falla todo setItem que crezca más de 2000 car. sobre el último guardado bueno
+    quota(extra) {
+      if (!PC._set) PC._set = Storage.prototype.setItem;
+      if (extra == null) { Storage.prototype.setItem = PC._set; delete PC._set; return 'setItem normal'; }
+      const orig = PC._set;
+      let base = 0;
+      Object.keys({ ...localStorage }).forEach((k) => { if (k.startsWith('rr-prototype')) base = localStorage.getItem(k).length; });
+      Storage.prototype.setItem = function (k, val) {
+        if (String(k).startsWith('rr-prototype') && String(val).length > base + extra) throw new DOMException('quota (simulada)', 'QuotaExceededError');
+        orig.call(this, k, val);
+        if (String(k).startsWith('rr-prototype')) base = String(val).length;
+      };
+      return 'setItem falla por encima de ' + (base + extra) + ' car.';
     },
     line(r) {
       if (!r) return 'sin resultado';

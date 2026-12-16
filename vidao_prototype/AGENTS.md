@@ -26,7 +26,7 @@ They look like needless complexity, but each one fixes a real problem on real ph
 
 Read `DECISIONS.md` before changing notification dots/counts, the calendar, wording or shared components. In short: red dot/count = "Por aprobar", it clears only when the user decides (never by viewing); always use `RR.needsDecision` / `RR.isPending`; reuse `js/ui.js` components; shadcn can't be used without a build step.
 
-## Pins (v3.138, reels v3.139)
+## Pins (v3.138, reels v3.139, phones v3.142–v3.143)
 
 A pin is stored in normalised coordinates (0–1) of the **original file** (`naturalWidth` / `naturalHeight`), never in screen px or relative to
 its container, and the stored point is the **tip** of the drop. Always convert with `RR.mediaMap` / `RR.toMedia` / `RR.fromMedia` and draw with
@@ -35,7 +35,9 @@ its container, and the stored point is the **tip** of the drop. Always convert w
 Reels (v3.139): in Samsung canvas mode (`RR.CANVAS_VIDEO`, test with `#canvas`) the `<video>` is hidden and the `<canvas>` copy is what is
 on screen, so measure the **canvas** but with the **video's** size: `RR.mediaMap(canvas, { w: video.videoWidth, h: video.videoHeight })`
 (`RR.PinLayer` takes it as `getNatural`). Never use the canvas bitmap's own size (it is 300×150 until the video's metadata loads). A video pin
-also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`). Don't touch the canvas workaround itself.
+also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`, `RR.seekAndSnap`). Don't touch the canvas workaround itself.
+The reel point not sent yet lives in `RR.reelPinDrafts` (`js/pins.js`), shared by the desktop player (`RR.MainScreen`) and the phone
+"Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.placeReelDraft` so both layouts follow.
 
 ## Other things that break easily
 

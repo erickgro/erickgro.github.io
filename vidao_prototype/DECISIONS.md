@@ -75,7 +75,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - A "Ver en Imprimibles" toast action was considered and **deliberately not built** (the client can find it in the library). If someone asks for it later, remind them of this reasoning first.
 - The download button (desktop: top-right of the dark stage; phone: top bar) is available in every state, approved or not.
 
-## 8. Pins (points marked on a design or a reel frame) — v3.138 (step 1, Diseño) and v3.139 (step 2, Reels on desktop, v3.142 (step 3a, designs on phones and iPad)
+## 8. Pins (points marked on a design or a reel frame) — v3.138 (step 1, Diseño), v3.139 (step 2, Reels on desktop), v3.142 (step 3a, designs on phones and iPad) and v3.143 (step 3b, reels on phones and iPad)
 
 The client can mark a point on a design while asking for changes. An admin app (not built yet) will receive these marks and must show them
 on **exactly** the same spot on another screen, window size or copy of the file. Code: `js/pins.js` (shared base), `js/screens/design.js` (UI).
@@ -93,15 +93,15 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - The point not sent yet is UI state (one per design, kept per design like the text draft); it is not saved in progress.
 - **Marking a point is never a decision** (§1): placing it changes nothing in the store, so no red dot or count can move. Sending a change with a pin
   counts exactly like sending any change.
-- **Phones (< 900px)**: see "Phones and iPad, step 3a" below (designs). Reels on phones stay read-only until step 3b.
+- **Phones (< 900px)**: see "Phones and iPad, step 3a" (designs) and "step 3b" (reels) below.
 - Hand-off: `RR.exportPins()` in the console returns the JSON the admin app would receive.
 - **Deleting the highlighted change** lets go of the highlight (v3.139 fix): `RR.usePinFocus(alive)` drops a number that no longer exists, so
   nothing stays dimmed.
 
 ### Reels (v3.139, step 2: desktop)
 - **Where it lives**: Reels › Semana, desktop. The video is `Player` (`js/screens/main.js`), the panel is `RR.ChangesScreen` (`js/screens/changes.js`);
-  they only share `videoRef`, so the point not sent yet lives in `RR.MainScreen` (one per reel, `RR.reelPinDrafts`, kept like `RR.panelDrafts`).
-  Placing it changes nothing in the store (§1).
+  they only share `videoRef`. The point not sent yet is one per reel in `RR.reelPinDrafts` (`js/pins.js`, shared with the phone, see step 3b);
+  `RR.MainScreen` reads it with `RR.useReelPinDrafts`. Placing it changes nothing in the store (§1).
 - **Click = pin + pause** while the panel takes changes (same rules that show an editable `ChangesScreen`: week not sent, reel not "se rehará",
   not approved without changes): a click on the picture pauses the reel and marks a point on that frame (green, next number); another click moves
   it (same number) and takes the new moment; Esc or the ✕ of "Punto N" removes it. Crosshair over the picture, plain arrow on the empty bands
@@ -120,8 +120,7 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **When a pin shows**: a sent pin only within **±0.5 s** of its `t` (`RR.pinNear`), playing or paused; the point not sent yet always.
   Cards with a pin show its number; hover or click highlights its pin and dims the others; the click also jumps the reel to `t` and pauses it.
   Clicking a sent pin brings its card into view.
-- **Phones (< 900 px)**: read-only. "Pedir cambios" shows the sent pins on its (object-cover) video near their moment, cards carry their number
-  (tapping a card also shows its moment). Tapping the video keeps its old behaviour. Creating pins on phones is step 3.
+- **Phones (< 900 px)**: see "Phones and iPad, step 3b" below.
 - **Samsung canvas mode**: the pin is measured on the `<canvas>` copy with the video's size (see `AGENTS.md`); the workaround is unchanged.
 - `RR.exportPins()` also lists reel changes with a pin (`kind: 'reel'`, reel key and title, date, text, tags, the whole pin).
 
@@ -142,3 +141,28 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **iPad (≥ 900 px)**: the desktop layout works with the finger: a tap (moving less than 8 px) places / moves the point, a drag pans when
   zoomed, zoom stays on the +/− button. The stage hint says "Toca…" instead of "Haz clic…" on touch screens.
 - Marking a point is still never a decision (§1).
+
+### Phones and iPad, step 3b (v3.143: reels)
+- **Phone (< 900 px)**: the same **"Marcar punto"** button as designs, on the top-right corner of the player in the reel's "Pedir cambios /
+  Ver cambios" (`RR.ChangesScreen` without `panel`), never on the main screen (Semana), and only when the reel takes changes
+  (`RR.reelTakesPins`: week not sent, reel not "se rehará", not approved without changes; the same rule as a desktop click).
+- **Marking mode**: the reel pauses, the keyboard closes, the comments, the open library, the chips and the composer hide (kept mounted:
+  the list keeps its scroll, the text box its draft); the video takes all the height and width with **object-contain** (the whole frame,
+  no crop; the Samsung `<canvas>` copy too). The **scrubber and play / pause stay**, to choose the frame; a tap while playing pauses first.
+  One tap on the picture places the point on the frame on screen (or moves it, same number) and ends the mode; a tap on the empty bands
+  does nothing and the mode stays on. Cancel: "Cancelar", the ✕ or Back. Outside the mode a tap on the video still plays / pauses.
+  Back to the normal layout (object-cover), pins don't move; a point in the part that cover crops (e.g. a square reel) is hidden there, as it should.
+- **Play on the phone**: "Pedir cambios" has no icon over the video any more (nothing covers the frame); play / pause is a button at the
+  start of the controls row (and tapping the video). The main phone screen keeps its icon (the cue for the first tap, no autoplay).
+- **Keyboard**: the placing tap calls `RR.primeKeyboard()` synchronously, then `RR.takeKeyboard` once the normal layout is back
+  (`markKeep` / `holdKeyboard` are off while marking: the keyboard is closed then). iPad: `pick` in `Player` primes it too.
+- **Snapshot**: as on desktop (`RR.seekAndSnap`: seek to the rounded `t`, wait for `seeked`, `RR.videoSnapshot` from the `<video>`, hidden or not).
+- **Draft**: one per reel in `RR.reelPinDrafts` (`js/pins.js`: `RR.setReelPinDraft`, `RR.useReelPinDrafts`, `RR.placeReelDraft`), shared by both
+  layouts, so it survives closing "Pedir cambios" and turning an iPad. Not saved in progress (a reload drops it, like the text draft).
+- **Back to a reel with a point not sent yet**: the reel shows that frame (`t`), paused, on desktop (`Player` `holdAt`, no autoplay) and
+  in the phone's "Pedir cambios".
+- **Storage quota**: if saving fails, `save()` (`js/store.js`) saves again without the snapshots not stored yet (then without any) and warns
+  in the console; the change is never lost. The snapshot stays in memory and is saved later if there is room.
+- **iPad (≥ 900 px)**: the desktop layout with the finger: a tap places / moves the point and opens the keyboard; the hint says "Toca…".
+  The size of the reel in that layout (list + panel leave it small, the keyboard shrinks the app) is step 3c.
+

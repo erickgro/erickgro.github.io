@@ -103,18 +103,28 @@
     const p = RR.pendingDraft;
     return p && p.key === key && p.active ? p : null;
   };
-  /* pins (js/pins.js). Desktop panel: pin = the point not sent yet (lives in RR.MainScreen, placed on the player), sent
-     with the change; onPin(null) removes it (chip ✕, "Salir sin enviar"), onPin(pin) puts it back after "Deshacer"; pinTick changes when
-     a point was just placed (cursor to the text box); pinFocus = the highlight shared with the player. The phone keeps its own focus and
-     shows the sent pins read-only on its video. Cards of changes with a pin show its number; hovering one highlights its pin, clicking it
-     also jumps the reel to the pin's moment and pauses it. */
+  /* pins (js/pins.js). The point not sent yet is one per reel, in RR.reelPinDrafts (shared by both layouts). Desktop panel: pin
+     comes from RR.MainScreen (placed on the player); onPin(null) removes it (chip ✕, "Salir sin enviar"), onPin(pin) puts it back
+     after "Deshacer"; pinTick changes when a point was just placed (cursor to the text box); pinFocus = the highlight shared with
+     the player. Phone: this screen reads and writes the draft itself and places it with "Marcar punto" (see marking below).
+     Cards of changes with a pin show its number; hovering one highlights its pin, clicking it also jumps the reel to the pin's
+     moment and pauses it. */
   RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null, headerAction = null,
-    pin = null, onPin = null, pinFocus = null, pinTick = 0 }) {
+    pin: panelPin = null, onPin: panelOnPin = null, pinFocus = null, pinTick = 0 }) {
     const readOnly = video.locked;
     const comments = video.comments;
     const key = video.key;
     const ownFocus = RR.usePinFocus(comments.filter((c) => c.pin).map((c) => c.pin.n));
     const pf = pinFocus || ownFocus;
+    const drafts = RR.useReelPinDrafts();
+    const takesPins = !panel && RR.reelTakesPins(video);   // phone: "Marcar punto" only where desktop would take a click
+    const ownPin = takesPins && drafts[key] ? drafts[key].pin : null;
+    const pin = panel ? panelPin : ownPin;
+    const onPin = panel ? panelOnPin
+      : (p) => RR.setReelPinDraft(key, p ? { tok: 0, pin: { ...p, n: RR.nextPinN(video) } } : null);
+    // opening on a reel with a point not sent yet: show that frame, paused (only read on arrival)
+    const startAt = useRef(!panel && ownPin ? ownPin.t : startTime).current;
+    const [marking, setMarking] = useState(false);   // phone "Marcar punto" mode (see startMark)
 
     /* ----- Zone 1 player state ----- */
     const ownRef = useRef(null);
@@ -124,7 +134,7 @@
     const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
     const [videoSrc] = useState(() => RR.videoCache.src(video.media.file));   // downloaded copy if the main screen already has it
     const [playing, setPlaying] = useState(false);
-    const [t, setT] = useState(panel ? 0 : startTime);
+    const [t, setT] = useState(panel ? 0 : startAt);
     const [dur, setDur] = useState(0);
     const musicPreview = useRef(false);
 
@@ -382,8 +392,8 @@
     // Put the comments list back exactly where the user left it after the keyboard closes
     useLayoutEffect(() => {
       const sc = scrollRef.current;
-      if (sc && !hideWorkspace && !libVisible && !scriptEdit) sc.scrollTop = savedScroll.current;
-    }, [hideWorkspace]);
+      if (sc && !hideWorkspace && !libVisible && !scriptEdit && !marking) sc.scrollTop = savedScroll.current;
+    }, [hideWorkspace, marking]);
     // a pin was clicked on the reel: bring its card into view and flash it
     useEffect(() => {
       if (!pf.jump || !scrollRef.current) return;
@@ -439,6 +449,37 @@
       setTimeout(() => { keepKb.current = false; }, 400);
     };
     const holdKeyboard = (e) => { if (kbOpen) { e.preventDefault(); markKeep(); } };  // mouse-down: don't move focus
+    /* "Marcar punto" (phone). The reel pauses, the keyboard closes and the comments, the open library and the composer hide, so the
+       video has a predictable size (all the height, object-contain: the whole frame, no crop) while the person aims. The scrubber
+       and play / pause stay, to choose the frame. One tap on the picture places the point on the frame on screen (or moves it, same
+       number) and ends the mode; a tap on the empty bands does nothing and the mode stays on. Cancel: "Cancelar", the ✕ or Back. */
+    const [markTick, setMarkTick] = useState(0);   // +1 = a point was just placed: the text box takes the keyboard
+    const startMark = () => {
+      if (inputRef.current) inputRef.current.blur();
+      setKbOpen(false); setLibCat(null); setMenu(null); pf.clear();
+      if (RR.audio.current) RR.audio.stop();
+      const v = vRef.current; if (v && !v.paused) v.pause();
+      setMarking(true);
+    };
+    const shownVideo = () => (useCanvas ? vBoxRef.current && vBoxRef.current.querySelector('canvas') : vRef.current);
+    const videoSize = () => { const v = vRef.current; return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null; };
+    const markAt = (e) => {
+      const el = shownVideo(); const nat = videoSize(); const v = vRef.current;
+      const map = el && nat ? RR.mediaMap(el, nat) : null;
+      const at = map && map.toMedia(e.clientX, e.clientY);
+      if (!at) return;
+      RR.primeKeyboard();   // iPhone: must run inside the tap, before any state change, seek or timer (see js/ui.js)
+      if (!v.paused) v.pause();   // playing while aiming: the tap pauses first, then marks the frame on screen
+      const tt = Math.round(v.currentTime * 1000) / 1000;
+      const tok = RR.placeReelDraft(video, { x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
+      RR.seekAndSnap(v, tt, (snap) => RR.snapReelDraft(key, tok, snap));
+      setT(tt);
+      setMarking(false);
+      setMarkTick((k) => k + 1);
+    };
+    // runs once the normal layout is back, so the text box is on screen again
+    useEffect(() => { if (markTick) RR.takeKeyboard(inputRef.current); }, [markTick]);
+    RR.useBack(marking, () => setMarking(false));
     // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
     // clicking a card with a pin: the reel jumps to the pin's exact moment and stays paused there
@@ -839,43 +880,50 @@
        - small player (130–160px): when there are comments or a library / script editor is open
        - flexible: takes ALL the space that is left (above the chips and the composer) when there are no
          comments, and while the keyboard is open. It shrinks as the composer grows, but it never disappears.
-       - The play button always keeps its full size (44px).
        - While the keyboard is open, the comments become a round button at the bottom-left of the player,
          just above the timeline.
-       No play/pause button in the controls row: tap the video. */
-    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', flexZone ? 'min-h-0 flex-1' : 'shrink-0')}
-      style=${flexZone && !hideWorkspace ? { minHeight: MIN_ZONE1 } : null}>
-      <button type="button" onClick=${tryClose} aria-label=${libCat || scriptEdit ? 'Volver' : 'Cerrar'}
+       - "Marcar punto" mode: all the height and width, object-contain (the whole frame), the rest of the screen hidden.
+       Play / pause: tapping the video or the button in the controls row (no icon over the video, so nothing covers the frame). */
+    const fz = flexZone || marking;
+    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', fz ? 'min-h-0 flex-1' : 'shrink-0')}
+      style=${fz && !hideWorkspace && !marking ? { minHeight: MIN_ZONE1 } : null}>
+      <button type="button" onClick=${marking ? () => setMarking(false) : tryClose} aria-label=${marking ? 'Cancelar' : libCat || scriptEdit ? 'Volver' : 'Cerrar'}
         class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10">
-        <${Icon} name=${libCat || scriptEdit ? 'arrow-left' : 'xmark'} class="text-[18px]" />
+        <${Icon} name=${!marking && (libCat || scriptEdit) ? 'arrow-left' : 'xmark'} class="text-[18px]" />
       </button>
-      <div class=${cx('relative flex', flexZone ? cx('min-h-0 flex-1 items-center justify-center px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
-        <div ref=${vBoxRef} onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep}
-          class=${cx('relative shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface aspect-[9/16]', flexZone ? 'h-full max-w-full' : 'mt-2')}
-          style=${flexZone ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
+      ${takesPins && !marking && !scriptEdit && html`<button type="button" onClick=${startMark}
+        class="rr-mark-btn absolute right-2 top-2 z-10 inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium text-white">
+        <${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinMark}</button>`}
+      <div class=${cx('relative flex', fz ? cx('min-h-0 flex-1 items-center justify-center', marking ? 'rr-cs-stage' : 'px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
+        <div ref=${vBoxRef} onClick=${marking ? markAt : togglePlay} onMouseDown=${marking ? undefined : holdKeyboard} onTouchStart=${marking ? undefined : markKeep}
+          class=${cx('relative shrink-0 overflow-hidden rounded-lg', marking ? 'rr-cs-aim h-full w-full' : cx('cursor-pointer bg-surface aspect-[9/16]', fz ? 'h-full max-w-full' : 'mt-2'))}
+          style=${fz ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
           <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
-            class=${cx('h-full w-full object-cover', useCanvas && 'rr-video-hidden')}
-            onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startTime) e.target.currentTime = startTime; }}
+            class=${cx('h-full w-full', marking ? 'object-contain' : 'object-cover', useCanvas && 'rr-video-hidden')}
+            onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startAt) e.target.currentTime = startAt; }}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); }}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
-          ${/* canvas copy of the reel in Samsung Internet (see the note in js/ui.js) */''}
-          ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit="cover" onFallback=${() => setUseCanvas(false)} />`}
+          ${/* canvas copy of the reel in Samsung Internet (see the note in js/ui.js); it follows the video's object-fit */''}
+          ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit=${marking ? 'contain' : 'cover'} onFallback=${() => setUseCanvas(false)} />`}
         </div>
-        ${!playing && html`<button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label="Reproducir"
-          style=${{ top: flexZone ? '50%' : 'calc(50% + 4px)' }}
-          class="absolute left-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white"><${Icon} name="play" class="ml-0.5" /></button>`}
-        ${/* phone: sent pins, read-only, on their spot of the (object-cover) video, within ±0.5 s of their moment. In canvas mode
-             the <canvas> copy is what is seen, measured with the VIDEO's size. Tapping the video still only plays / pauses. */''}
-        <${RR.PinLayer} pins=${comments.filter((c) => c.pin && RR.pinNear(c.pin, t)).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }))}
-          focusN=${pf.on} clipRef=${vBoxRef}
-          getMedia=${() => (useCanvas ? vBoxRef.current && vBoxRef.current.querySelector('canvas') : vRef.current)}
-          getNatural=${() => { const v = vRef.current; return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null; }} />
+        ${/* sent pins on their spot of the video, within ±0.5 s of their moment, and the point not sent yet always. In canvas mode
+             the <canvas> copy is what is seen, measured with the VIDEO's size. A pin whose tip is cropped by object-cover is hidden. */''}
+        <${RR.PinLayer} pins=${[...comments.filter((c) => c.pin && RR.pinNear(c.pin, t)).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' })),
+          ...(ownPin ? [{ key: 'new', n: ownPin.n, x: ownPin.x, y: ownPin.y, state: 'new' }] : [])]}
+          focusN=${pf.on} clipRef=${vBoxRef} getMedia=${shownVideo} getNatural=${videoSize} />
       </div>
-      <div class=${cx('flex shrink-0 items-center gap-2 px-4', hideWorkspace ? 'h-9' : 'h-11')}>
+      <div class=${cx('flex shrink-0 items-center gap-2 pl-1 pr-4', hideWorkspace ? 'h-9' : 'h-11')}>
+        <button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label=${playing ? 'Pausar' : 'Reproducir'}
+          class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"><${Icon} name=${playing ? 'pause' : 'play'} /></button>
         <span onClick=${tapDebug} class="w-9 shrink-0 font-mono text-[12px] text-white">${RR.formatTime(t)}</span>
         <div class="min-w-0 flex-1">${scrubber}</div>
         <span class="w-9 shrink-0 text-right font-mono text-[12px] text-white/45">${RR.formatTime(dur)}</span>
       </div>
+    </div>`;
+    const markBar = marking && html`<div class="relative z-[5] flex shrink-0 items-center gap-3 rounded-t-2xl bg-surface px-4 py-3">
+      <${Icon} name="location-dot" class="rr-tag-accent" />
+      <p class="min-w-0 flex-1 text-[15px]">${RR.REEL_PIN_WORDS.hintTouch}</p>
+      <${Button} variant="secondary" onClick=${() => setMarking(false)}>Cancelar<//>
     </div>`;
 
     /* Zone 3 — element chips
@@ -1216,8 +1264,11 @@
       </aside>`;
     }
 
-    return html`<div ref=${rootRef} style=${{ paddingTop: padTop }} class="absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
+    return html`<div ref=${rootRef} style=${{ paddingTop: padTop }} class=${cx('absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up', marking && 'is-marking')}>
       ${zone1}
+      ${markBar}
+      ${/* hidden (not unmounted) while marking, so the list keeps its scroll and the text box its draft and size */''}
+      <div class="rr-cs-part">
       ${chipsAbove}
       <div ref=${scrollRef} onScroll=${(e) => { if (!hideWorkspace && !libVisible && !scriptEdit) savedScroll.current = e.target.scrollTop; }}
         class=${cx('relative flex min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain',
@@ -1226,6 +1277,7 @@
           (libVisible || scriptEdit) ? 'flex-1' : (hideWorkspace || fillMode) ? 'shrink-0' : 'shrink')}>${middle}</div>
       ${chipsBelow}
       ${zone4}
+      </div>
 
       ${debug && html`<pre class="pointer-events-none absolute bottom-[215px] left-1 z-[60] whitespace-pre-wrap rounded bg-black/80 p-1.5 font-mono text-[10px] leading-snug text-green-400">${dbg}</pre>`}
       ${menu && html`<div class="absolute inset-0 z-10" onClick=${() => setMenu(null)}></div>`}

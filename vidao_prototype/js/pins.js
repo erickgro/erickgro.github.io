@@ -18,6 +18,7 @@
    - RR.PinLayer            draws pins over any <img> / <video> / <canvas> and keeps them glued to their point
    - RR.Pin / RR.PinChip / RR.PinBadge   the visuals (drop on the picture, "Punto N" chip in the text box, number on a card)
    - RR.usePinFocus()       which pin is highlighted (hover / click on a card or a pin)
+   - RR.reelPinDrafts …     the reel point not sent yet, shared by the desktop player and the phone "Pedir cambios"
    - RR.exportPins()        console helper: the JSON the admin app would receive
    The pin number rule (stable, never reused) lives in js/store.js (RR.nextPinN), next to the reducer that applies it.
    ===================================================================== */
@@ -138,6 +139,54 @@
       return c.toDataURL('image/jpeg', quality);
     } catch (e) { return null; }
   };
+
+  /* Pause, seek to exactly `t` (already rounded: the stored instant) and, once that frame is ready ('seeked'), call
+     done(RR.videoSnapshot(video)). The timer is a safety net (it still grabs whatever is shown). Works on the hidden
+     <video> of the Samsung canvas mode too, and does not depend on object-fit. */
+  RR.seekAndSnap = (video, t, done) => {
+    if (!video.paused) video.pause();
+    let over = false;
+    const grab = () => { if (over) return; over = true; video.removeEventListener('seeked', grab); done(RR.videoSnapshot(video)); };
+    video.addEventListener('seeked', grab);
+    video.currentTime = t;
+    setTimeout(grab, 800);
+  };
+
+  /* ---------- The reel point not sent yet (one per reel) ----------
+     Shared by the desktop player (RR.MainScreen, js/screens/main.js) and the phone "Pedir cambios" (RR.ChangesScreen), so it
+     survives closing "Pedir cambios" and turning an iPad between layouts. Key = reel key (weekId-day); value = { tok, pin }
+     (tok matches the snapshot to the placement it belongs to). UI state only: never saved in progress, and placing it changes
+     nothing in the store (DECISIONS.md §1, §8). */
+  RR.reelPinDrafts = {};
+  RR.setReelPinDraft = (key, fn) => {
+    const old = RR.reelPinDrafts[key] || null;
+    const val = typeof fn === 'function' ? fn(old) : fn;
+    if (val === old) return;
+    const next = { ...RR.reelPinDrafts };
+    if (val) next[key] = val; else delete next[key];
+    RR.reelPinDrafts = next;
+    window.dispatchEvent(new Event('rr-reel-pins'));
+  };
+  RR.useReelPinDrafts = () => {
+    const [, bump] = useState(0);
+    useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-reel-pins', h); return () => window.removeEventListener('rr-reel-pins', h); }, []);
+    return RR.reelPinDrafts;
+  };
+  /* Places (or moves: same number, same createdAt) the reel's point not sent yet; returns the token for its snapshot.
+     at = { x, y, t, w, h }: file coordinates, the rounded instant and the video's size. */
+  RR.placeReelDraft = (video, at) => {
+    const key = video.key; const media = video.media;
+    const tok = Date.now() + Math.random();
+    RR.setReelPinDraft(key, (old) => ({ tok, pin: RR.makePin({
+      n: old ? old.pin.n : RR.nextPinN(video), x: at.x, y: at.y, t: at.t, fps: media.fps, createdAt: old && old.pin.createdAt,
+      media: { id: key, src: media.file, w: at.w, h: at.h } }) }));
+    return tok;
+  };
+  RR.snapReelDraft = (key, tok, snapshot) => RR.setReelPinDraft(key, (old) => (old && old.tok === tok ? { ...old, pin: { ...old.pin, snapshot } } : old));
+  /* can a point be marked on this reel? The same rules that make "Pedir cambios" editable: week not sent, reel not
+     "se rehará", not approved without changes. */
+  RR.reelTakesPins = (video) => !!video.key && !video.locked && video.status !== 'discarded'
+    && !(video.status === 'approved' && video.comments.length === 0);
 
   /* is a sent video pin on screen at time `now`? Only within ±0.5 s of its instant (playing or paused). */
   RR.PIN_WINDOW = 0.5;
