@@ -3,7 +3,7 @@ Eres el implementador del **Paso 3a** del milestone "Pines" del prototipo "Revis
 ## Lee primero (en este orden, solo lo necesario)
 1. `drafts/pines-milestone.md`. Sigue sus **Reglas de economía** al pie de la letra: los archivos de `js/screens/`, `css/theme.css` y `js/data.js` tienen líneas enormes. Ubica con `grep -n` y lee rangos con `sed -n 'A,Bp' archivo | cut -c1-240`. Nunca los leas completos.
 2. `AGENTS.md` (los tres workarounds; sobre todo `RR.primeKeyboard` / `RR.takeKeyboard`, y lee su nota en `js/ui.js`) y `DECISIONS.md` §1 y §8.
-3. En `js/screens/design.js`: `DesignChanges` (vista "Pedir cambios" del teléfono, cerca de la línea 554–780), `DesignReview` (cerca de 285–515: cómo coloca el pin el escritorio con `pick`, `newPins` / `RR.designPinDrafts` y `pinTick`) y `SwipeImage` (cerca de 43). En `js/pins.js`: `RR.mediaMap`, `RR.makePin`, `RR.PinLayer` y `RR.PinChip`.
+3. En `js/screens/design.js` (ubica cada función con `grep -n 'function NOMBRE'`, porque los números de línea cambian): `DesignChanges` (vista "Pedir cambios" del teléfono), `DesignReview` (cómo coloca el pin el escritorio con `pick`, `newPins` / `RR.designPinDrafts` y `pinTick`) y `SwipeImage`. En `js/pins.js`: `RR.mediaMap`, `RR.makePin`, `RR.PinLayer` y `RR.PinChip`.
 
 ## Objetivo
 El cliente puede **crear** un pin en un **diseño** desde el teléfono (< 900 px) y desde el iPad (≥ 900 px, con el dedo). Las reglas de datos son las mismas que en escritorio:
@@ -48,8 +48,8 @@ El cliente puede **crear** un pin en un **diseño** desde el teléfono (< 900 px
 - Cambiar el comportamiento de escritorio con ratón.
 
 ## Reglas del proyecto
-- `RR.VERSION` en `js/data.js` pasa de `v3.139` a **`v3.140`**.
-- Los comentarios llevan `NEW (v3.140)` / `CHANGED (v3.140)` y explican el porqué.
+- `RR.VERSION` en `js/data.js` pasa de `v3.141` a **`v3.142`**. No hay archivo de change log: no lo crees ni agregues historia junto a `RR.VERSION` ni en `README.md` (AGENTS.md, "Other things that break easily").
+- Los comentarios siguen la sección **"Comments" de `AGENTS.md`**: describen el estado actual y el porqué, sin etiquetas `NEW` / `CHANGED (vX.Y)` ni notas de historia. Si cambias código comentado, reescribe su comentario en lugar de apilar otro encima.
 - Los estilos nuevos van en `css/theme.css`. `css/tailwind.css` está precompilado: una clase que no está ahí no hace nada.
 - Reutiliza los componentes de `js/ui.js` y `js/pins.js`.
 - Actualiza `DECISIONS.md` §8 con un apartado "Phones and iPad, step 3a" (en inglés, como el resto del archivo). Actualiza `AGENTS.md` solo si cambia algo que otro deba saber.
@@ -86,6 +86,6 @@ Al final del reporte, deja una lista corta (≤ 8 puntos) para iPhone Safari, un
 - al girar el iPad, el pin conserva su lugar.
 
 ## Reporte
-Escríbelo en `drafts/pines-reporte-paso-3a.md`, con **≤ 60 líneas** y estas secciones: Qué se hizo · Archivos · Decisiones/desviaciones · Verificación · No comprobado · Pruebas para teléfonos reales · Preguntas para el Paso 3b.
+Escríbelo en `drafts/pines-reporte-paso-3a.md`, con **≤ 60 líneas** y estas secciones: Qué se hizo · Archivos · Decisiones/desviaciones · Verificación · No comprobado · Pruebas para teléfonos reales · Preguntas para el Paso 3b. Al final, propón un mensaje de commit de una línea con el formato `v. 3.142: …` (el mensaje del commit es el único registro de cambios).
 
 No hagas commits.

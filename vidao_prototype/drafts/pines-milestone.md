@@ -35,13 +35,18 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 |---|---|---|
 | 1 | Base + pines en Diseño (escritorio), lectura en teléfono, exportar | **Hecho y verificado** (v3.138) |
 | 2 | Pines en Reels (escritorio): t, frame, snapshot, #canvas, Espacio | **Hecho y verificado** (v3.139) |
-| 3a | Crear pines en **Diseño** en móvil e iPad | **Siguiente**: prompt en `drafts/pines-prompt-paso-3a.md` (v3.140) |
-| 3b | Crear pines en **Reels** en móvil e iPad | Pendiente |
+| 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
+| 3b | Crear pines en **Reels** en móvil e iPad + medio más grande en pantallas medianas | **Siguiente**: prompt en `drafts/pines-prompt-paso-3b.md` (v3.143) |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
 Reportes de cada paso: `drafts/pines-reporte-paso-N.md`.
+
+Entre pasos (fuera del milestone): `ad2f5f4` (v3.140) limpió los comentarios de todo el prototipo sin tocar código, y `6fb350a`
+(v3.141) quitó `CHANGELOG.md`. Reglas nuevas en `AGENTS.md`: comentarios sin etiquetas `NEW` / `CHANGED (vX.Y)` ni historia
+(sección "Comments"); por iteración solo se sube `RR.VERSION` y el mensaje del commit (`v. 3.14N: …`) es el registro.
+Los números de línea de los archivos cambiaron: ubicar siempre con `grep -n`.
 
 ## Verificación del Paso 2 (orquestador, 2026-12-15) · aprobado
 Banco `drafts/pines-check.js` (creado aquí), clics reales y servidor del usuario. Todo con maxPx 0 y el mismo píxel:
@@ -52,6 +57,26 @@ Un pin sin enviar no cambia los contadores ni el progreso guardado (al enviar, r
 sigue bien (pin sin `t`). Consola sin errores. localStorage restaurado idéntico.
 Notas para el 3b (no bloquean): `save()` en `js/store.js` ignora en silencio un error de cuota, así que la propuesta 7 debe detectarlo ahí;
 `ADD_COMMENT` con pin no respeta `createdAt` (hoy da igual, porque "Deshacer" devuelve el pin como borrador).
+
+## Verificación del Paso 3a (orquestador, 2026-12-15) · aprobado
+Con clics reales a 390×844 (emulación táctil): "Marcar punto" solo en "Pedir cambios" (no en la vista principal). Al marcar, la imagen
+pasa de 278 a 366 px y se ocultan la lista y el cuadro de texto. Una franja vacía no hace nada; el toque coloca el pin
+(x 0,3005 / y 0,601, igual al cálculo independiente), vuelve el layout normal y el foco pasa al campo. `maxPx 0` en las dos vistas y con
+la altura reducida. Se probaron: mover (mismo número), Cancelar, cerrar y reabrir (el chip sigue), enviar (pin n.º 1; "Por aprobar" de
+Diseño baja de 3 a 2), el siguiente pin es n.º 2 y "Quitar punto". Los contadores no cambian con un pin sin enviar. Al pasar de 390 a 1024 px
+se ve el mismo píxel del archivo. iPad con un toque simulado: coloca el pin y lleva el foco al campo. Escritorio a 1440 px: clic, Esc y
+`maxPx 0`. Consola sin errores. localStorage restaurado idéntico.
+Observaciones:
+- A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el 3b (decisión 9).
+- Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
+- Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Decisiones confirmadas para el Paso 3b (usuario, 2026-12-15)
+- (a) El mismo botón "Marcar punto": pausa el video y lo muestra completo (`contain`) en la vista fija.
+- (b) En el modo marcar siguen visibles la barra de tiempo y reproducir/pausar, para elegir el fotograma. Se ocultan los comentarios,
+  la librería y el cuadro de texto.
+- (c) El snapshot se toma al colocar el pin, igual que en escritorio.
+- Además, el 3b agranda el medio entre 900 y ~1200 px de ancho (iPad): oculta o estrecha la lista lateral en Diseño y en Reels.
 
 ## Decisiones confirmadas para el Paso 3 (usuario, 2026-12-15)
 Se aceptaron las 8 propuestas del orquestador anterior:

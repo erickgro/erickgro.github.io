@@ -75,7 +75,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - A "Ver en Imprimibles" toast action was considered and **deliberately not built** (the client can find it in the library). If someone asks for it later, remind them of this reasoning first.
 - The download button (desktop: top-right of the dark stage; phone: top bar) is available in every state, approved or not.
 
-## 8. Pins (points marked on a design or a reel frame) — v3.138 (step 1, Diseño) and v3.139 (step 2, Reels on desktop)
+## 8. Pins (points marked on a design or a reel frame) — v3.138 (step 1, Diseño) and v3.139 (step 2, Reels on desktop, v3.142 (step 3a, designs on phones and iPad)
 
 The client can mark a point on a design while asking for changes. An admin app (not built yet) will receive these marks and must show them
 on **exactly** the same spot on another screen, window size or copy of the file. Code: `js/pins.js` (shared base), `js/screens/design.js` (UI).
@@ -93,7 +93,7 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - The point not sent yet is UI state (one per design, kept per design like the text draft); it is not saved in progress.
 - **Marking a point is never a decision** (§1): placing it changes nothing in the store, so no red dot or count can move. Sending a change with a pin
   counts exactly like sending any change.
-- **Phones (< 900px)**: read-only in step 1 (sent pins show on the image of "Pedir cambios" and cards show their number; tapping the design keeps its old behaviour).
+- **Phones (< 900px)**: see "Phones and iPad, step 3a" below (designs). Reels on phones stay read-only until step 3b.
 - Hand-off: `RR.exportPins()` in the console returns the JSON the admin app would receive.
 - **Deleting the highlighted change** lets go of the highlight (v3.139 fix): `RR.usePinFocus(alive)` drops a number that no longer exists, so
   nothing stays dimmed.
@@ -124,3 +124,21 @@ on **exactly** the same spot on another screen, window size or copy of the file.
   (tapping a card also shows its moment). Tapping the video keeps its old behaviour. Creating pins on phones is step 3.
 - **Samsung canvas mode**: the pin is measured on the `<canvas>` copy with the video's size (see `AGENTS.md`); the workaround is unchanged.
 - `RR.exportPins()` also lists reel changes with a pin (`kind: 'reel'`, reel key and title, date, text, tags, the whole pin).
+
+### Phones and iPad, step 3a (v3.142: designs)
+- **Phone (< 900 px)**: a **"Marcar punto"** button (not a long press: it is discoverable and never clashes with scrolling, the
+  magnifier or the selection menu). It only exists in the design's "Pedir cambios / Ver cambios" (`DesignChanges`), never in the
+  gallery, `DesignDetail` or `ReviewBar`, and only when the design accepts changes (same `editable` rule as desktop).
+- **Marking mode**: the keyboard closes (`blur`), the list and the composer hide and a bar says "Toca el diseño para marcar un punto"
+  with "Cancelar"; the image takes all the height and almost all the width (object-contain, no zoom, no scroll), so its size does not
+  depend on the keyboard or the list. One tap on the design places the point (or moves it, same number) and ends the mode; a tap on the
+  empty bands does nothing and the mode stays on. Cancel: "Cancelar", the ✕ on the image, or Back. Outside the mode a tap on the design
+  only closes the keyboard, as before. Leaving the mode brings the normal layout back; pins don't move (they are in file coordinates).
+- **Keyboard (iPhone workaround, see `AGENTS.md`)**: the placing tap calls `RR.primeKeyboard()` synchronously, before any state change;
+  once the normal layout is back, `RR.takeKeyboard` moves the focus to the text box. Same on iPad (`pick` in `DesignReview`; SwipeImage
+  calls it from pointerup).
+- **Draft**: the point not sent yet lives in `RR.designPinDrafts` (shared with desktop), so it survives closing "Pedir cambios" and
+  turning an iPad between layouts. The "Punto N" chip with ✕ sits above the text box, as on desktop. Sending still needs text.
+- **iPad (≥ 900 px)**: the desktop layout works with the finger: a tap (moving less than 8 px) places / moves the point, a drag pans when
+  zoomed, zoom stays on the +/− button. The stage hint says "Toca…" instead of "Haz clic…" on touch screens.
+- Marking a point is still never a decision (§1).

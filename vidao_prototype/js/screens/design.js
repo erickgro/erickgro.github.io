@@ -319,6 +319,7 @@
       const map = img && RR.mediaMap(img);
       const at = map && map.toMedia(clientX, clientY);
       if (!at) return;
+      RR.primeKeyboard();   // iPad: still inside the tap (SwipeImage calls onPick from pointerup), see js/ui.js
       const old = newPins[d.id];
       setNewPin(d.id, RR.makePin({
         n: old ? old.n : RR.nextPinN(state.designs[d.id]), x: at.x, y: at.y, createdAt: old && old.createdAt,
@@ -457,7 +458,7 @@
             </div>
             ${/* the pins sit on the stage (not inside the clipped picture), so a point at the top edge still shows its whole drop */''}
             <${RR.PinLayer} pins=${layerPins} focusN=${pinFocus.on} getMedia=${stageMedia} clipRef=${clipRef} onPinClick=${pinFocus.jumpTo} />
-            ${editable && !newPin && !zoomed && html`<span class="rr-pin-hint"><${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinHint}</span>`}
+            ${editable && !newPin && !zoomed && html`<span class="rr-pin-hint"><${Icon} name="location-dot" />${RR.isTouch ? RR.DESIGN_WORDS.pinHintTouch : RR.DESIGN_WORDS.pinHint}</span>`}
           </div>
         </div>
         ${/* same rules as the reels' panel; the status and its buttons live here */''}
@@ -564,6 +565,39 @@
     const pf = pinFocus || ownFocus;
     const imgRef = useRef(null);
     const imgBoxRef = useRef(null);
+    /* Phone: the point not sent yet lives here, in RR.designPinDrafts (the same store as desktop), so it survives closing
+       "Pedir cambios" and turning an iPad between layouts. In the desktop panel it comes from DesignReview (pin / onClearPin).
+       Same rule as desktop for when a point can be marked. Placing it changes nothing in the store (DECISIONS §1). */
+    const editable = d.status !== 'discarded' && !(d.status === 'approved' && d.comments.length === 0);
+    const [ownPin, setOwnPinRaw] = useState(() => (!panel && editable && RR.designPinDrafts[d.id]) || null);
+    const setOwnPin = (p) => {
+      const next = { ...RR.designPinDrafts };
+      if (p) next[d.id] = p; else delete next[d.id];
+      RR.designPinDrafts = next;
+      setOwnPinRaw(p);
+    };
+    const curPin = panel ? pin : ownPin;
+    const clearPin = panel ? onClearPin : () => setOwnPin(null);
+    /* "Marcar punto" (phone): the keyboard closes and the list and composer hide, so the image has a predictable size
+       (all the height, object-contain, no zoom) while the person aims. One tap on the design places the point (or moves it,
+       same number) and ends the mode; a tap on the empty bands does nothing and the mode stays on. */
+    const [marking, setMarking] = useState(false);
+    const [markTick, setMarkTick] = useState(0);   // +1 = a point was just placed: the text box takes the keyboard
+    const startMark = () => { if (inputRef.current) inputRef.current.blur(); setMenu(null); pf.clear(); setMarking(true); };
+    const markAt = (e) => {
+      const map = imgRef.current && RR.mediaMap(imgRef.current);
+      const at = map && map.toMedia(e.clientX, e.clientY);
+      if (!at) return;
+      RR.primeKeyboard();   // iPhone: must run inside the tap, before any state change (see js/ui.js)
+      setOwnPin(RR.makePin({
+        n: ownPin ? ownPin.n : RR.nextPinN(d), x: at.x, y: at.y, createdAt: ownPin && ownPin.createdAt,
+        media: { id: d.id, src: d.img, w: map.natural.w, h: map.natural.h },
+      }));
+      setMarking(false);
+      setMarkTick((t) => t + 1);
+    };
+    // runs once the normal layout is back, so the text box is on screen again
+    useEffect(() => { if (markTick) RR.takeKeyboard(inputRef.current); }, [markTick]);
     // a point was just placed on the design: the cursor goes to the text box (desktop: no keyboard to open)
     useEffect(() => {
       if (!pinTick || !inputRef.current) return;
@@ -593,6 +627,7 @@
       });
     };
     RR.useBack(!panel, tryClose);   // not in the desktop panel
+    RR.useBack(marking, () => setMarking(false));
     const prevCount = useRef(d.comments.length);
     useEffect(() => {
       // A new comment: scroll it into view and give it the same "pop" as in the reels
@@ -606,9 +641,9 @@
     // the point not sent yet (if any) goes with the text; the text is still required
     const send = () => {
       if (!text.trim()) return;
-      dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: text.trim(), pin: pin || undefined });
+      dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: text.trim(), pin: curPin || undefined });
       setText('');
-      if (pin && onClearPin) onClearPin();
+      if (curPin && clearPin) clearPin();
     };
     /* The "⋮" menu is placed with exact screen coordinates (position: fixed), like the reels' menu in
        js/screens/changes.js: inside the scrolling list, the list would cut it off and the composer would cover it.
@@ -737,21 +772,21 @@
       ${overlays}
     </aside>`;
 
-    return html`<div class="rr-dmodal absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up">
+    return html`<div class=${cx('rr-dmodal absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up', marking && 'is-marking')}>
       <div ref=${imgBoxRef} class="relative flex min-h-0 flex-1 flex-col bg-player" style=${{ minHeight: 180 }}>
-        <button type="button" onClick=${tryClose} aria-label="Cerrar"
+        <button type="button" onClick=${marking ? () => setMarking(false) : tryClose} aria-label=${marking ? 'Cancelar' : 'Cerrar'}
           class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10">
           <${Icon} name="xmark" class="text-[18px]" />
         </button>
-        ${/* Tapping the design closes the keyboard, so the image gets its full size back */''}
-        <div class="flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${() => { if (inputRef.current) inputRef.current.blur(); }}>
+        ${/* Tapping the design closes the keyboard, so the image gets its full size back; in "Marcar punto" it places the point */''}
+        <div class="rr-dc-stage flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${marking ? markAt : () => { if (inputRef.current) inputRef.current.blur(); }}>
           <img ref=${imgRef} src=${RR.src(d.img)} alt=${d.name} draggable="false" class="max-h-full max-w-full rounded-lg object-contain" />
         </div>
-        ${/* phone: sent pins are shown read-only on the same spot (no new pins here; tapping the design only closes the keyboard) */''}
-        <${RR.PinLayer} pins=${d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }))}
+        <${RR.PinLayer} pins=${[...d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' })),
+          ...(ownPin ? [{ key: 'new', n: ownPin.n, x: ownPin.x, y: ownPin.y, state: 'new' }] : [])]}
           focusN=${pf.on} getMedia=${() => imgRef.current} clipRef=${imgBoxRef} />
       </div>
-      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="relative flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
+      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="rr-dc-list relative flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
         ${d.comments.length > 0 && html`<div class="px-4 pb-1 pt-4">
           <h2 class="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
             <${RR.CommentCount} n=${d.comments.length} muted=${true} />Tus cambios
@@ -759,12 +794,20 @@
         </div>
         <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${d.comments.map(card)}</div>`}
       </div>
-      <div ref=${composerRef} class="relative z-[5] shrink-0 rounded-t-2xl bg-surface px-4 pb-3 pt-3">
+      ${marking && html`<div class="rr-dc-markbar relative z-[5] flex shrink-0 items-center gap-3 rounded-t-2xl bg-surface px-4 py-3">
+        <${Icon} name="location-dot" class="rr-tag-accent" />
+        <p class="min-w-0 flex-1 text-[15px]">${RR.DESIGN_WORDS.pinHintTouch}</p>
+        <${Button} variant="secondary" onClick=${() => setMarking(false)}>Cancelar<//>
+      </div>`}
+      <div ref=${composerRef} class="rr-dc-composer relative z-[5] shrink-0 rounded-t-2xl bg-surface px-4 pb-3 pt-3">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
-          <textarea ref=${inputRef} rows="1" value=${text} placeholder=${RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
+          ${ownPin && html`<div class="flex gap-1.5 px-3 pt-3"><${RR.PinChip} key=${ownPin.n} n=${ownPin.n} onRemove=${clearPin} /></div>`}
+          <textarea ref=${inputRef} rows="1" value=${text} placeholder=${ownPin ? RR.DESIGN_WORDS.pinPlaceholder : RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
             onChange=${(e) => setText(e.target.value)}
-            class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
-          <div class="flex items-center justify-end px-2 pb-2">
+            class=${cx('block w-full resize-none bg-transparent px-3 pb-1 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted', ownPin ? 'pt-2' : 'pt-3')}></textarea>
+          <div class="flex items-center justify-between gap-2 px-2 pb-2">
+            ${editable ? html`<button type="button" onClick=${startMark}
+              class="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[14px] text-muted hover:text-foreground"><${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinMark}</button>` : html`<span></span>`}
             <button type="button" disabled=${!text.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${send}
               class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>
           </div>

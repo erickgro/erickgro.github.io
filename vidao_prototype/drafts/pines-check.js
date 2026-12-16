@@ -7,9 +7,12 @@
      PC.time(n)       |currentTime − t| del pin n del reel en pantalla, contra 1/fps → { ok, dt, fps, t }
      PC.counts()      contadores rojos + firma del progreso guardado (para comprobar que marcar un punto no cambia nada)
      PC.line(r)       resumen de una línea de cualquiera de los resultados
+     PC.mark()        paso 3a: estado de "Marcar punto" en el teléfono (modo, tamaño de la imagen, lista/composer, botón, chip, foco)
+     PC.tips()        paso 3a: píxel del archivo bajo la punta de cada pin visible (comparar entre layouts)
+     PC.tap(sel,x,y)  paso 3a: toque simulado (pointerType 'touch' + click) en el punto (x, y) del archivo del <img> `sel`
    Cálculo "independiente": no usa RR.mediaMap; toma el rect del elemento que se VE (img / video / canvas), su object-fit y el tamaño
    del archivo (naturalWidth o videoWidth; en modo canvas, el del <video> hermano). Supone sin borde ni padding en el medio.
-   CHANGED (paso 2, v3.139): creado por el orquestador. Cada paso lo amplía (anotar el paso junto a cada función nueva). */
+   Creado por el orquestador en el paso 2 (v3.139). Cada paso lo amplía y anota el paso junto a cada función nueva. */
 (function () {
   const RR = window.RR;
   const BK = 'pines-check-backup';
@@ -121,6 +124,46 @@
       let h = 0; for (let i = 0; i < raw.length; i++) h = (h * 31 + raw.charCodeAt(i)) | 0;
       const dots = [...document.querySelectorAll('[class*="dot"], [class*="badge"]')].filter(visible).length;
       return { reels: RR.reelsPending(st), designs: RR.designsPending(st), dotsVisibles: dots, guardado: raw.length + ':' + h };
+    },
+    // paso 3a: ¿está activo "Marcar punto" en el teléfono? tamaño de la imagen y qué partes se ven
+    mark() {
+      const st = document.querySelector('.rr-dmodal .rr-dc-stage');
+      const m = st && st.closest('.rr-dmodal');
+      if (!m) return { abierto: false };
+      const img = m.querySelector('.rr-dc-stage img');
+      const r = img && img.getBoundingClientRect();
+      return { abierto: true, marcando: m.classList.contains('is-marking'), img: r ? Math.round(r.width) + '×' + Math.round(r.height) : null,
+        lista: visible(m.querySelector('.rr-dc-list')), composer: visible(m.querySelector('.rr-dc-composer')),
+        boton: [...m.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Marcar punto'),
+        chip: (m.querySelector('.rr-pin-chip') || {}).textContent || null, foco: document.activeElement && document.activeElement.tagName };
+    },
+    // paso 3a: píxel del archivo bajo la punta de cada pin visible ({ 'n*': 'fx,fy' }); dos llamadas en layouts distintos deben coincidir
+    tips() {
+      const out = {};
+      document.querySelectorAll('.rr-pin-layer').forEach((layer) => {
+        const m = layer.offsetParent && mediaOf(layer);
+        if (!m || !m.nat.w) return;
+        const g = place(m);
+        layer.querySelectorAll('.rr-pin').forEach((a) => {
+          if (getComputedStyle(a).visibility === 'hidden') return;
+          const r = a.getBoundingClientRect();
+          out[a.dataset.pinN + (a.dataset.pinState === 'new' ? '*' : '')] = Math.floor(((r.left - g.left) / g.w) * m.nat.w) + ',' + Math.floor(((r.top - g.top) / g.h) * m.nat.h);
+        });
+      });
+      return out;
+    },
+    // paso 3a: toque simulado en (fx, fy) del archivo (0–1) del medio visible en `sel`: pointerdown/up con pointerType 'touch' + click.
+    // pointerId 1 (el del ratón en Chrome, siempre activo): con un id inventado, setPointerCapture de SwipeImage lanza un error
+    tap(sel, fx, fy) {
+      const el = typeof sel === 'string' ? document.querySelector(sel) : sel;
+      const g = place({ el, nat: { w: el.naturalWidth, h: el.naturalHeight } });
+      const x = g.left + fx * g.w, y = g.top + fy * g.h;
+      const target = document.elementFromPoint(x, y) || el;
+      const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'touch', isPrimary: true, button: 0 };
+      target.dispatchEvent(new PointerEvent('pointerdown', { ...o, buttons: 1 }));
+      target.dispatchEvent(new PointerEvent('pointerup', { ...o, buttons: 0 }));
+      target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      return { x: Math.round(x), y: Math.round(y), target: target.tagName + '.' + String(target.className).slice(0, 40) };
     },
     line(r) {
       if (!r) return 'sin resultado';
