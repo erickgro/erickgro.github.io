@@ -155,6 +155,10 @@
   };
   /* NEW (v2.1): reels still to review in weeks not yet sent (badge on "Reels" in the menu, dot on Diseño's menu button) */
   RR.reelsPending = (state) => RR.WEEKS.reduce((n, w, i) => n + (state.weeks[w.id].submitted ? 0 : RR.weekStats(state, i).pending.length), 0);
+  /* NEW (v3.138): number of the next pin on a design (CHANGED v3.139: or on a reel, same rule): the highest number ever given on it + 1. Stable: it is stored on the pin and
+     never recomputed, and pinSeq keeps deleted numbers taken (deleting change 3 doesn't make the next one 3 again).
+     Progress saved before v3.138 has no pinSeq and no pins: that is simply 1. */
+  RR.nextPinN = (d) => (d ? Math.max(d.pinSeq || 0, ...(d.comments || []).map((c) => (c.pin && c.pin.n) || 0)) : 0) + 1;
   RR.designsPending = (state) => RR.DESIGN_REVIEW.filter((d) => RR.isPending(RR.getDesign(state, d.id).status)).length;
 
   /* ---------- Actions ---------- */
@@ -177,6 +181,13 @@
         // CHANGED (v1.4): a comment can be put back with its original date (createdAt); it then goes back to its place in the list
         const c = { id: a.id || newId('c'), text: a.text, time: a.time, tags: a.tags, createdAt: a.createdAt || Date.now(), replies: [] };
         return patchVideo(state, a.key, (v) => {
+          /* NEW (v3.139): a reel change may carry a pin (a point on a frame, js/pins.js). Same number rule as a design (RR.nextPinN,
+             pinSeq kept on the reel, a deleted number is never reused). A change with a pin always says its moment ("En 0:04"),
+             because the pin already is an instant. Nothing else changes: sending is the decision, as always (DECISIONS.md §1, §8). */
+          if (a.pin) {
+            const n = RR.nextPinN(v);
+            return { ...v, pinSeq: n, comments: [...v.comments, { ...c, time: Math.floor(a.pin.t || 0), pin: { ...a.pin, n } }] };
+          }
           if (!a.createdAt) return { ...v, comments: [...v.comments, c] };
           const i = v.comments.findIndex((x) => x.createdAt > c.createdAt);
           const list = [...v.comments]; list.splice(i < 0 ? list.length : i, 0, c);
@@ -205,7 +216,16 @@
       case 'D_UNAPPROVE': return patchDesign(state, a.id, (d) => ({ ...d, approved: false }));
       case 'D_DISCARD': return patchDesign(state, a.id, (d) => ({ ...d, discarded: true, redoReason: a.reason || '' }));
       case 'D_RESTORE': return patchDesign(state, a.id, (d) => ({ ...d, discarded: false, redoReason: '' }));
-      case 'D_ADD_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: [...d.comments, { id: newId('c'), text: a.text, createdAt: Date.now(), replies: [] }] }));
+      /* CHANGED (v3.138): a change may carry a pin (a point marked on the design, see js/pins.js). Its number is given HERE, from
+         RR.nextPinN, and the design remembers the highest number ever given (pinSeq) so a deleted change never frees its number.
+         A change without a pin is a "cambio general", exactly as before. Sending is the decision (as always); marking a point
+         before sending changes nothing in the state, so dots and counts can't move because of a pin (DECISIONS.md §1, §8). */
+      case 'D_ADD_COMMENT': return patchDesign(state, a.id, (d) => {
+        const c = { id: newId('c'), text: a.text, createdAt: Date.now(), replies: [] };
+        if (!a.pin) return { ...d, comments: [...d.comments, c] };
+        const n = RR.nextPinN(d);
+        return { ...d, pinSeq: n, comments: [...d.comments, { ...c, pin: { ...a.pin, n } }] };
+      });
       case 'D_UPDATE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId ? { ...c, text: a.text } : c)) }));
       case 'D_DELETE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.filter((c) => c.id !== a.commentId) }));
       // NEW (v2.5): replies on a design change, like the reels' (ADD_REPLY / UPDATE_REPLY / DELETE_REPLY)
@@ -225,6 +245,7 @@
   RR.useStore = function () {
     const [state, dispatch] = React.useReducer(reducer, null, load);
     React.useEffect(() => { save(state); }, [state]);
+    RR.lastState = state;   // NEW (v3.138): read by RR.exportPins() (console helper, js/pins.js)
     return [state, dispatch];
   };
 })();

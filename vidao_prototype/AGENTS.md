@@ -25,6 +25,17 @@ They look like needless complexity, but each one fixes a real problem on real ph
 
 Read `DECISIONS.md` before changing notification dots/counts, the calendar, wording or shared components. In short: red dot/count = "Por aprobar", it clears only when the user decides (never by viewing); always use `RR.needsDecision` / `RR.isPending`; reuse `js/ui.js` components; shadcn can't be used without a build step.
 
+## Pins (v3.138, reels v3.139)
+
+A pin is stored in normalised coordinates (0–1) of the **original file** (`naturalWidth` / `naturalHeight`), never in screen px or relative to
+its container, and the stored point is the **tip** of the drop. Always convert with `RR.mediaMap` / `RR.toMedia` / `RR.fromMedia` and draw with
+`RR.PinLayer`, all in `js/pins.js` (loaded right after `js/ui.js`); rules in `DECISIONS.md` §8.
+
+Reels (v3.139): in Samsung canvas mode (`RR.CANVAS_VIDEO`, test with `#canvas`) the `<video>` is hidden and the `<canvas>` copy is what is
+on screen, so measure the **canvas** but with the **video's** size: `RR.mediaMap(canvas, { w: video.videoWidth, h: video.videoHeight })`
+(`RR.PinLayer` takes it as `getNatural`). Never use the canvas bitmap's own size (it is 300×150 until the video's metadata loads). A video pin
+also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`). Don't touch the canvas workaround itself.
+
 ## Other things that break easily
 
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles

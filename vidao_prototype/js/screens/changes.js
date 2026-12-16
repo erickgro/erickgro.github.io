@@ -106,10 +106,18 @@
     const p = RR.pendingDraft;
     return p && p.key === key && p.active ? p : null;
   };
-  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null, headerAction = null }) {
+  /* CHANGED (v3.139): pins (js/pins.js). Desktop panel: pin = the point not sent yet (lives in RR.MainScreen, placed on the player), sent
+     with the change; onPin(null) removes it (chip ✕, "Salir sin enviar"), onPin(pin) puts it back after "Deshacer"; pinTick changes when
+     a point was just placed (cursor to the text box); pinFocus = the highlight shared with the player. The phone keeps its own focus and
+     shows the sent pins read-only on its video. Cards of changes with a pin show its number; hovering one highlights its pin, clicking it
+     also jumps the reel to the pin's moment and pauses it. */
+  RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null, headerAction = null,
+    pin = null, onPin = null, pinFocus = null, pinTick = 0 }) {
     const readOnly = video.locked;
     const comments = video.comments;
     const key = video.key;
+    const ownFocus = RR.usePinFocus(comments.filter((c) => c.pin).map((c) => c.pin.n));
+    const pf = pinFocus || ownFocus;
 
     /* ----- Zone 1 player state ----- */
     const ownRef = useRef(null);
@@ -148,6 +156,14 @@
     }, []);
     const savedScroll = useRef(0);
     const inputRef = useRef(null);
+    // NEW (v3.139): a point was just placed on the reel: the cursor goes to the text box
+    useEffect(() => {
+      if (!pinTick || !inputRef.current) return;
+      const el = inputRef.current;
+      el.focus({ preventScroll: true });
+      try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* ignore */ }
+    }, [pinTick]);
+    const vBoxRef = useRef(null);   // NEW (v3.139): the phone's video frame (pins are clipped to it)
     RR.useAutosize(inputRef, text, 72);   // max 3 rows (24px each), then it scrolls inside
     const composerRef = useRef(null);
 
@@ -371,6 +387,14 @@
       const sc = scrollRef.current;
       if (sc && !hideWorkspace && !libVisible && !scriptEdit) sc.scrollTop = savedScroll.current;
     }, [hideWorkspace]);
+    // NEW (v3.139): a pin was clicked on the reel: bring its card into view and flash it
+    useEffect(() => {
+      if (!pf.jump || !scrollRef.current) return;
+      const el = scrollRef.current.querySelector(`.rr-cm[data-pin-n="${pf.jump.n}"]`);
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const c = comments.find((x) => x.pin && x.pin.n === pf.jump.n);
+      if (c) setFlashId(c.id);
+    }, [pf.jump]);
     // Scroll to and flash a newly saved card
     useEffect(() => {
       if (!flashId) return;
@@ -420,6 +444,13 @@
     const holdKeyboard = (e) => { if (kbOpen) { e.preventDefault(); markKeep(); } };  // mouse-down: don't move focus
     // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
+    // NEW (v3.139): clicking a card with a pin: the reel jumps to the pin's exact moment and stays paused there
+    const showPinMoment = (p) => {
+      const v = vRef.current;
+      if (RR.audio.current) RR.audio.stop();
+      if (v) { v.pause(); v.currentTime = p.t; }
+      setT(p.t);
+    };
     const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
     // CHANGED (v3.11): playing no longer clears the red dot (see RR.needsDecision)
 
@@ -560,7 +591,7 @@
       }
       let flash = null;
       // NEW (v1.4): a snapshot of everything as it was, for "Deshacer"
-      const before = { comments, script: video.script, text, staged, stagedScript, tsOn };
+      const before = { comments, script: video.script, text, staged, stagedScript, tsOn, pin };   // CHANGED (v3.139): + the point
       const earlierKept = [];
       groups.forEach(({ comment, items }) => {
         const replaces = (tg) => isLiveAsset(tg) && items.some((cf) => cf.pill.cat === tg.cat);
@@ -584,8 +615,10 @@
       });
       if (body || rest.length) {
         const id = RR.newId('c');
-        dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest });
+        // CHANGED (v3.139): + the point not sent yet (its number and its "En 0:04" are set by the store, see ADD_COMMENT)
+        dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest, pin: pin || undefined });
         flash = id;
+        if (pin && onPin) onPin(null);
       }
       if (stagedScript != null) dispatch({ type: 'SET_SCRIPT', key, text: stagedScript });
       resetComposer();
@@ -602,6 +635,7 @@
         showToast({ text: msg, action: W.undo, undo: true, onAction: () => {
           dispatch({ type: 'RESTORE_COMMENTS', key, comments: before.comments, script: before.script });
           setText(before.text); setStaged(before.staged); setStagedScript(before.stagedScript); setTsOn(before.tsOn);
+          if (before.pin && onPin) onPin(before.pin);   // NEW (v3.139): the point comes back too (with the next free number)
           seenPills.current = new Set(before.staged.map(pillKey));   // the tags come back without the "pop"
         } });
       }
@@ -651,6 +685,7 @@
               setDialog(null);
               if (!proceed) { close(); return; }
               resetComposer(); delete RR.panelDrafts[key];   // desktop: the draft is dropped, then the navigation goes ahead
+              if (onPin) onPin(null);   // NEW (v3.139): its point too
               proceed();
             } },
           ],
@@ -821,7 +856,7 @@
         <${Icon} name=${libCat || scriptEdit ? 'arrow-left' : 'xmark'} class="text-[18px]" />
       </button>
       <div class=${cx('relative flex', flexZone ? cx('min-h-0 flex-1 items-center justify-center px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
-        <div onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep}
+        <div ref=${vBoxRef} onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep}
           class=${cx('relative shrink-0 cursor-pointer overflow-hidden rounded-lg bg-surface aspect-[9/16]', flexZone ? 'h-full max-w-full' : 'mt-2')}
           style=${flexZone ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
           <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
@@ -835,6 +870,12 @@
         ${!playing && html`<button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label="Reproducir"
           style=${{ top: flexZone ? '50%' : 'calc(50% + 4px)' }}
           class="absolute left-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white"><${Icon} name="play" class="ml-0.5" /></button>`}
+        ${/* NEW (v3.139): phone: sent pins, read-only, on their spot of the (object-cover) video, within ±0.5 s of their moment. In canvas mode
+             the <canvas> copy is what is seen, measured with the VIDEO's size. Tapping the video still only plays / pauses. */''}
+        <${RR.PinLayer} pins=${comments.filter((c) => c.pin && RR.pinNear(c.pin, t)).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }))}
+          focusN=${pf.on} clipRef=${vBoxRef}
+          getMedia=${() => (useCanvas ? vBoxRef.current && vBoxRef.current.querySelector('canvas') : vRef.current)}
+          getNatural=${() => { const v = vRef.current; return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null; }} />
       </div>
       <div class=${cx('flex shrink-0 items-center gap-2 px-4', hideWorkspace ? 'h-9' : 'h-11')}>
         <span onClick=${tapDebug} class="w-9 shrink-0 font-mono text-[12px] text-white">${RR.formatTime(t)}</span>
@@ -894,13 +935,29 @@
     /* FIX (v1.6): line breaks typed in the text box now show on cards, replies and previews ("whitespace-pre-line" on those texts) */
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
-      return html`<div key=${c.id} id=${'cm-' + c.id} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
+      /* NEW (v3.139): a change with a pin: its number leads the tags row; hover (mouse) highlights its pin and dims the others; a click
+         (not on the card's own buttons) highlights it too and shows its moment. Same classes as Diseño (css/theme.css). */
+      const pn = c.pin ? c.pin.n : null;
+      const pinCls = pn != null && pf.on != null ? (pf.on === pn ? 'is-pin-on' : 'is-pin-dim') : pf.on != null ? 'is-pin-dim' : null;
+      const pinProps = pn == null ? {} : {
+        'data-pin-n': pn,
+        onPointerEnter: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(pn); },
+        onPointerLeave: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(null); },
+        onClick: (e) => {
+          if (e.target.closest('button, [role="menu"]')) return;
+          const on = pf.selN === pn;
+          pf.toggle(pn);
+          if (!on && c.pin.t != null) showPinMoment(c.pin);
+        },
+      };
+      return html`<div key=${c.id} id=${'cm-' + c.id} ...${pinProps} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop', pn != null && 'has-pin', pinCls)}>
         ${/* CHANGED (v1.4): no outline around the card (was "border border-border"); the lighter fill is enough */''}
         ${/* CHANGED (v1.5): no author name ("Marco") on the client's own cards: the card now starts with the change itself
              (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
         <div class="rr-cm-row flex items-start gap-2">
           ${hasHead(c)
             ? html`<div class="rr-cm-head flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                ${pn != null && html`<${RR.PinBadge} n=${pn} />`}
                 ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
                 ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
               </div>`
@@ -997,10 +1054,14 @@
     else if (swaps.length && projected.length <= 3) placeholder = RR.HINTS.ready(projected.map(aboutOf));
     else if (swaps.length) placeholder = RR.HINTS.manyReady;
     else if (libCat) placeholder = RR.category(libCat).placeholder;
+    if (pin && placeholder === RR.HINTS.default) placeholder = RR.REEL_PIN_WORDS.placeholder;   // NEW (v3.139)
+    const pinTime = pin ? Math.floor(pin.t || 0) : null;   // NEW (v3.139): a change with a point always carries its moment
     /* NEW (v3.0): the text box with its tags, time checkbox and send button, shared by the phone dock and the desktop panel */
     const composerBox = html`          <div class="rr-input overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
-            ${staged.length > 0 && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* CHANGED (v3.1): desktop tags wrap; the carousel is phone only */''}
+            ${(staged.length > 0 || pin) && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* CHANGED (v3.1): desktop tags wrap; the carousel is phone only */''}
+              ${/* NEW (v3.139): the point not sent yet leads the tags ("Punto N", ✕ removes it) */''}
+              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => onPin && onPin(null)} />`}
               ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}
@@ -1016,10 +1077,12 @@
               onClick=${() => { if (RR.isTouch && !panel && !kbOpen) { kbSeen.current = false; setKbOpen(true); } }}
               class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
             <div class="flex items-center justify-between px-2 pb-2">
-              <button type="button" role="checkbox" aria-checked=${tsOn} onMouseDown=${(e) => e.preventDefault()} onClick=${() => setTsOn(!tsOn)}
-                class="inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted hover:text-foreground">
-                <${TimeCheckBox} on=${tsOn} />
-                En <span class="font-mono">${RR.formatTime(t)}</span>
+              ${/* CHANGED (v3.139): with a point the moment is fixed (the point's own), shown checked and not toggleable */''}
+              <button type="button" role="checkbox" aria-checked=${pin ? true : tsOn} aria-disabled=${pin ? 'true' : undefined} title=${pin ? RR.REEL_PIN_WORDS.timeLocked : undefined}
+                onMouseDown=${(e) => e.preventDefault()} onClick=${() => { if (!pin) setTsOn(!tsOn); }}
+                style=${pin ? { cursor: 'default' } : null} class=${cx('inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted', !pin && 'hover:text-foreground')}>
+                <${TimeCheckBox} on=${pin ? true : tsOn} />
+                En <span class="font-mono">${RR.formatTime(pin ? pinTime : t)}</span>
               </button>
               <div class="flex items-center gap-1">
                 <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}

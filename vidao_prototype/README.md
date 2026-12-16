@@ -16,6 +16,7 @@ Static HTML/JS/CSS prototype with no build step (React 18, htm, Font Awesome, an
 | `js/data.js` | Version (`RR.VERSION`), weeks, videos, audio/character/design data, copy |
 | `js/store.js` | State management and `localStorage` persistence |
 | `js/ui.js` | Shared UI components, icons, sheets, dialogs, toast, device workarounds |
+| `js/pins.js` | Pins (v3.138; reels v3.139): file coordinates ↔ screen (`RR.mediaMap`), the pin layer, pin visuals, video frame stills (`RR.videoSnapshot`), `RR.exportPins()` |
 | `js/app.js` | App shell, navigation, side menu / desktop sidebar, keyboard handling |
 | `js/screens/main.js` | Screen 1: header, week/month view, player, bottom bar |
 | `js/screens/changes.js` | Screen 2: "Pedir cambios" workspace (overlay on mobile, side panel on desktop) |

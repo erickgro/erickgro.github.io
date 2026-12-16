@@ -1,0 +1,355 @@
+/* =====================================================================
+   NEW (v3.138): PINS ("Pines", step 1 of the milestone)
+   The client can mark a point on a design (later: on a reel frame) while asking for changes. An admin app (not built yet)
+   will receive those marks and must show them on EXACTLY the same spot, on another screen, at another window size, or on
+   another copy of the file. So:
+
+   THE ONE RULE: a pin is stored in normalised coordinates (0–1) of the ORIGINAL file's content (naturalWidth / naturalHeight
+   for an image, videoWidth / videoHeight for a video), never in screen px and never relative to the box that holds it.
+   x = 0 is the left edge of the file, x = 1 the right edge; y = 0 the top, y = 1 the bottom. Rounded to 4 decimals
+   (0.0001 of a 3000px file = 0.3px, well under one pixel).
+
+   THE STORED POINT IS THE TIP OF THE DROP, not its centre: the drawn pin hangs above the point it marks, like a map pin.
+
+   What lives here (shared by Diseño now and Reels in step 2):
+   - RR.mediaMap(el)        where the file's real content is on screen (removes object-fit bands / crop and follows transforms)
+   - RR.toMedia / RR.fromMedia   screen px <-> normalised file coordinates
+   - RR.makePin(...)        the stored shape of a pin (schema 1)
+   - RR.PinLayer            draws pins over any <img> / <video> / <canvas> and keeps them glued to their point
+   - RR.Pin / RR.PinChip / RR.PinBadge   the visuals (drop on the picture, "Punto N" chip in the text box, number on a card)
+   - RR.usePinFocus()       which pin is highlighted (hover / click on a card or a pin)
+   - RR.exportPins()        console helper: the JSON the admin app would receive
+   The pin number rule (stable, never reused) lives in js/store.js (RR.nextPinN), next to the reducer that applies it.
+   ===================================================================== */
+(function () {
+  const { useState, useRef, useEffect, useLayoutEffect } = React;
+  const { html, cx, Icon } = RR;
+
+  RR.PIN_SCHEMA = 1;
+  const round4 = (v) => Math.round(v * 10000) / 10000;
+
+  /* Size of the file itself (not of the element). For a <canvas> that shows a copy of a video (Samsung workaround, step 2),
+     pass the VIDEO's size as `natural` so the pin refers to the video file, not to the canvas bitmap. */
+  function naturalSize(el) {
+    if (!el) return null;
+    const tag = el.tagName;
+    if (tag === 'IMG') return el.naturalWidth && el.naturalHeight ? { w: el.naturalWidth, h: el.naturalHeight } : null;
+    if (tag === 'VIDEO') return el.videoWidth && el.videoHeight ? { w: el.videoWidth, h: el.videoHeight } : null;
+    if (tag === 'CANVAS') return el.width && el.height ? { w: el.width, h: el.height } : null;
+    return null;
+  }
+  RR.naturalSize = naturalSize;
+
+  const rectOf = (l, t, w, h) => ({ left: l, top: t, width: w, height: h, right: l + w, bottom: t + h });
+  const intersect = (a, b) => {
+    const l = Math.max(a.left, b.left), t = Math.max(a.top, b.top);
+    const r = Math.min(a.right, b.right), btm = Math.min(a.bottom, b.bottom);
+    return rectOf(l, t, Math.max(0, r - l), Math.max(0, btm - t));
+  };
+  // object-position: computed values are "50% 50%" or lengths ("0px 10px"); free = the space left over on that axis
+  const posPart = (tok, free, scale) => {
+    if (!tok) return free / 2;
+    if (tok.endsWith('%')) return (parseFloat(tok) / 100) * free;
+    if (tok.endsWith('px')) return parseFloat(tok) * scale;
+    if (tok === 'left' || tok === 'top') return 0;
+    if (tok === 'right' || tok === 'bottom') return free;
+    return free / 2;
+  };
+
+  /* Where the file's content is on screen, in client px (the same space as pointer events' clientX / clientY).
+     - getBoundingClientRect() of a transformed element already returns the TRANSFORMED box (SwipeImage zooms and drags the
+       <img> with translate + scale). Its untransformed size is offsetWidth / offsetHeight, so their ratio is the transform's scale.
+       Only translate + scale are supported (no rotation / skew: nothing in the app rotates media).
+     - Border and padding are removed (scaled), then object-fit places the file inside the content box:
+       contain = bands on two sides, cover = cropped (the content is bigger than the box), fill = stretched, none / scale-down.
+     Returns null until the file has loaded (its natural size is unknown before that). */
+  RR.mediaMap = (el, natural) => {
+    const nat = natural || naturalSize(el);
+    if (!nat || !el) return null;
+    const ow = el.offsetWidth, oh = el.offsetHeight;
+    if (!ow || !oh) return null;
+    const r = el.getBoundingClientRect();
+    const sx = r.width / ow, sy = r.height / oh;
+    const cs = getComputedStyle(el);
+    const px = (k) => parseFloat(cs[k]) || 0;
+    const bl = px('borderLeftWidth') + px('paddingLeft'), br = px('borderRightWidth') + px('paddingRight');
+    const bt = px('borderTopWidth') + px('paddingTop'), bb = px('borderBottomWidth') + px('paddingBottom');
+    const box = rectOf(r.left + bl * sx, r.top + bt * sy, (ow - bl - br) * sx, (oh - bt - bb) * sy);
+    let w = box.width, h = box.height;
+    const fit = cs.objectFit || 'fill';
+    const kContain = Math.min(box.width / nat.w, box.height / nat.h);
+    const kCover = Math.max(box.width / nat.w, box.height / nat.h);
+    if (fit === 'contain') { w = nat.w * kContain; h = nat.h * kContain; }
+    else if (fit === 'cover') { w = nat.w * kCover; h = nat.h * kCover; }
+    else if (fit === 'none') { w = nat.w * sx; h = nat.h * sy; }
+    else if (fit === 'scale-down') { const k = Math.min(kContain, sx); w = nat.w * k; h = nat.h * k; }
+    const [tx, ty] = String(cs.objectPosition || '50% 50%').split(/\s+/);
+    const content = rectOf(box.left + posPart(tx, box.width - w, sx), box.top + posPart(ty, box.height - h, sy), w, h);
+    // What can actually be clicked: the content, minus what object-fit: cover crops away
+    const visible = intersect(content, box);
+    return {
+      natural: nat, content, visible,
+      // Screen px -> file (0–1), or null when the point is outside the content (the empty bands, or the cropped part)
+      toMedia(clientX, clientY) {
+        if (clientX < visible.left || clientX > visible.right || clientY < visible.top || clientY > visible.bottom) return null;
+        if (!content.width || !content.height) return null;
+        const x = Math.min(1, Math.max(0, (clientX - content.left) / content.width));
+        const y = Math.min(1, Math.max(0, (clientY - content.top) / content.height));
+        return { x: round4(x), y: round4(y) };
+      },
+      // File (0–1) -> screen px
+      fromMedia(p) { return { x: content.left + p.x * content.width, y: content.top + p.y * content.height }; },
+    };
+  };
+  RR.toMedia = (el, clientX, clientY) => { const m = RR.mediaMap(el); return m ? m.toMedia(clientX, clientY) : null; };
+  RR.fromMedia = (el, p) => { const m = RR.mediaMap(el); return m ? m.fromMedia(p) : null; };
+
+  /* The stored shape of a pin (schema 1). `n` is set by the store when the change is sent (RR.nextPinN, js/store.js).
+     media.src is the file path: the design files are named by their hash, so the path also identifies the VERSION of the file
+     the point refers to. media.w / media.h = the file's natural size when the pin was made (lets the admin app check it has the
+     same file, and convert to its own pixels: px = x * w).
+     Step 2 (reels, v3.139) adds, on this same object and without changing what is here: t (exact time in seconds), frame (frame
+     number) and snapshot (a still of that frame). For a reel, media.id is the reel's key (weekId-day) and media.src its video path. kind will gain 'box' (step 4) and 'element' (step 5); readers must ignore
+     kinds and fields they don't know. */
+  /* CHANGED (v3.139): + the video fields of step 2 (only when t is given, so a design pin keeps exactly its v3.138 shape):
+     t = video.currentTime when the point was placed, rounded to 3 decimals (the instant the admin app must seek to);
+     frame = Math.round(t * fps) with the reel's fps from RR.VIDEOS (a label for humans: seeking uses t);
+     snapshot = a small JPEG data URL of that frame (RR.videoSnapshot), so the admin can check it is looking at the same picture. */
+  const round3 = (v) => Math.round(v * 1000) / 1000;
+  RR.makePin = ({ n = null, kind = 'point', x, y, media, createdAt, t = null, fps = null, snapshot = null }) => {
+    const pin = {
+      schema: RR.PIN_SCHEMA, n, kind, x: round4(x), y: round4(y),
+      media: { id: media.id, src: media.src, w: media.w, h: media.h },
+      createdAt: createdAt || Date.now(),
+    };
+    if (t != null) { pin.t = round3(t); pin.frame = fps ? Math.round(pin.t * fps) : null; pin.snapshot = snapshot; }
+    return pin;
+  };
+
+  /* NEW (v3.139): a still of the frame a <video> is showing, as a JPEG data URL about `width` px wide (240 ≈ 15–25 KB for a 9:16 reel,
+     saved in localStorage with the change: keep it small). drawImage works on a hidden <video> too (Samsung canvas mode).
+     Call it once the frame is ready (after 'seeked', or paused). Returns null when the frame isn't there yet or the canvas can't be read. */
+  RR.videoSnapshot = (video, width = 240, quality = 0.7) => {
+    if (!video || video.readyState < 2 || !video.videoWidth) return null;
+    try {
+      const w = Math.min(width, video.videoWidth);
+      const h = Math.round((video.videoHeight / video.videoWidth) * w);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(video, 0, 0, w, h);
+      return c.toDataURL('image/jpeg', quality);
+    } catch (e) { return null; }
+  };
+
+  /* NEW (v3.139): is a sent video pin on screen at time `now`? Only within ±0.5 s of its instant (playing or paused). */
+  RR.PIN_WINDOW = 0.5;
+  RR.pinNear = (pin, now) => pin.t == null || Math.abs(now - pin.t) <= RR.PIN_WINDOW + 1e-6;
+
+  /* ---------- Highlight: which pin is "on" (the rest are dimmed) ----------
+     hover = mouse over a card (desktop only); sel = clicked card or pin (click again to let go); jump = a pin was clicked:
+     the panel scrolls its card into view. */
+  /* CHANGED (v3.139): alive = the numbers of the pins that still exist. Fix of step 1: deleting the highlighted change left its number
+     "on" (the mouse never left a card that was gone), so every other card and pin stayed dimmed. A number that no longer exists is let go. */
+  RR.usePinFocus = (alive = null) => {
+    const [hoverN, setHoverN] = useState(null);
+    const [selN, setSelN] = useState(null);
+    const [jump, setJump] = useState(null);
+    const aliveKey = alive ? alive.join(',') : null;
+    useEffect(() => {
+      if (!alive) return;
+      if (hoverN != null && !alive.includes(hoverN)) setHoverN(null);
+      if (selN != null && !alive.includes(selN)) setSelN(null);
+    }, [aliveKey, hoverN, selN]);
+    return {
+      on: hoverN != null ? hoverN : selN,
+      hoverN, selN, jump, setHoverN,
+      toggle: (n) => setSelN((s) => (s === n ? null : n)),
+      jumpTo: (n) => { setSelN(n); setJump({ n, t: Date.now() }); },
+      clear: () => { setSelN(null); setHoverN(null); },
+    };
+  };
+
+  /* ---------- Visuals ---------- */
+  /* The drop: a rounded square with one sharp corner, turned -45° so that corner points down. Its size is fixed in screen px
+     (it lives outside the zoomed element), so it stays the same size at any zoom. Geometry in css/theme.css (.rr-pin). */
+  function pinClass(p, focusN, hasNew) {
+    if (p.state === 'new') return 'is-new';
+    if (focusN != null) return p.n === focusN ? 'is-on' : 'is-dim';
+    return hasNew ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
+  }
+
+  /* "Punto N" in the text box. RR.TagBadge is not reused: it is built around the reels' library categories (RR.category /
+     RR.tagLabel need a cat from RR.CATEGORIES), so this copies its "staged" look (.rr-tag-staged / .rr-tag-accent) instead. */
+  RR.PinChip = function PinChip({ n, onRemove }) {
+    return html`<span class="rr-pin-chip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg rr-tag-staged pl-2.5 pr-1 text-[13px] text-foreground pill-pop">
+      <${Icon} name="location-dot" class="rr-tag-accent text-[11px]" />${RR.DESIGN_WORDS.pinLabel(n)}
+      <button type="button" aria-label=${RR.DESIGN_WORDS.pinRemove} title=${RR.DESIGN_WORDS.pinRemove} onMouseDown=${(e) => e.preventDefault()} onClick=${onRemove}
+        class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
+    </span>`;
+  };
+  /* The pin's number on a change card */
+  RR.PinBadge = function PinBadge({ n }) {
+    return html`<span class="rr-pin-badge" aria-label=${RR.DESIGN_WORDS.pinLabel(n)} title=${RR.DESIGN_WORDS.pinLabel(n)}>${n}</span>`;
+  };
+
+  /* ---------- The layer ----------
+     Drop it inside a positioned container that also holds the media. It draws `pins` ({ key, n, x, y, state: 'sent' | 'new' })
+     over the element returned by getMedia() and keeps each tip on its point.
+     It re-measures (without re-rendering React) when:
+       - the container, the layer or the media change size (ResizeObserver), or the window is resized;
+       - the media loads (load events don't bubble, so they are caught in the capture phase);
+       - anything inside the container changes its style / class / src (MutationObserver): SwipeImage's zoom and drag write the
+         <img>'s transform on every move; then it keeps measuring every frame for 260ms, which covers the 220ms zoom easing;
+       - a CSS transition or animation runs inside the container (slide to the next design): measured every frame until it ends.
+     clipRef: the element that clips the media (overflow: hidden). A pin whose tip is outside it, or outside the file's visible
+     content, is hidden (zoomed in, part of the design is out of view). The drop itself may hang over the clip's edge, so a
+     point at the very top of a design is still fully visible. */
+  /* CHANGED (v3.139): getNatural (optional) = the file's size when the element on screen is not the file itself: the Samsung
+     <canvas> copy of a reel passes the VIDEO's { w: videoWidth, h: videoHeight }. While it returns null (metadata not loaded) the
+     pins stay hidden, rather than being placed with the canvas' default 300×150 bitmap. */
+  RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null }) {
+    const layerRef = useRef(null);
+    const els = useRef(new Map());
+    const live = useRef({});
+    live.current = { pins, getMedia, getNatural, clipRef };
+    const api = useRef(null);
+
+    if (!api.current) {
+      let raf = 0, until = 0, lastMedia = null, ro = null;
+      const measure = () => {
+        const layer = layerRef.current;
+        if (!layer) return;
+        const { pins: list, getMedia: gm, getNatural: gn, clipRef: cr } = live.current;
+        const media = gm ? gm() : null;
+        if (ro && media !== lastMedia) { if (lastMedia) ro.unobserve(lastMedia); if (media) ro.observe(media); lastMedia = media; }
+        const nat = gn ? gn() : null;
+        const map = media && (!gn || nat) ? RR.mediaMap(media, nat) : null;
+        const L = layer.getBoundingClientRect();
+        let vis = map && map.visible;
+        const clipEl = cr && cr.current;
+        if (vis && clipEl) vis = intersect(vis, clipEl.getBoundingClientRect());
+        list.forEach((p) => {
+          const el = els.current.get(p.key);
+          if (!el) return;
+          const s = map && vis ? map.fromMedia(p) : null;
+          const show = s && s.x >= vis.left - 0.5 && s.x <= vis.right + 0.5 && s.y >= vis.top - 0.5 && s.y <= vis.bottom + 0.5;
+          if (!show) { el.style.visibility = 'hidden'; return; }
+          el.style.visibility = '';
+          el.style.transform = `translate(${s.x - L.left}px, ${s.y - L.top}px)`;
+        });
+      };
+      // Every frame while something moves. Plus one last measure by timer when it should have stopped: browsers pause
+      // requestAnimationFrame in background tabs / hidden panes, and the pins must still end up in the right place.
+      let tail = 0;
+      const loop = () => { measure(); raf = performance.now() < until ? requestAnimationFrame(loop) : 0; };
+      const burst = (ms) => {
+        until = Math.max(until, performance.now() + ms);
+        if (!raf) raf = requestAnimationFrame(loop);
+        clearTimeout(tail); tail = setTimeout(measure, until - performance.now() + 20);
+      };
+      api.current = {
+        measure, burst,
+        setRO(r) { ro = r; lastMedia = null; },
+        stop() { if (raf) cancelAnimationFrame(raf); raf = 0; clearTimeout(tail); },
+      };
+    }
+
+    // After every render (pins added / moved / design changed): place them now, before the browser paints
+    useLayoutEffect(() => { api.current.measure(); });
+
+    useEffect(() => {
+      const layer = layerRef.current;
+      const box = layer && layer.parentElement;
+      if (!box) return undefined;
+      const { measure, burst } = api.current;
+      const ro = new ResizeObserver(() => measure());
+      ro.observe(box); ro.observe(layer);
+      api.current.setRO(ro);
+      const mo = new MutationObserver((records) => {
+        // Our own pins move by writing their style: ignore those, or the layer would wake itself up forever
+        if (records.some((r) => !layer.contains(r.target))) burst(260);
+      });
+      mo.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
+      const onLoad = () => measure();
+      const onAnim = (e) => { if (/end$/.test(e.type)) measure(); burst(400); };   // at the end: place them now, don't wait for a frame
+      const onWin = () => burst(120);
+      box.addEventListener('load', onLoad, true);
+      // NEW (v3.139): a <video> only knows its size after 'loadedmetadata' (and 'resize' if it changes); neither bubbles
+      box.addEventListener('loadedmetadata', onLoad, true);
+      box.addEventListener('resize', onLoad, true);
+      ['transitionrun', 'transitionend', 'animationstart', 'animationend'].forEach((t) => box.addEventListener(t, onAnim, true));
+      window.addEventListener('resize', onWin);
+      measure();
+      return () => {
+        ro.disconnect(); mo.disconnect(); api.current.stop();
+        box.removeEventListener('load', onLoad, true);
+        box.removeEventListener('loadedmetadata', onLoad, true);
+        box.removeEventListener('resize', onLoad, true);
+        ['transitionrun', 'transitionend', 'animationstart', 'animationend'].forEach((t) => box.removeEventListener(t, onAnim, true));
+        window.removeEventListener('resize', onWin);
+      };
+    }, []);
+
+    const hasNew = pins.some((p) => p.state === 'new');
+    const setEl = (key) => (el) => { if (el) els.current.set(key, el); else els.current.delete(key); };
+    return html`<div ref=${layerRef} class="rr-pin-layer" aria-hidden=${onPinClick ? null : 'true'}>
+      ${pins.map((p) => {
+        const cls = pinClass(p, focusN, hasNew);
+        const label = RR.DESIGN_WORDS.pinLabel(p.n);
+        // The anchor is a 0×0 box AT the tip; the drop hangs above it (see .rr-pin in css/theme.css). Starts hidden until measured.
+        return html`<span key=${p.key} ref=${setEl(p.key)} class=${cx('rr-pin', cls)} data-pin-n=${p.n} data-pin-state=${p.state} style=${{ visibility: 'hidden' }}>
+          ${onPinClick && p.state === 'sent'
+            ? html`<button type="button" class="rr-pin-drop is-click" aria-label=${label} title=${label} onClick=${() => onPinClick(p.n)}><span>${p.n}</span></button>`
+            : html`<span class="rr-pin-drop"><span>${p.n}</span></span>`}
+        </span>`;
+      })}
+    </div>`;
+  };
+
+  /* ---------- Hand-off to the admin app (simulated) ----------
+     RR.exportPins() in the browser console returns the JSON the admin app would receive: every change that has a pin, with its
+     context. It also tries to copy it to the clipboard (browsers may refuse that from the console; the JSON is returned anyway). */
+  RR.exportPins = () => {
+    const state = RR.lastState;
+    if (!state) return null;
+    const items = [];
+    RR.DESIGN_REVIEW.forEach((info) => {
+      const d = state.designs[info.id];
+      (d && d.comments || []).forEach((c) => {
+        if (!c.pin) return;
+        items.push({
+          kind: 'design', designId: info.id, designName: info.name, designStatus: RR.getDesign(state, info.id).status,
+          commentId: c.id, text: c.text, createdAt: new Date(c.createdAt).toISOString(), pin: c.pin,
+        });
+      });
+    });
+    /* NEW (v3.139): reel changes with a pin (step 2). reelKey = weekId-day (also pin.media.id); date = the reel's day (YYYY-MM-DD);
+       tags = the change's tags in plain form (kind, cat, the chosen item, its label, crossed out or not). */
+    RR.WEEKS.forEach((w, wi) => w.videos.forEach((num, day) => {
+      if (num == null) return;
+      const key = RR.videoKey(w.id, day);
+      const v = state.videos[key];
+      (v && v.comments || []).forEach((c) => {
+        if (!c.pin) return;
+        const dt = RR.weekDate(wi, day);
+        const pad = (k) => String(k).padStart(2, '0');
+        items.push({
+          kind: 'reel', reelKey: key, reelTitle: (RR.VIDEOS[num] || {}).title || '', weekId: w.id,
+          date: `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`, reelStatus: RR.getVideo(state, wi, day).status,
+          commentId: c.id, text: c.text, time: c.time,
+          tags: (c.tags || []).map((tg) => ({ kind: tg.kind, cat: tg.cat, assetId: tg.assetId || null, label: RR.tagLabel(tg), replaced: !!tg.replaced })),
+          createdAt: new Date(c.createdAt).toISOString(), pin: c.pin,
+        });
+      });
+    }));
+    const json = JSON.stringify({ schema: RR.PIN_SCHEMA, app: 'Revisión de reels', version: RR.VERSION, exportedAt: new Date().toISOString(), items }, null, 2);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(json).then(
+          () => console.info(`RR.exportPins: ${items.length} pin(s) copied to the clipboard.`),
+          () => console.info('RR.exportPins: the browser did not allow the clipboard; use the returned JSON.'));
+      }
+    } catch (e) { /* ignore */ }
+    return json;
+  };
+})();

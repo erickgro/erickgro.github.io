@@ -74,3 +74,53 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
   The red dot and the tab count clear because the user decided (see §1), not because the item moved.
 - A "Ver en Imprimibles" toast action was considered and **deliberately not built** (the client can find it in the library). If someone asks for it later, remind them of this reasoning first.
 - The download button (desktop: top-right of the dark stage; phone: top bar) is available in every state, approved or not.
+
+## 8. Pins (points marked on a design or a reel frame) — v3.138 (step 1, Diseño) and v3.139 (step 2, Reels on desktop)
+
+The client can mark a point on a design while asking for changes. An admin app (not built yet) will receive these marks and must show them
+on **exactly** the same spot on another screen, window size or copy of the file. Code: `js/pins.js` (shared base), `js/screens/design.js` (UI).
+
+- **Coordinates are relative to the ORIGINAL file**: `x`, `y` from 0 to 1 of the file's own content (`naturalWidth` / `naturalHeight`;
+  for video `videoWidth` / `videoHeight`), rounded to 4 decimals. Never screen px, never relative to the box that holds the picture.
+  `RR.mediaMap` removes `object-fit` bands / crop and follows the zoom / drag transforms before converting.
+- **The stored point is the TIP of the drop**, not its centre (the pin hangs above the point, like a map pin).
+- **The number is stable**: the highest number ever given on that design + 1 (`RR.nextPinN`; the design keeps `pinSeq`). It is stored on the pin and
+  a deleted change never frees its number. A change without a pin is a "cambio general", as before.
+- **Desktop (≥ 900px), Diseño › Por aprobar, while the panel accepts changes**: a click (without dragging) on the design places the new point
+  (green, next number); another click moves it (it never creates a second one); Esc or the ✕ of the "Punto N" chip removes it. **Zoom moved to the
+  +/− button** there; zoomed in, dragging still pans and a click still places the point. A click on the empty bands does nothing. When the design
+  does not accept changes (discarded, or approved without changes) the click zooms, as before. Sending still needs text.
+- The point not sent yet is UI state (one per design, kept per design like the text draft); it is not saved in progress.
+- **Marking a point is never a decision** (§1): placing it changes nothing in the store, so no red dot or count can move. Sending a change with a pin
+  counts exactly like sending any change.
+- **Phones (< 900px)**: read-only in step 1 (sent pins show on the image of "Pedir cambios" and cards show their number; tapping the design keeps its old behaviour).
+- Hand-off: `RR.exportPins()` in the console returns the JSON the admin app would receive.
+- **Deleting the highlighted change** lets go of the highlight (v3.139 fix): `RR.usePinFocus(alive)` drops a number that no longer exists, so
+  nothing stays dimmed.
+
+### Reels (v3.139, step 2: desktop)
+- **Where it lives**: Reels › Semana, desktop. The video is `Player` (`js/screens/main.js`), the panel is `RR.ChangesScreen` (`js/screens/changes.js`);
+  they only share `videoRef`, so the point not sent yet lives in `RR.MainScreen` (one per reel, `RR.reelPinDrafts`, kept like `RR.panelDrafts`).
+  Placing it changes nothing in the store (§1).
+- **Click = pin + pause** while the panel takes changes (same rules that show an editable `ChangesScreen`: week not sent, reel not "se rehará",
+  not approved without changes): a click on the picture pauses the reel and marks a point on that frame (green, next number); another click moves
+  it (same number) and takes the new moment; Esc or the ✕ of "Punto N" removes it. Crosshair over the picture, plain arrow on the empty bands
+  (a click there does nothing). When the panel doesn't take changes, the click plays / pauses as before.
+- **No big play icon over the desktop video** any more (the loading spinner stays): play / pause is the controls' button, and **Space** (desktop
+  only, never while focus is in a text field, on a button or on anything editable, so it never clashes with typing or pressing a button).
+  Hint "Haz clic en el video para marcar un punto" while paused and taking changes (gone once a point is placed). Phones unchanged.
+- **What a video pin stores** (same object as a design pin, schema 1, design fields unchanged): `t` = `currentTime` when placed, 3 decimals (the
+  reel is then seeked to exactly that `t`, so the frame on screen is the stored one); `frame` = `Math.round(t × fps)` (`fps` per file in
+  `RR.VIDEOS`, measured with ffprobe; `t` is what to seek to, `frame` is a label); `snapshot` = JPEG data URL of that frame, ~240 px wide,
+  quality 0.7 (≈ 15–30 KB each, saved in localStorage with the change: keep it small); `media` = { id: reel key `weekId-day`, src: video path,
+  w / h: `videoWidth` / `videoHeight` }. A change with a pin always carries its moment ("En 0:04" = `floor(t)`), even if the box wasn't ticked.
+- **Known limitation**: the video files have no hash in their name (`assets/video/1.mp4`), so `media.src` doesn't identify the VERSION of the
+  reel the point refers to (a re-cut with the same name would silently move every point). In production `src` must identify the version
+  (hashed name, or a version id next to it); `w` / `h` and `snapshot` help catch a mismatch meanwhile.
+- **When a pin shows**: a sent pin only within **±0.5 s** of its `t` (`RR.pinNear`), playing or paused; the point not sent yet always.
+  Cards with a pin show its number; hover or click highlights its pin and dims the others; the click also jumps the reel to `t` and pauses it.
+  Clicking a sent pin brings its card into view.
+- **Phones (< 900 px)**: read-only. "Pedir cambios" shows the sent pins on its (object-cover) video near their moment, cards carry their number
+  (tapping a card also shows its moment). Tapping the video keeps its old behaviour. Creating pins on phones is step 3.
+- **Samsung canvas mode**: the pin is measured on the `<canvas>` copy with the video's size (see `AGENTS.md`); the workaround is unchanged.
+- `RR.exportPins()` also lists reel changes with a pin (`kind: 'reel'`, reel key and title, date, text, tags, the whole pin).
