@@ -40,12 +40,13 @@ also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`). Don'
 
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles
   in `css/theme.css` (or check the class exists in `css/tailwind.css` first).
-- On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1` (e.g., `v3.0` → `v3.1`) and add one line for it at the end of
-  the change log in `CHANGELOG.md` (`- **vX.Y:** what changed`). The history goes there, never next to `RR.VERSION`.
+- On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1` (e.g., `v3.0` → `v3.1`). There is no change log file to update
+  (it was removed in v3.141 because it grew with every small change): the git commit message ("v. 3.141: …") is the record.
+  Don't create a change log, and don't add history to `README.md` or next to `RR.VERSION`. To look up past changes, use `git log`.
 
 ## Comments (changed in v3.140)
 
-Comments say what the code does now and *why*, briefly. They are not a change history: git and `CHANGELOG.md` keep that.
+Comments say what the code does now and *why*, briefly. They are not a change history: git keeps that.
 - Don't add `NEW (vX.Y)` / `CHANGED (vX.Y)` tags, "was …" / "used to …" notes, or the story of earlier attempts.
 - When you change code, rewrite its comment to describe the new state instead of stacking a new comment on top of the old one.
 - Keep (and keep short) the reason behind anything that looks unnecessary or that a rewrite could break: browser workarounds,

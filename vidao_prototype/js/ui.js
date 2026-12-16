@@ -129,7 +129,7 @@
 
   /* =====================================================================================================
      SAMSUNG INTERNET VIDEO WORKAROUND. READ THIS BEFORE REMOVING OR "SIMPLIFYING" IT.
-     (Notes for people and AI assistants. Also summarised in README.md → "Workarounds" and in AGENTS.md.)
+     (Notes for people and AI assistants. Also summarised in AGENTS.md.)
 
      WHAT IT DOES
        In Samsung Internet only, the reel's real <video> is hidden (display: none) and what the viewer sees is

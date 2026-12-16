@@ -33,3 +33,19 @@ Static HTML/JS/CSS prototype with no build step (React 18, htm, Font Awesome, an
 - **URL flags for testing:** `#debug` (debug panel), `#largos` (long-name stress test with separate storage), `#canvas` / `#nocanvas` (toggle Samsung canvas video mode).
 - **Replace behavior:** Set `RR.REPLACE_MODE` in `js/data.js` to `'undo'` (inline replace) or `'sheet'` (confirmation sheet).
 - **Responsive layout (v3.0):** two layouts only. Below 900px wide (phones, and tablets held upright) the phone layout is used; from 900px up the desktop layout is used (sidebar, "Pedir cambios" as a side panel, centred modals). The line is set in two places that must match: `RR.DESKTOP_MIN` in `js/ui.js` and the `@media (min-width: 900px)` rules in `css/theme.css`. Screens switch structure with the `RR.useDesktop()` hook; desktop-only styles are at the end of `css/theme.css`.
+
+## Common edits
+- **Colors:** in `css/theme.css`, edit the three numbers (red green blue) after the color name. `--primary` is the client's accent (buttons and selections); `--notify` is the red of the "new" dots and counts; `--danger` the red of delete actions.
+- **Font:** replace the Google Fonts link in `index.html` and the name in `--font-sans` in `css/theme.css`.
+- **Texts, characters, tracks:** edit them in `js/data.js` (keep quotes, commas and brackets intact).
+- **Designs:** `js/data.js` → "DISEÑO" SECTION (`RR.DESIGNS` library, `RR.DESIGN_REVIEW` "Por aprobar", `RR.DESIGN_CHIPS` chips); images go in `assets/diseño/`.
+- **A 7th video:** add `7.mp4` to `assets/video/` and `7.jpg` to `assets/posters/`, a `7:` line in `RR.VIDEOS`, and put `7` in place of a `null` in a week's `videos:` list (`js/data.js`).
+- **Icons:** names come from fontawesome.com (free icons), e.g. `name="music"`.
+
+## Test on your phone from your Mac (VS Code)
+1. Open the folder in VS Code, install the "Live Server" extension and click "Go Live" (port 5500).
+2. Find your Mac's IP: System Settings → Wi-Fi → Details… (e.g. 192.168.1.23).
+3. On the phone (same Wi-Fi) open `http://192.168.1.23:5500`. If it can't connect, set the VS Code setting "liveServer host" to `0.0.0.0` and restart Go Live.
+
+## History
+There is no change log file: each iteration is one git commit ("v. 3.140: …"); `git log` is the history.
