@@ -7,18 +7,18 @@
   const { useState, useRef, useEffect, useLayoutEffect } = React;
   const { html, cx, Icon, Button } = RR;
 
-  /* CHANGED: badges are now in capitals with a little letter spacing (class "badge-caps" in css/theme.css) */
-  /* CHANGED (v1.6): badge wording comes from RR.BADGES in data.js ("EN EL REEL", was "ACTUAL"; "ELEGIDO") */
+  /* Badges in capitals with a little letter spacing (class "badge-caps" in css/theme.css) */
+  /* badge wording comes from RR.BADGES in data.js ("EN EL REEL", "ELEGIDO") */
   const ActualBadge = () => html`<span class="badge-caps shrink-0 whitespace-nowrap rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">${RR.BADGES.current}</span>`;
   const SentBadge = () => html`<span class="badge-caps shrink-0 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-[11px] font-medium text-muted">${RR.BADGES.chosen}</span>`;
 
   /* Radio indicator: filled when selected.
-     NEW (v1.11): on character photos, the SELECTED one also gets rr-radio-halo (a 2px page-colour border, css/theme.css) */
+     On character photos, the SELECTED one also gets rr-radio-halo (a 2px page-colour border, css/theme.css) */
   const Radio = ({ on, class: className = '' }) => html`<span aria-hidden="true"
     class=${cx('inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border-2', on ? 'rr-radio-on' : 'border-foreground/50 bg-black/30', className)}>
     ${on && html`<${Icon} name="check" class="text-[11px]" />`}</span>`;
 
-  /* NEW (v1.8): progress ring around the play / pause circle of the sample that is playing.
+  /* progress ring around the play / pause circle of the sample that is playing.
      A faint full circle (the track) with a white arc that grows as the sample plays, starting at the top.
      It is white (--foreground), NOT the accent colour, so "playing" is never mistaken for "selected"
      (selection = accent outline on the card + filled round selector). Styles: .rr-play-ring in css/theme.css.
@@ -46,31 +46,31 @@
   /* ---------- Música / Voz ---------- */
   function AudioList({ cat, selectedId, loggedId, playingId, onToggle, onPreview }) {
     const items = RR.libraryFor(cat);
-    /* CHANGED (v1.4): tapping a row now PLAYS its sample (listening is what people do most here, and a name alone
+    /* Tapping a row PLAYS its sample (listening is what people do most here, and a name alone
        says little about how a track sounds). Choosing is done with the round selector on the right, which has a
-       44px tap area. Before, tapping anywhere on the row chose it, which made accidental choices easy. */
+       44px tap area (tapping anywhere on the row to choose made accidental choices easy). */
     return html`<div role="radiogroup" aria-label=${RR.category(cat).label} class="flex flex-col gap-2">
       ${items.map((a, i) => {
         const selected = selectedId ? selectedId === a.id : i === 0;
         const playing = playingId === a.id;
-        // CHANGED (v1.5): data-asset lets a tapped tag in the text box scroll to this row
+        // data-asset lets a tapped tag in the text box scroll to this row
         return html`<div key=${a.id} data-asset=${a.id} style=${{ scrollMarginTop: 8 }} role="button" tabIndex="0" aria-label=${`${playing ? 'Detener' : 'Escuchar'} ${a.name}`}
           onClick=${() => onPreview(a)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPreview(a))}
           class=${cx('rr-audio-row flex cursor-pointer items-center gap-3 rounded-xl border py-2 pl-2 pr-1 transition-colors', selected ? 'rr-sel-border bg-surface-2' : 'border-border bg-surface')}>
-          ${/* CHANGED (v1.8): the circle is now "relative" so the progress ring can sit on top of it while playing */''}
+          ${/* the circle is "relative" so the progress ring can sit on top of it while playing */''}
           <span aria-hidden="true"
             class="rr-audio-play relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-2 text-foreground">
             <${Icon} name=${playing ? 'pause' : 'play'} class=${playing ? '' : 'ml-0.5'} />
             ${playing && html`<${PlayRing} />`}
           </span>
           <div class="min-w-0 flex-1">
-            ${/* CHANGED (long names): the name may use 2 lines before it is cut with "…" (was 1) */''}
+            ${/* the name may use 2 lines before it is cut with "…" */''}
             <div class="flex items-start gap-2">
               <p class="clamp-2 wrap-any text-[15px] font-medium leading-snug">${a.name}</p>
               ${i === 0 && html`<${ActualBadge} />`}
               ${loggedId === a.id && i !== 0 && html`<${SentBadge} />`}
             </div>
-            ${/* CHANGED (Round 12): voices show only their description (the "Muestra de voz, " prefix was removed) */''}
+            ${/* voices show only their description (no "Muestra de voz, " prefix) */''}
             <p class="truncate text-[13px] text-muted">${a.meta}</p>
           </div>
           <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir ${a.name}`}
@@ -83,10 +83,10 @@
     </div>`;
   }
 
-  /* NEW (v1.8): badge on a character photo ("EN EL REEL" / "ELEGIDO").
+  /* Badge on a character photo ("EN EL REEL" / "ELEGIDO").
      Problem it fixes: when a label breaks into 2 lines, browsers keep the box as wide as the space it is
      allowed, not as wide as its longest line, which left an empty dark strip on the right ("EN EL ▮▮▮ / REEL").
-     Now the browser breaks the lines as usual, then the box is measured and narrowed to the longest line.
+     So the browser breaks the lines as usual, then the box is measured and narrowed to the longest line.
      If a single word is wider than the space (e.g. "ELEGIDO" on most phones), it first loses its letter spacing
      and some padding (.rr-badge-tight in css/theme.css), and only on very narrow phones also gets 10px text
      (.rr-badge-tighter), instead of spilling out of the box.
@@ -119,13 +119,13 @@
 
   /* ---------- Personaje grid ---------- */
   function CharacterGrid({ selectedId, loggedId, onToggle, onZoom }) {
-    // NEW: the bottom edge always cuts a row in the middle, so part of the next row peeks (RR.useRowPeek in ui.js)
+    // The bottom edge always cuts a row in the middle, so part of the next row peeks (RR.useRowPeek in ui.js)
     const gridRef = useRef(null);
     RR.useRowPeek(gridRef);
     return html`<div ref=${gridRef} class="grid grid-cols-3 gap-x-2.5 gap-y-4">
       ${RR.CHARACTERS.map((c, i) => {
         const selected = selectedId ? selectedId === c.id : i === 0;
-        // CHANGED (v1.5): small scroll margin (was scroll-mt-16, for chips that used to sit on top of the grid)
+        // small scroll margin
         return html`<div key=${c.id} data-asset=${c.id} class="min-w-0" style=${{ scrollMarginTop: 8 }}>
           <div class="rr-char relative">
             <button type="button" role="radio" aria-checked=${selected} aria-label=${`Elegir a ${c.name}`} onClick=${() => onToggle(c, i)}
@@ -133,17 +133,16 @@
               <img src=${RR.src(c.file)} alt="" loading="lazy" draggable="false" class="h-full w-full object-cover" />
             </button>
             <${Radio} on=${selected} class=${cx('pointer-events-none absolute right-2 top-2', selected && 'rr-radio-halo')} />
-            ${/* CHANGED: the ACTUAL / ELEGIDO badge now sits on the photo (top-left), so the name below gets the full width */''}
-            ${/* CHANGED (v1.6): "EN EL REEL" is longer than "ACTUAL", so on the grid the badge may wrap to 2 lines ("EN EL / REEL");
-                 its width stops before the round selector at the top-right, so the two never overlap on any phone */''}
-            ${/* CHANGED (v1.8): the badge is now GridBadge (above), so its dark box hugs the text when it breaks into 2 lines */''}
+            ${/* The EN EL REEL / ELEGIDO badge sits on the photo (top-left), so the name below gets the full width. */''}
+            ${/* The badge may wrap to 2 lines ("EN EL / REEL"); its width stops before the round selector at the top-right, so the two never overlap on any phone. */''}
+            ${/* GridBadge (above) makes its dark box hug the text when it breaks into 2 lines */''}
             ${(i === 0 || (loggedId === c.id && i !== 0)) && html`<${GridBadge} text=${i === 0 ? RR.BADGES.current : RR.BADGES.chosen} />`}
             <button type="button" aria-label=${`Ver a ${c.name} en grande`} onClick=${() => onZoom(i)}
               class="rr-zoom absolute bottom-0 right-0 inline-flex h-11 w-11 items-center justify-center">
               <span class="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/65 text-white"><${Icon} name="magnifying-glass-plus" class="text-[13px]" /></span>
             </button>
           </div>
-          ${/* CHANGED (long names): the name may use 2 lines before it is cut with "…" */''}
+          ${/* the name may use 2 lines before it is cut with "…" */''}
           <p class=${cx('clamp-2 wrap-any mt-1.5 text-[14px] leading-snug', selected ? 'font-semibold' : '')}>${c.name}</p>
         </div>`;
       })}
@@ -151,7 +150,7 @@
   }
 
   /* ---------- Guion card ---------- */
-  /* NEW (v3.112): GitHub-style diff (desktop). CHANGED (v3.113): not granular: spaces, blank lines, capitals and punctuation are ignored
+  /* GitHub-style diff (desktop). Not granular: spaces, blank lines, capitals and punctuation are ignored
      (a line only counts as changed when its words changed), and a pair of lines that share few words is shown as a whole
      line replaced instead of word by word. */
   const wordKey = (w) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -206,26 +205,26 @@
   };
 
   /* ---------- Guion card ---------- */
-  /* CHANGED (v3.112): on desktop an edited script shows what changed (GitHub-style diff against the original); the phone keeps the plain text
-     CHANGED (v3.113): desktop: no box around the script (no border / fill / padding); the title is the script's own name */
+  /* On desktop an edited script shows what changed (GitHub-style diff against the original); the phone keeps the plain text.
+     Desktop: no box around the script (no border / fill / padding); the title is the script's own name. */
   function ScriptCard({ text, base, name, edited, onEdit }) {
     const desk = RR.useDesktop();
     const diff = desk && edited && base != null && lineKey(text) !== lineKey(base);
     return html`<div class=${desk ? 'px-4 pb-1 pt-1' : 'rounded-xl border border-border bg-surface p-4'}>
-      ${/* CHANGED (v3.114): desktop: no header (icon + title + "Editado"); the phone keeps it */''}
+      ${/* desktop: no header (icon + title + "Editado"); the phone keeps it */''}
       ${!desk && html`<div class="mb-2 flex items-center gap-2">
         <${Icon} name="file-lines" class="text-muted" />
         <p class="min-w-0 flex-1 truncate text-[15px] font-medium">Guion del reel</p>
         ${edited && html`<span class="rounded-md bg-surface-2 px-1.5 py-0.5 text-[11px] font-medium text-muted">Editado</span>`}
       </div>`}
       ${diff ? html`<${RR.ScriptDiff} base=${base} text=${text} />` : html`<p class=${cx('whitespace-pre-line leading-relaxed', desk ? 'rr-script-text' : 'text-[14px] text-muted')}>${text}</p>`}
-      ${/* CHANGED (v3.115): no pencil icon; label "Editar guion" */''}
+      ${/* no pencil icon; label "Editar guion" */''}
       <${Button} variant="secondary" class="mt-4 w-full" onClick=${onEdit}>Editar guion<//>
     </div>`;
   }
 
   /* Inline script editor (Zone 2) */
-  /* CHANGED (v3.112): desktop: the box is as tall as its text (no inner scroll); the panel around it scrolls instead */
+  /* desktop: the box is as tall as its text (no inner scroll); the panel around it scrolls instead */
   RR.ScriptEditor = function ScriptEditor({ text, onChange }) {
     const ref = useRef(null);
     const desk = RR.useDesktop();
@@ -245,7 +244,7 @@
     const playingId = RR.useAudioCurrent();
     const stagedSwap = staged.find((p) => p.cat === cat && p.kind === 'swap');
     const loggedId = logged[cat];
-    // CHANGED (v1.6): with no new pick, the choice already sent (ELEGIDO) shows as selected, not the item EN EL REEL
+    // With no new pick, the choice already sent (ELEGIDO) shows as selected, not the item EN EL REEL
     const selectedId = stagedSwap ? stagedSwap.assetId : (loggedId || null);
     return html`<div class="px-4 pb-4">
       ${(cat === 'musica' || cat === 'voz') && html`<${AudioList} cat=${cat} selectedId=${selectedId} loggedId=${loggedId} playingId=${playingId} onToggle=${onToggleAsset} onPreview=${onPreview} />`}
@@ -258,12 +257,12 @@
      mode "carousel": thumbnails + "Elegir este personaje" button
      mode "single": one image only (opened from a comment badge) */
   RR.Lightbox = function Lightbox({ index: startIndex, mode, selectedId, hasEarlier = false, onChoose, onClose }) {
-    RR.usePauseVideos();   // NEW (v1.7): the preview covers the reel, so it pauses it (see ui.js)
+    RR.usePauseVideos();   // the preview covers the reel, so it pauses it (see ui.js)
     const [index, setIndex] = useState(startIndex);
     const thumbsRef = useRef(null);
-    const desk = RR.useDesktop();   // NEW (v3.2)
+    const desk = RR.useDesktop();
     const item = RR.CHARACTERS[index];
-    // NEW (v3.2): desktop: left / right arrow keys and on-screen arrows move between characters (carousel only)
+    // desktop: left / right arrow keys and on-screen arrows move between characters (carousel only)
     useEffect(() => {
       if (mode !== 'carousel') return undefined;
       const key = (e) => {
@@ -280,7 +279,7 @@
     }, [index]);
     const isCurrent = index === 0;
     const isSelected = selectedId ? selectedId === item.id : isCurrent;
-    /* NEW (v1.4): swipe the big photo. Left / right = next / previous character (carousel only); down = close.
+    /* Swipe the big photo. Left / right = next / previous character (carousel only); down = close.
        The photo follows the finger while dragging; a short or mostly-vertical move left/right does nothing. */
     const [drag, setDrag] = useState(null);   // { x, y, dx, dy, axis }
     const last = RR.CHARACTERS.length - 1;
@@ -323,10 +322,10 @@
             class=${cx('absolute top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 disabled:opacity-0', pos)}><${Icon} name=${ic} /></button>`)}
       </div>
       ${mode === 'carousel' && html`
-        ${/* FIXED (Round 12): 4px padding above and below the strip so the selection ring isn't cut off
+        ${/* 4px padding above and below the strip so the selection ring isn't cut off
              (a sideways-scrolling row also clips anything that sticks out at the top and bottom).
-             The ring is now the accent colour, like the other selected items. */''}
-        <div ref=${thumbsRef} class=${cx('mt-2 flex gap-2 overflow-x-auto px-4', desk ? 'rr-thin-scroll' : 'no-scrollbar')} style=${{ paddingTop: 4, paddingBottom: desk ? 10 : 4 }}>   ${/* CHANGED (v3.2): desktop thumbnails keep one size and show a thin scrollbar (a mouse can't swipe) */''}
+             The ring is the accent colour, like the other selected items. */''}
+        <div ref=${thumbsRef} class=${cx('mt-2 flex gap-2 overflow-x-auto px-4', desk ? 'rr-thin-scroll' : 'no-scrollbar')} style=${{ paddingTop: 4, paddingBottom: desk ? 10 : 4 }}>   ${/* desktop thumbnails keep one size and show a thin scrollbar (a mouse can't swipe) */''}
           ${RR.CHARACTERS.map((c, i) => html`<button key=${c.id} type="button" aria-label=${c.name} onClick=${() => setIndex(i)}
             style=${{ flex: desk ? '0 0 76px' : '0 0 calc((100% - 5 * 8px) / 5.5)' }}
             class=${cx('aspect-[4/5] overflow-hidden rounded-lg', i === index ? 'rr-sel-ring' : 'opacity-60')}>
@@ -334,7 +333,7 @@
         </div>
         <div class="p-4">
           <${Button} class="w-full" disabled=${isSelected} onClick=${() => onChoose(item, index)}>
-            ${/* CHANGED (v1.6): with a choice already sent, the character in the reel says "Volver al personaje actual" (it is a real change now) */''}
+            ${/* With a choice already sent, the character in the reel says "Volver al personaje actual" (it is a real change) */''}
             ${isSelected ? html`<${Icon} name="check" />${isCurrent ? 'Personaje actual' : 'Personaje elegido'}` : isCurrent ? (hasEarlier ? 'Volver al personaje actual' : 'Mantener personaje actual') : 'Elegir este personaje'}
           <//>
         </div>`}

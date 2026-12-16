@@ -40,10 +40,10 @@
     return d === 1 ? 'ayer' : `hace ${d} días`;
   };
 
-  /* NEW (v2.2): when something happened, in the way people say it. Recent = relative, older = a date:
+  /* When something happened, in the way people say it. Recent = relative, older = a date:
      "hace un momento" · "hace 30 min" · "hace 2 h" (today) · "ayer" · "hace 6 días" · "el 7 de noviembre"
      · "el 7 de noviembre de 2025" (the year only when it isn't this year, so January never reads as "next November").
-     Used for "Aprobado …" in Diseño. (Comment cards keep RR.timeAgo above.) */
+     Used for "Aprobado …" in Diseño. (Comment cards use RR.timeAgo above.) */
   const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   RR.dateStamp = (ts) => {
     const now = new Date(), d = new Date(ts);
@@ -63,7 +63,7 @@
     const n = parseFloat(ago) || 0, unit = String(ago).slice(-1);
     return OPENED - n * (unit === 'm' ? 60000 : unit === 'h' ? 3600000 : 86400000);
   };
-  /* ---------- NEW (v2.3): open the phone keyboard for a text box on a screen that isn't on screen yet ----------
+  /* ---------- open the phone keyboard for a text box on a screen that isn't on screen yet ----------
      WORKAROUND (iPhone / iPad Safari): the keyboard only opens if focus happens *during* the tap. A screen that slides
      in afterwards and then calls .focus() gets a cursor but NO keyboard. So, during the tap, we focus a hidden text
      field (this opens the keyboard); the new screen then moves the focus to its real text box (RR.takeKeyboard) and
@@ -94,8 +94,8 @@
   };
 
   RR.isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  /* NEW (v3.0): desktop layout. True from 900px wide (same number as the @media rule in css/theme.css, keep both in step).
-     Below that the phone layout is used as it always was (this includes a tablet held upright). Screens call this hook
+  /* Desktop layout. True from 900px wide (same number as the @media rule in css/theme.css, keep both in step).
+     Below that the phone layout is used (this includes a tablet held upright). Screens call this hook
      and render a different structure; it re-renders when the window crosses the line. */
   RR.DESKTOP_MIN = 900;
   RR.useDesktop = () => {
@@ -128,7 +128,7 @@
   };
 
   /* =====================================================================================================
-     NEW (v1.9): SAMSUNG INTERNET VIDEO WORKAROUND. READ THIS BEFORE REMOVING OR "SIMPLIFYING" IT.
+     SAMSUNG INTERNET VIDEO WORKAROUND. READ THIS BEFORE REMOVING OR "SIMPLIFYING" IT.
      (Notes for people and AI assistants. Also summarised in README.md → "Workarounds" and in AGENTS.md.)
 
      WHAT IT DOES
@@ -248,7 +248,7 @@
      Only replacements and the edited script count; plain category tags are ignored. Returns '' if there are none. */
   RR.swapSentence = (tags) => {
     const W = RR.SWAP_SENTENCE;
-    tags = tags.filter((t) => !t.replaced);   // NEW (Round 14): replaced choices are not part of the sentence
+    tags = tags.filter((t) => !t.replaced);   // replaced choices are not part of the sentence
     const swaps = tags.filter((t) => t.kind === 'swap').map((t) => W.swap(RR.category(t.cat).about, RR.tagLabel(t)));
     const script = tags.some((t) => t.kind === 'script');
     const parts = [];
@@ -266,16 +266,14 @@
   };
   const Icon = RR.Icon;
 
-  /* NEW: comment count drawn inside a filled speech bubble (replaces "comment icon + round count badge").
+  /* Comment count drawn inside a filled speech bubble.
      18x16px, a hair bigger than the 15px icons around it, so a 2-character count fits. Bubble = foreground colour
      (white), number = background colour (black). More than 9 comments shows "+9". */
-  /* CHANGED: muted={true} = same icon with a gray bubble (lighter), used next to the "Tus cambios" heading.
-     (Replaces the outline version, which looked too heavy.) */
-  /* CHANGED (v1.6): outline=true draws the same bubble as a line (no fill, no number), e.g. on "Pedir cambios"
-     before there are any changes. It replaces the generic Font Awesome comment icon there. */
+  /* muted={true} = same icon with a gray bubble (lighter), used next to the "Tus cambios" heading (an outline version looked too heavy). */
+  /* outline=true draws the same bubble as a line (no fill, no number), e.g. on "Pedir cambios" before there are any changes. */
   const BUBBLE = 'M4 0h10a4 4 0 0 1 4 4v5a4 4 0 0 1-4 4H8.6l-3.4 2.8a.6.6 0 0 1-1-.46V13H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z';
-  /* NEW (v3.109): the line that opens a reply: the author's name ("Marco", RR.USER_NAME) with its "hace X min" right beside it. Replies simulate someone else
-     answering, so they carry a name (comments do not, see v1.5). Used by reels and designs, phone and desktop. */
+  /* The line that opens a reply: the author's name ("Marco", RR.USER_NAME) with its "hace X min" right beside it. Replies simulate someone else
+     answering, so they carry a name (comments do not). Used by reels and designs, phone and desktop. */
   RR.ReplyHead = function ReplyHead({ createdAt }) {
     return html`<div class="rr-reply-head flex min-w-0 flex-1 items-baseline gap-2">
       <span class="min-w-0 truncate text-[13px] font-semibold">${RR.USER_NAME}</span>
@@ -303,14 +301,14 @@
      variant: primary | secondary | ghost | outline | danger | dangerGhost | inverse | success
      size: md | sm | icon */
   const VARIANTS = {
-    primary: 'rr-btn-fill',   // CHANGED (v1.11): calmer green fill + dark text, see .rr-btn-fill in css/theme.css (was bg-primary)
+    primary: 'rr-btn-fill',   // calmer green fill + dark text, see .rr-btn-fill in css/theme.css
     secondary: 'bg-surface-2 text-foreground hover:bg-surface-2/80',
     outline: 'border border-border bg-transparent text-foreground hover:bg-surface-2',
     ghost: 'bg-transparent text-foreground hover:bg-surface-2',
     danger: 'bg-danger text-white hover:bg-danger/90',
-    dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // NEW: red text, no fill (quiet destructive choice)
-    inverse: 'rr-btn-inverse',   // NEW (v1.11): white with dark text, a strong but neutral confirm (e.g. "Rehacer reel")
-    success: 'rr-btn-fill',   // CHANGED (v1.11): same green and dark text as primary (was a second green with white text)
+    dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // red text, no fill (quiet destructive choice)
+    inverse: 'rr-btn-inverse',   // white with dark text, a strong but neutral confirm (e.g. "Rehacer reel")
+    success: 'rr-btn-fill',   // same green and dark text as primary
   };
   const SIZES = { md: 'h-12 px-4 text-[15px]', sm: 'h-9 px-3 text-sm', icon: 'h-12 w-12' };
   RR.Button = function Button({ variant = 'primary', size = 'md', class: className = '', children, ...rest }) {
@@ -321,28 +319,28 @@
   };
 
   /* Round icon-only button (44px touch target) */
-  /* NEW (v3.11): the red "Por aprobar" dot on a tile or thumbnail (the parent must be position: relative). Size and ring: .rr-dot in css/theme.css
-     (bigger on desktop). Has a tooltip and an accessible label (C12). */
+  /* The red "Por aprobar" dot on a tile or thumbnail (the parent must be position: relative). Size and ring: .rr-dot in css/theme.css
+     (bigger on desktop). Has a tooltip and an accessible label. */
   RR.PendingDot = function PendingDot() {
     return html`<span class="rr-dot rr-notify" role="img" title="Por aprobar" aria-label="Por aprobar"></span>`;
   };
 
   RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', dot = false, ...rest }) {
-    // NEW (v3.17): dot = red "Por aprobar" dot on the corner (arrows that lead to reels waiting for a decision)
+    // dot = red "Por aprobar" dot on the corner (arrows that lead to reels waiting for a decision)
     return html`<button type="button" aria-label=${dot ? `${label} (${typeof dot === 'number' ? dot + (dot === 1 ? ' reel por aprobar' : ' reels por aprobar') : 'hay reels por aprobar'})` : label} ...${rest}
       class=${RR.cx(dot && 'relative', 'inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>
       <${Icon} name=${icon} variant=${variant} class="text-[17px]" />
-      ${/* CHANGED (v3.124): when dot is a number it is printed inside the dot on desktop ("9+" from 10); the phone keeps the plain dot (CSS) */''}
+      ${/* when dot is a number it is printed inside the dot on desktop ("9+" from 10); the phone keeps the plain dot (CSS) */''}
       ${!!dot && html`<span class="rr-dot rr-arrow-dot rr-notify" aria-hidden="true">${typeof dot === 'number' ? (dot > 9 ? '9+' : dot) : ''}</span>`}
     </button>`;
   };
 
   /* Tag badge (with optional ✕ to remove, or tappable)
-     CHANGED (long names): small badges (comment cards) may now use the full width of the card before the name is cut
-     with "…"; badges in the composer may grow to 240px (was 160px for both). */
-  /* CHANGED (Round 14): a replaced tag (tag.replaced) is faded, its name crossed out, followed by "Anterior" (RR.REPLACE.replacedLabel).
+     Small badges (comment cards) may use the full width of the card before the name is cut
+     with "…"; badges in the composer may grow to 240px. */
+  /* A replaced tag (tag.replaced) is faded, its name crossed out, followed by "Anterior" (RR.REPLACE.replacedLabel).
      "struck" gives the same faded + crossed-out look without the word (used in the replace sheet's preview). */
-  /* CHANGED (v1.4): staged={true} = a tag waiting in the text box (not sent yet). It gets a faint tint of the accent colour,
+  /* staged={true} = a tag waiting in the text box (not sent yet). It gets a faint tint of the accent colour,
      with the icon and arrow in the accent, so it reads as "what you just chose". Once sent, the same tag on a comment card is
      neutral gray again. Colours in css/theme.css (.rr-tag-staged). */
   RR.TagBadge = function TagBadge({ tag, onRemove, onClick, size = 'md', pop = false, struck = false, staged = false }) {
@@ -353,7 +351,7 @@
       <span class="rr-tag-name min-w-0 truncate" style=${size === 'sm' ? null : { maxWidth: 240 }}>${RR.tagLabel(tag)}</span>
       ${tag.replaced && html`<span class="shrink-0 text-muted">${RR.REPLACE.replacedLabel}</span>`}`;
     const base = RR.cx('inline-flex items-center gap-1.5 rounded-lg text-foreground shrink-0', staged ? 'rr-tag-staged' : 'bg-surface-2', size === 'sm' ? 'h-6 max-w-full px-2 text-xs' : 'h-8 pl-2.5 text-[13px]', onRemove ? 'pr-1' : size === 'sm' ? '' : 'pr-2.5', pop && 'pill-pop', (struck || tag.replaced) && 'rr-tag-replaced');
-    /* NEW (v1.5): a tag can be tappable AND removable (tags waiting in the text box): the name opens the element,
+    /* a tag can be tappable AND removable (tags waiting in the text box): the name opens the element,
        the "x" removes the tag. Two separate buttons side by side. */
     if (onClick && onRemove) return html`<span class=${base}>
       <button type="button" aria-label=${`Abrir ${cat.label}: ${RR.tagLabel(tag)}`} onMouseDown=${(e) => e.preventDefault()} onClick=${onClick}
@@ -375,32 +373,32 @@
       class="inline-flex h-6 items-center rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70">${RR.formatTime(time)}</button>`;
   };
 
-  /* ---------- NEW (v1.7): pause the reel when something covers it ----------
+  /* ---------- Pause the reel when something covers it ----------
      Any sheet, dialog, the character preview or the side menu pauses the video(s) on screen when it opens: its dark
      backdrop covers the player (and tapping the backdrop closes the layer), so the person couldn't pause it themselves.
      The video is NOT started again when the layer closes (the person taps play). This pause is not remembered as a
-     "manual pause", so the next reel still starts by itself as before. */
+     "manual pause", so the next reel still starts by itself. */
   RR.usePauseVideos = () => {
     useEffect(() => { document.querySelectorAll('video').forEach((v) => { if (!v.paused) v.pause(); }); }, []);
   };
 
   /* ---------- Bottom sheet ---------- */
   RR.Sheet = function Sheet({ onClose, children, class: className = '', z = 'z-40' }) {
-    RR.useBack(true, onClose);   // NEW: the phone's Back key closes the sheet
-    RR.usePauseVideos();         // NEW (v1.7): also covers the action sheets, which are built on this one
+    RR.useBack(true, onClose);   // the phone's Back key closes the sheet
+    RR.usePauseVideos();         // also covers the action sheets, which are built on this one
     return html`<div class=${RR.cx('rr-sheet-wrap absolute inset-0 flex flex-col justify-end', z)}>
       <div class="absolute inset-0 bg-black/60 fade-in" onClick=${onClose}></div>
       <div role="dialog" aria-modal="true"
         style=${{ maxHeight: 'min(90%, calc(var(--app-h, 100dvh) - 24px))' }}
         class=${RR.cx('rr-sheet relative slide-up rounded-t-2xl border-t border-border bg-surface pb-2 flex flex-col min-h-0', className)}>
-        ${/* CHANGED: the sheet can never be taller than the visible screen (keyboard included); its content scrolls inside */''}
+        ${/* The sheet can never be taller than the visible screen (keyboard included); its content scrolls inside */''}
         <div class="rr-sheet-grab mx-auto mt-2 mb-1 h-1 w-10 shrink-0 rounded-full bg-surface-2"></div>
         ${children}
       </div>
     </div>`;
   };
 
-  /* ---------- NEW (Round 14): action sheet ----------
+  /* ---------- action sheet ----------
      A short question that slides up from the bottom (instead of a centred dialog), with full-width buttons.
      Tapping outside it, dragging it down or the phone's Back key closes it = "keep doing what I was doing",
      so it never needs a "Cancelar / Seguir editando" button of its own.
@@ -408,7 +406,7 @@
   RR.ActionSheet = function ActionSheet({ title, body, extra, note, actions, onClose }) {
     return html`<${RR.Sheet} onClose=${onClose} z="z-50">
       <div class="min-h-0 overflow-y-auto px-5 pt-2" style=${{ paddingBottom: 'calc(8px + env(safe-area-inset-bottom, 0px))' }}>
-        ${/* CHANGED (v1.1): an "X" at the top-right, on the title's line (same as the edit / reply sheet). It closes the sheet
+        ${/* An "X" at the top-right, on the title's line (same as the edit / reply sheet). It closes the sheet
              = "keep doing what I was doing", like tapping outside, dragging down or the Back key. */''}
         <div class="flex items-start gap-2">
           <h2 class="min-w-0 flex-1 pt-2 text-[17px] font-semibold leading-snug">${title}</h2>
@@ -424,10 +422,10 @@
     <//>`;
   };
 
-  /* ---------- NEW: phone "Back" button (Android back key / back gesture, browser back) ----------
+  /* ---------- Phone "Back" button (Android back key / back gesture, browser back) ----------
      Every layer that sits on top of something (Pedir cambios, a sheet, a dialog, the side menu, a library...)
      calls RR.useBack(isOpen, closeIt). While at least one layer is open we keep ONE extra entry in the browser
-     history, so the Back key no longer leaves the page: it runs the close action of the layer on top.
+     history, so the Back key doesn't leave the page: it runs the close action of the layer on top.
      When the last layer closes by itself (X, Cancelar...), that extra entry is removed again. */
   RR.backStack = (() => {
     const stack = [];        // open layers, last = on top
@@ -442,7 +440,7 @@
       push();                                  // layers are still open: keep the next Back press inside the app
       top.run();
     });
-    // NEW (v3.2): desktop only: Esc closes the layer on top (dialog, sheet, image viewer, menu...), the same action as the phone's Back key
+    // desktop only: Esc closes the layer on top (dialog, sheet, image viewer, menu...), the same action as the phone's Back key
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || !stack.length) return;
       if (!window.matchMedia || !window.matchMedia('(min-width: 900px)').matches) return;
@@ -454,9 +452,9 @@
       remove(entry) {
         const i = stack.indexOf(entry);
         if (i >= 0) stack.splice(i, 1);
-        // FIXED (v3.8): the extra history entry is only dropped once the stack is STILL empty a moment later. Closing one layer and opening
-        // another in the same step (the "⋮" menu -> "Editar" / "Responder" sheet) used to drop and re-add it in a way that lost the entry,
-        // so closing the sheet then sent the browser Back, out of the prototype.
+        // The extra history entry is only dropped once the stack is STILL empty a moment later. Closing one layer and opening
+        // another in the same step (the "⋮" menu -> "Editar" / "Responder" sheet) would otherwise drop and re-add it in a way that loses the entry,
+        // so closing the sheet would send the browser Back, out of the prototype.
         if (!stack.length && guard) {
           setTimeout(() => { if (!stack.length && guard) { guard = false; ignore++; history.back(); } }, 0);
         }
@@ -479,8 +477,8 @@
   /* "extra" (optional) = anything to show between the text and the buttons (e.g. a preview of the pending draft).
      With 3 or more actions the buttons stack vertically, the first one on top. */
   RR.Dialog = function Dialog({ title, body, extra, actions, onClose }) {
-    RR.useBack(true, onClose);   // NEW: the phone's Back key closes the dialog
-    RR.usePauseVideos();         // NEW (v1.7)
+    RR.useBack(true, onClose);   // the phone's Back key closes the dialog
+    RR.usePauseVideos();
     const stacked = actions.length > 2;
     return html`<div class="absolute inset-0 z-50 flex items-center justify-center p-6">
       <div class="absolute inset-0 bg-black/70 fade-in" onClick=${onClose}></div>
@@ -496,13 +494,10 @@
   };
 
   /* ---------- Toast ----------
-     Shown at the bottom of the main screen, just above the bottom action bar (84px = bar height + a small gap;
-     the safe area is added for phones with a home indicator). Light style: dark text on white, with a dark button. */
+     Position in CSS (.rr-toast: bottom of the screen on phone, so it doesn't cover the video's timeline and buttons; top-centre on desktop). */
   RR.Toast = function Toast({ toast, onAction }) {
     if (!toast) return null;
-    /* CHANGED (Round 13): pinned to the bottom of the screen (12px gap + the phone's safe area), so it no longer covers
-       the video's timeline and buttons. Was 84px up, just above the action bar. */
-    /* CHANGED (v3.81): the position moved to CSS (.rr-toast: bottom on phone, top-centre on desktop) and the icon + text are one flex row, so they line up vertically */
+    /* The icon + text are one flex row, so they line up vertically */
     return html`<div class="rr-toast pointer-events-none absolute inset-x-0 z-30 px-3">
       <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
         <p class="flex min-w-0 items-center text-[13px] font-medium leading-none">${toast.icon && html`<${Icon} name=${toast.icon} class="mr-1.5 shrink-0" />`}<span class="min-w-0 truncate">${toast.text}${toast.sub && html`<span class="font-normal text-background/60"> · ${toast.sub}</span>`}</span></p>
@@ -511,7 +506,7 @@
     </div>`;
   };
 
-  /* NEW: sizes the element chips so the row never ends in an empty gap while a chip is hidden off-screen.
+  /* Sizes the element chips so the row never ends in an empty gap while a chip is hidden off-screen.
      If every chip fits, nothing changes. Otherwise all chips get the same small extra width until the screen edge
      cuts one chip roughly in the middle (at least PEEK_MIN px of it visible and PEEK_HIDDEN px hidden).
      Runs after every render and whenever the row changes size (rotation, the pinned comments button appearing). */
@@ -520,10 +515,8 @@
     React.useLayoutEffect(() => {
       const row = ref.current;
       if (!row) return undefined;
-      /* FIX (chips jumping): to measure, this briefly puts every chip back to its natural width. That made the row
-         shorter for an instant, and the browser pulled the row's scroll position back to fit. When the extra width
-         came back the row stayed pulled back, so a chip at the end ("Guion") ended up half off-screen again.
-         This ran after every redraw (several times a second while the video plays). Now the scroll position is
+      /* To measure, this briefly puts every chip back to its natural width, which makes the row shorter for an instant and the
+         browser pulls the row's scroll position back (a chip at the end would end up half off-screen). So the scroll position is
          remembered before measuring and put back after (if the row was scrolled to the very end, it stays at the end). */
       const fit = () => {
         const keep = row.scrollLeft;
@@ -556,25 +549,25 @@
       };
       fit();
       const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(fit) : null;
-      // CHANGED: also re-measure when a chip itself changes size (e.g. its icon finishes drawing a moment later)
+      // Also re-measure when a chip itself changes size (e.g. its icon finishes drawing a moment later)
       if (ro) { ro.observe(row); row.querySelectorAll('.peek-chip').forEach((c) => ro.observe(c)); }
       return () => { if (ro) ro.disconnect(); };
     });
   };
 
-  /* NEW: vertical version of useChipPeek, for grids (the Personaje gallery).
+  /* Vertical version of useChipPeek, for grids (the Personaje gallery).
      When the grid doesn't fit, the bottom edge of the visible area should cut a row through the middle, so the user
      always sees part of the next row (a cue that there is more below). It makes every photo a few px taller or
      shorter (as little as possible, between -ROW_SHRINK and +ROW_GROW) until the edge lands inside a row with at
      least ROW_PEEK_MIN px of it visible and ROW_PEEK_HIDDEN px hidden.
      gridRef = the grid; each card is a direct child; the photo inside each card has class "peek-img".
-     CHANGED (v1.4): runs once when the gallery opens (plus once its slide-in ends), then only if the width changes. */
+     Runs once when the gallery opens (plus once its slide-in ends), then only if the width changes. */
   const ROW_PEEK_MIN = 44, ROW_PEEK_HIDDEN = 56, ROW_GROW = 40, ROW_SHRINK = 24;
   RR.useRowPeek = (gridRef) => {
     React.useLayoutEffect(() => {
       const grid = gridRef.current;
       if (!grid) return undefined;
-      // NEW (v3.88): desktop (panel): no row-peek. The photos keep their normal 4:5 shape; the peek stretched them whenever the accordion opened or the scrollbar appeared. Phone / tablet keep it.
+      // Desktop (panel): no row-peek. The photos keep their normal 4:5 shape; the peek stretched them whenever the accordion opened or the scrollbar appeared. Phone / tablet keep it.
       if (window.matchMedia && window.matchMedia('(min-width: 900px)').matches) return undefined;
       const scroller = grid.closest('.overflow-y-auto');
       if (!scroller) return undefined;
@@ -610,9 +603,9 @@
         }
       };
       fit();
-      /* FIXED (v1.4): the photos are sized once when the gallery opens, and again only if the screen WIDTH changes
-         (e.g. the phone is rotated). Before, they were re-sized every time the gallery got shorter, so picking a
-         character (which adds the "→ Toño" tag above the text box) made every photo jump to a new height. */
+      /* The photos are sized once when the gallery opens, and again only if the screen WIDTH changes (e.g. the phone is
+         rotated). Re-sizing every time the gallery got shorter made every photo jump when a character was picked
+         (picking adds the "→ Toño" tag above the text box). */
       let lastW = scroller.clientWidth;
       const onResize = () => { if (Math.abs(scroller.clientWidth - lastW) < 2) return; lastW = scroller.clientWidth; fit(); };
       const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
@@ -621,7 +614,7 @@
       const onAnim = (e) => { if (e.target.classList && e.target.classList.contains('drawer-in')) fit(); };
       scroller.addEventListener('animationend', onAnim);
       return () => { if (ro) ro.disconnect(); scroller.removeEventListener('animationend', onAnim); };
-    }, []);   // CHANGED (v1.4): was "after every render", which re-sized the photos each time a character was picked
+    }, []);
   };
 
   /* Text area that grows with its content up to maxPx, then scrolls */
@@ -733,7 +726,7 @@
         current = id; emit();
       },
       stop() { if (el) el.pause(); if (current) { current = null; emit(); } },
-      /* NEW (v1.8): how far the sample has played, from 0 to 1 (0 while the length isn't known yet).
+      /* How far the sample has played, from 0 to 1 (0 while the length isn't known yet).
          Used by the progress ring on the Música / Voz play buttons. A looping sample starts again at 0. */
       progress() { return el && el.duration > 0 && isFinite(el.duration) ? Math.min(1, el.currentTime / el.duration) : 0; },
       get current() { return current; },

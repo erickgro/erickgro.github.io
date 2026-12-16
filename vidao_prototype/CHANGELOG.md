@@ -50,7 +50,7 @@ These look unnecessary but fix real problems on real phones. Don't remove them w
 
 ## Version
 The version shows in **Menu → Reiniciar prototipo** (e.g. `v1.0`) and lives in `RR.VERSION` at the top of `js/data.js`.
-**For the AI assistant:** on every iteration, raise `RR.VERSION` by 0.1 (v1.0 → v1.1 → … → v1.9 → v1.10), deliver `js/data.js` with the other changed files, and start that iteration's change-log line with the version (e.g. "**v1.1 (Round 17):** …").
+**For the AI assistant:** on every iteration, raise `RR.VERSION` by 0.1 (v1.0 → v1.1 → … → v1.9 → v1.10), deliver `js/data.js` with the other changed files, and add that iteration's line at the end of the change log below, starting with the version (e.g. "**v3.140:** …"). Code comments don't carry version tags (see AGENTS.md → Comments).
 
 ## Change log
 - **Round 2:** "Pedir cambios" keeps a medium video player (slim bar only for libraries, script editing and the keyboard); removed the status banner and "Descartar cambios"; text box hints change with what's staged (edit them in `RR.HINTS` in `js/data.js`); send button is now "Guardar" and needs text or a real replacement; time shown on both ends of the scrubber; choosing in the character preview scrolls the grid to that card. Main screen: thumbnails locked to one size with a placeholder if an image is missing; "Finalizar revisión" replaced by a "Todo revisado • Enviar al equipo" banner; reels slide left/right when you move between days and start playing after half a second; the undo toast is compact at the top.
@@ -62,6 +62,150 @@ The version shows in **Menu → Reiniciar prototipo** (e.g. `v1.0`) and lives in
 - **Round 7:** The round "expand" button now also shows while a library is open (tap = close the library and enlarge the video; not shown in the script editor, so edits aren't lost). In the comments view the video now fills all the free space above the chips and shrinks as comments are added, down to a minimum size, after which the list scrolls. Day thumbnails: status icons and the "new" dot are centred horizontally with their centre 2px above the top edge of the thumbnail.
 - **Round 8 (keyboard transition):** Fixed the video stretching for a moment when the keyboard opens or closes in "Pedir cambios". Cause: the screen rearranged itself the instant the text box was tapped (or about a quarter of a second after the keyboard left), while the phone's visible area changed at a different moment. Now the keyboard layout is only used while the visible area is really smaller, and it switches in the same frame the area changes. The comments / library also slide down from behind the video when they come back.
 - **Round 9:** Day thumbnails: status icons are thin white line icons filled with the background colour, in the top-right corner inside the thumbnail; the "new" dot is red and sits centred on the thumbnail's rounded top-right corner; the day labels sit 2px lower so a selected day's outline doesn't touch them. The menu dot and the "Diseño" badge are red too. The main player shows a spinner while a reel loads; the reel on screen loads first, then the rest of the week downloads one at a time in list order (see `RR.videoCache` in `js/screens/main.js`). Toasts appear at the bottom of the main screen, above the action bar, in a light style (dark text on white, dark button). Pedir cambios: the "..." menu on a comment is never cut off by the video; the selected element chip uses the same colours as a selected audio card; the save button reads "Guardar cambio"; text box hints were rewritten (edit them in `RR.HINTS` and `RR.CATEGORIES` in `js/data.js`). A comment card with a replacement but no written comment now says it in words, in gray italics (e.g. "Cambiar la voz por Valeria"; wording in `RR.SWAP_SENTENCE` in `js/data.js`).
+
+### v3.0 – v3.139
+Moved here from the comment next to `RR.VERSION` in `js/data.js` (oldest first). Add each new iteration at the end.
+- **v3.0:** responsive update (desktop layout). v2.0 added the "Diseño" section
+- **v3.1:** desktop polish (steady layout, resizable panel).
+- **v3.2:** desktop polish round 2 (Esc, nav, panel dialogs, Diseño layout).
+- **v3.3:** sticky composer + Tus cambios drawer, inline Por aprobar.
+- **v3.4:** desktop review polish round 3 (no "arriba" in hints, no timeline bubbles, Diseño detail as a page).
+- **v3.5:** desktop round 4 (day strip scales with screen height, dark stage on reels, arrows on the Diseño detail page).
+- **v3.6:** desktop: the status and its buttons (Aprobar, trash, Deshacer) moved from under the picture into the side panel; green tint for approved, trash for redo.
+- **v3.7:** desktop 900-1099px: the sidebar is an icon rail that opens over the content.
+- **v3.8:** desktop: Aprobar + trash back under the picture (statuses stay in the panel), sidebar header fix, Back-key fix when opening Editar / Responder.
+- **v3.9:** desktop: Mes shows a reel preview in the side panel (Pedir cambios goes to Semana with the text box open), date + status chip above the review panel, sidebar header without the film icon and the menu button folds the sidebar.
+- **v3.10:** month preview uses the Semana player controls; picking a day in Mes no longer re-animates the calendar.
+- **v3.11:** status cues: red dot and red counts mean "Por aprobar" and clear only when the user decides (no more 3 s / 1.5 s "seen" timers), one count definition everywhere (RR.needsDecision), month pill "N por aprobar" jumps to the next reel waiting, Diseño: no gray count pill on desktop, strip thumbnails keep their dot, tooltips on status icons; desktop: bigger dot, icons and dates.
+- **v3.12:** idle / in-production panel texts (+ expected delivery), today highlight + "Hoy" button (desktop), tooltips for empty days, readable disabled "Enviar cambio", month tiles 1px margin + bottom padding, fixed-width Aprobar buttons (desktop), new DECISIONS.md.
+- **v3.13:** Diseño › Por aprobar: no "N por aprobar" pill on the phone, names under the desktop thumbnails, download button (desktop + phone); desktop: YouTube-style tabs (as wide as their label), week status icons 2px smaller, empty-day icons match the status icons, quieter month dates.
+- **v3.14:** desktop: download button in the top-right of the Por aprobar stage (icon fix), month date labels back to v3.12, 2px more space between week thumbnails, "Pedir cambios" accordion without a box (rows only), selected sidebar item is a soft gray fill (was a white pill); DECISIONS.md §7 documents what happens after approving a design.
+- **v3.15:** the demo dates follow today's real week (RR.FOLLOW_TODAY), desktop: "¿Qué quieres cambiar?" is a heading on the accordion, softer selected sidebar item.
+- **v3.16:** last week and this week are already reviewed (sent), next week is the batch to review; the accordion hairlines are inset.
+- **v3.17:** red dot on the week / month arrows that lead to reels waiting for a decision (RR.pendingAround). the divider above "¿Qué quieres cambiar?" is full width.
+- **v3.18:** reels of sent weeks have no status icon on the thumbnails (week strip + month); discarded stay dimmed.
+- **v3.19:** the plan lasts 30 days from its first day (RR.PLAN_DAYS), so it ends 30 days after the first week starts and follows today's date.
+- **v3.20:** the week view reaches the whole 30-day plan (empty in-production weeks are added up to the plan end).
+- **v3.21:** week strip: days after the plan end are faint, not selectable ("Fuera de tu plan") and the last plan day says "Fin del plan".
+- **v3.22:** removed the "Fin del plan" label; lighter selection ring on thumbnails (1.5px, 70%).
+- **v3.23:** the days after the plan end are one "Renovar" block spanning all remaining columns (1 to 6).
+- **v3.24:** redesign of the plan end: the dashed block after the last plan day is only a quiet boundary ("Fin del plan", no button); the renewal prompt is a bar under the week strip that appears in the last 7 days and escalates (RR.renewStage), so it no longer depends on the weekday the plan ends.
+- **v3.25:** removed the renewal bar (it could cover the video); the block after the plan end has a small "Renovar" button under "Fin del plan" (gray, green in the last 2 days).
+- **v3.26:** the "Renovar" button is always green (removed the gray / urgent stages and RR.renewStage).
+- **v3.27:** "Renovación" page: a virtual page after the last week (next arrow on the last week, or the Renovar button in the strip), no days; works even when the plan ends on a Sunday.
+- **v3.28:** the end of the plan is a hairline + a quiet "Renovar plan ›" link (no dashed box, no green button in the strip); the desktop side panel stays on the Renovación page so the top bar does not jump.
+- **v3.29:** side panel copy on the Renovación page ("Aquí no hay reels" + a hint to go back) instead of repeating the renewal message.
+- **v3.30:** month calendar stops on the last plan day (days after the plan end in the last week are empty).
+- **v3.31:** desktop: "Tus cambios" drawer stays closed once the person closes it, library accordion in a dark card (no border, inset dividers, question outside above it); phone: "Tus cambios" uses the player background + subtle divider.
+- **v3.32:** phone "Tus cambios" area uses the app background (softer contrast with the cards) instead of the player's pure black.
+- **v3.33:** phone: player area uses the app background (not pure black), matching the "Tus cambios" list.
+- **v3.34:** fix: the phone player background rule lost to tailwind.css (loaded later); doubled the selector.
+- **v3.35:** fix: the "Hoy" icon button (tablet) showed a ? / ! because calendar-day does not exist in the free Font Awesome "regular" set; it now uses the solid one.
+- **v3.36:** tablet "Hoy" button: drawn calendar icon with today's date number (replaces the Font Awesome calendar-day).
+- **v3.37:** "Hoy" icon simplified: 22px rounded square with a bigger date number (no tabs / header line).
+- **v3.38:** "Hoy" is always text (removed the tablet icon and its CSS).
+- **v3.39:** desktop: menu collapsed by default; Semana = left column (week controls + vertical day list with status text) + reel with a date heading.
+- **v3.40:** desktop Semana: no slide animation when changing day; day-list thumbnails 60x80 (two steps bigger).
+- **v3.41:** desktop Semana: vertical reel transition (from below / above) following the day list.
+- **v3.42:** the vertical transition moves only the reel, not the dark container.
+- **v3.43:** Diseño › Por aprobar (desktop) uses the Reels layout: left column with a vertical list (thumbnail, name, status), stage on the right.
+- **v3.44:** desktop lists: unselected labels regular weight, labels wrap instead of being cut with an ellipsis.
+- **v3.45:** Reels day list: full weekday names (Lunes 7); today is marked with "· Hoy" text instead of the white pill, which looked like the selected day.
+- **v3.46:** desktop day list: no ring around the selected thumbnail.
+- **v3.47:** desktop day lists: status icons / red dot moved from the thumbnail to the left of the status text.
+- **v3.48:** desktop day lists: icon left of the day name (no reserved space when there is none), status text below.
+- **v3.49:** desktop day lists: icon back next to the status text, every row has one (lock for sent, calendar / clapperboard when there is no reel); the dark stage has equal 24px margins on all sides (Reels and Diseño).
+- **v3.50:** desktop lists: red dot same size as the check, resolved status icons muted (approved = dimmed green), "Por aprobar" text in the normal colour.
+- **v3.51:** desktop lists: red dot 10px.
+- **v3.52:** thumbnail status icons (phone strip, Mes, Diseño tiles): approved = dimmed green, other resolved states muted gray, 14px on phones; the red dot stays the loudest.
+- **v3.53:** desktop: Semana and Mes share the left column (controls do not jump between views); the controls are pinned and only the day list scrolls.
+- **v3.54:** Mes: no empty left column; a top row whose toggle + Hoy sit exactly where Semana's do, calendar full width.
+- **v3.55:** Mes (desktop): left column back, listing the month's reels waiting for approval under the controls.
+- **v3.56:** desktop Mes: weekday labels aligned with their columns (calendar scrollbar hidden) and 16px top spacing.
+- **v3.57:** selected Semana / Mes segment is pure black (matches the video stage).
+- **v3.58:** desktop: menu expands on hover (Gmail timing), hamburger aligned with the icons, no red badge on the open section; Diseño: single X in the search, one design waiting (test), no empty-changes text; Reels: title on the reel.
+- **v3.59:** Reels: title + date as a left-aligned header above the stage (no vertical wrapping); Diseño: no list column with a single design.
+- **v3.60:** Diseño › Por aprobar: the 3 designs are back; title + details are a left-aligned header above the stage, same style as the library detail page.
+- **v3.61:** fix: a stray brace in css/theme.css collapsed the desktop list thumbnails (Diseño and Reels).
+- **v3.60:** sidebar hover waits 250ms (hover intent); reel title block starts 16px from the top like the left column; the Mes preview has the same title header.
+- **v3.61:** reel title header inside the black stage; the reel / design list column is resizable (8px unit, default 256px) and its width + the right panel's are remembered across visits.
+- **v3.62:** while dragging a resize handle only that handle is highlighted (was: both the list column's and the panel's).
+- **v3.63:** stage margin 16px; less space under the title; the title slides with the reel; Mes preview: trash button next to "Pedir cambios".
+- **v3.64:** desktop: right panels are black rounded cards (no border, resize on the inner edge); Mes preview: smaller Deshacer + "Se rehará por completo" label; no right border on the main nav.
+- **v3.65:** desktop: the reel / design list column is a black rounded card too.
+- **v3.66:** reel / design list column: v3.65 card reverted, only the border color removed.
+- **v3.67:** right panel resize line centred in the gap between the stage and the panel.
+- **v3.69:** v3.68's flat-columns change reverted (back to the black cards of v3.67).
+- **v3.70:** right panel card uses the app background color.
+- **v3.71:** Mes: the right panel uses the video's black surface (Semana keeps the app background).
+- **v3.73:** v3.72 reverted; desktop-only --player token = --surface (stage, Diseño stages, Mes panel).
+- **v3.74:** desktop --player is 4 5 4 (darker than the surface, not pure black).
+- **v3.75:** desktop --player 2 3 2 (more contrast with the surface).
+- **v3.76:** desktop --surface 27 29 27 (was 22 24 22); phone unchanged.
+- **v3.77:** --surface back to 22 24 22; desktop --background 14 16 14 (was 9 11 9); phone unchanged.
+- **v3.78:** Reels: the two resize handles sit on the black stage's side edges.
+- **v3.79:** desktop: Aprobar + trash in the header (Reels and Diseño › Por aprobar); Diseño's resize handles sit on the stage's edges.
+- **v3.80:** desktop: Semana <-> Mes moves the picture like "Pedir cambios" does; Mes preview: action buttons above the video, below its header.
+- **v3.81:** desktop toasts at the top, centred on the whole content, icon + text aligned; Diseño › Por aprobar: share button next to download.
+- **v3.82:** desktop panel: "Tus cambios" sits right below the library accordion, pinned to the bottom only when the accordion pushes it there.
+- **v3.83:** desktop panel: "Tus cambios" has no comment-count icon and works as an accordion with the libraries (opening one closes the other).
+- **v3.84:** desktop panel: "Tus cambios" is a plain always-visible section below the library accordion (no sticky, no auto collapse / expand); it scrolls with the panel.
+- **v3.85:** desktop: Música / Voz rows use tonal fills instead of borders (row, play button and selected row each one step lighter; radio ring + check keep the selectable cue).
+- **v3.86:** desktop: "Tus cambios" is one surface card with inset hairlines (like the library accordion), caption outside.
+- **v3.87:** desktop: Diseño's "Tus cambios" uses the same single card; the "⋮" of a change only shows on hover (opacity, no layout jump); resize lines stop 24px short of the container's edges.
+- **v3.88:** desktop: character photos no longer stretch when a library opens (row-peek off on desktop, scrollbar space reserved).
+- **v3.89:** desktop: the "⋮" of a change overlaps the timestamp (time flush right at rest, swaps with the button on hover; no gap, no jump).
+- **v3.90:** desktop (Reels + Diseño): time of a change on the left (next to the tags / under the text), the menu button alone on the right; slim panel scrollbar and boxes aligned with the text box.
+- **v3.91:** desktop: timestamp back at the top right, the change menu button right below it (grid column, so text never runs under it).
+- **v3.92:** desktop change cards: tags + time on the first row, written text + \u22ee button on the second (text stops before the button).
+- **v3.93:** desktop: tighter gaps between list column / stage / panel (Reels + Diseño), darker text inputs in the panels, dark Semana/Mes toggle with a lighter selection, lighter main-nav selection with no outline, count badge on "Tus cambios", Diseño search bar bottom margin.
+- **v3.94:** desktop: text inputs use --surface with no border until focused; the slim panel scrollbar style is used on every desktop scroll area.
+- **v3.95:** desktop: newest change on top, even spacing between changes, bottom padding under the Mes preview controls.
+- **v3.96:** desktop: "¿Qué quieres cambiar?" and "Tus cambios (n)" are bold titles inside their cards, no divider.
+- **v3.97:** v3.96 reverted (titles outside the cards again); "Tus cambios · n" as plain text instead of a badge; softer text colour in the changes.
+- **v3.98:** heading "O cambia algo específico" (was "¿Qué quieres cambiar?"); desktop accordion rows show the current choice as text on the right.
+- **v3.99:** desktop: "Tus cambios · n" is a title inside its card; the library caption sits closer to the text box.
+- **v3.100:** desktop: 32px between the library accordion and the "Tus cambios" card (fix: v4.0's margin collapsed and did nothing; v4.0 was a numbering slip, the project counts v3.N).
+- **v3.101:** desktop: the zoom icon on character photos shows only on hover.
+- **v3.102:** month navigation shows the year only for months of past years.
+- **v3.103:** desktop "Pedir cambios": accordion rows without a card (label · value on the left), chevrons only show on hover.
+- **v3.104:** desktop accordion like Figma: the open section is a tinted surface and its header stays pinned to the top while its content scrolls.
+- **v3.105:** desktop accordion: hovered headers get the expanded surface; the selected item's "· name" stays in the header while open.
+- **v3.106:** desktop "Tus cambios": no card (a history on the plain panel), quieter but accessible comment text (70% foreground, 14px).
+- **v3.107:** desktop: divider above "Tus cambios", more space under an open library's header, each change leads with its time + the menu button on that row.
+- **v3.108:** desktop: pinned accordion header keeps its rounded corners, music / voice rows have no fill at rest (tint on hover / selected), the "Tus cambios" divider reaches both edges.
+- **v3.109:** replies show an author name (RR.USER_NAME, "Marco") with the time beside it, on phone and desktop; desktop: no dividers between changes, play / pause circle has a default tone.
+- **v3.110:** desktop: hover states on changes and replies (own "⋮" only), round "⋮" buttons, quoted comment box in the reply dialog, panel divider + scroll area reach the viewport's right edge (scrollbar keeps its distance).
+- **v3.111:** desktop accordion: caption ends with a colon, light always-visible chevron before the label.
+- **v3.112:** desktop "Guion": each reel's script has a name shown as "Guion · name" in the accordion; the script editor grows with its text (the panel scrolls, not the box); saved edits show a GitHub-style diff (added / removed lines and words).
+- **v3.113:** desktop "Guion": no box around the script, the card title is the script's name; the editor's buttons are "Cancelar" + "Enviar cambio" (saves and sends the change right away); the diff ignores spaces, blank lines, capitals and punctuation and shows whole lines when they differ a lot.
+- **v3.114:** desktop "Guion": no header (icon / title / "Editado") and no "+N −N" summary on the diff; the editor's Cancelar / Enviar cambio sit right under the text box and stick to the bottom of the panel when the box is taller than the viewport.
+- **v3.115:** desktop "Guion": after "Enviar cambio" in the editor the accordion opens on the diff; deleting a script change restores the previous script; 15px readable script / diff text; the editor slides in from the right; "Editar guion" button without icon; no divider above the editor's buttons.
+- **v3.116:** desktop: the script editor slides back out to the right on Cancelar / Enviar cambio; hover tones swapped between the library (now foreground 5%) and the changes (now --surface); a hovered reply keeps its parent's surface and gets a lighter fill + hairline ring.
+- **v3.117:** desktop "Tus cambios": divider aligned with the content, more space above and below the title; hover on a change / reply = hairline ring only (no fill), only the hovered reply shows it.
+- **v3.118:** desktop: comment hover surface restored (--surface, kept while a reply is hovered), a hovered reply only gets a border; tighter space between the library and the "Tus cambios" divider; leaving the script editor returns to an already-open accordion.
+- **v3.119:** desktop: replaced library items show "old (struck) → new" in the accordion header and the count badge is gone; leaving with an unsent change (menu, day list, week / month) shows the same "¿Salir sin enviar tu cambio?" alert as the phone.
+- **v3.120:** accordion header "old → new": both muted grey, the struck old name truncates first, strike is inline-styled; "Tus cambios · n" uses the accordion's 8px spacing around the dot.
+- **v3.121:** desktop: while a change is being written, "Aprobar reel" looks disabled (same style as a disabled "Enviar cambio") and asks "¿Aprobar el reel sin enviar tu cambio?" (send it, or approve and discard it).
+- **v3.122:** desktop "Tus cambios" (Reels + Diseño): the timestamp moved to the first content row (tags row, or beside the text), flush right, with the "⋮" button to its left.
+- **v3.123:** desktop: the Semana pill reads "N por aprobar" and jumps to the next reel waiting (like Mes), "Todo revisado" when nothing is left; Mes' left list has the heading "Por aprobar este mes".
+- **v3.124:** desktop: side pill fits its content (red dot + chevron when it jumps, plain muted text when it does nothing); the week / month arrows show how many reels wait in that direction ("9+" from 10).
+- **v3.125:** desktop side pill: hairline-bordered 28px button, number emphasised, no red dot and no chevron.
+- **v3.126:** desktop: no "Hoy" button in Semana; in Mes it only shows when the visible month is not the current one.
+- **v3.127:** desktop: the Semana / Mes switch fills the width of the side column (equal halves).
+- **v3.128:** desktop hover states + .15s transitions: Semana / Mes switch, day lists, month calendar cells.
+- **v3.129:** desktop: no "· enviado" suffix on reel statuses; Mes with nothing waiting shows only its status line (no heading / "Nada por aprobar").
+- **v3.130:** desktop "Pedir cambios": each change is its own card (same fill / corners as the text box), one shared small-caps section-title style, 48px between the library and "Tus cambios".
+- **v3.131:** desktop panel: section titles in sentence case (13px, medium, muted; "· n" dimmer), no divider above "Tus cambios", no hover ring on change cards, tighter tags-to-text gap.
+- **v3.132:** desktop panel: "Tus cambios" white / semibold / 16px, the text box has a hairline border, change cards are darker than the box.
+- **v3.133:** desktop accordion: no divider line between an open section's header and its content.
+- **v3.134 (reverted later):** desktop Diseño: the search button sat next to the "Por aprobar" tab.
+- **v3.135:** v3.134 reverted (the Diseño search button is back at the far right of the tabs row).
+- **v3.136 (reverted later):** desktop accordion: the chevron moved to the right (down / up), shown on hover and always while open.
+- **v3.137:** v3.136 reverted (accordion chevron back before the label, always visible); the accordion row hover fades in / out (.15s).
+- **v3.138:** pins, step 1: on desktop a click on a design in Diseño › Por aprobar marks a numbered point (stored relative to the original file, see js/pins.js); the change card and the text box show its number; phones show the pins read-only; RR.exportPins() in the console.
+- **v3.139:** pins, step 2: on desktop a click on a paused or playing reel pauses it and marks a numbered point on that frame (t, frame, snapshot); sent points show within ±0.5 s of their moment; clicking a change card jumps there; no big play icon on the desktop video, Space plays / pauses; phones show the points read-only in "Pedir cambios"; RR.exportPins() includes reels.
+- **v3.140:** code comments cleaned up: version tags (NEW / CHANGED (vX.Y)), "was …" notes and superseded history removed or rewritten to describe the current state; reasons, workarounds and editing notes kept. The version history that sat next to `RR.VERSION` moved to this log. No behaviour change.
 
 ## Test on your phone from your Mac (VS Code)
 1. Unzip, then in VS Code use File → Open Folder… and pick the `reels-review` folder.

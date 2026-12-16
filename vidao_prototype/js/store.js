@@ -4,7 +4,7 @@
    Progress is saved in the browser so a refresh doesn't lose drafts.
    ===================================================================== */
 (function () {
-  // CHANGED: the long-name test mode (#largos) keeps its own saved progress, so it never mixes with the normal one
+  // the long-name test mode (#largos) keeps its own saved progress, so it never mixes with the normal one
   const STORAGE_KEY = RR.LONG_NAMES ? 'rr-prototype-v1-largos' : 'rr-prototype-v1';
   const newId = (p) => p + Math.random().toString(36).slice(2, 9);
 
@@ -35,11 +35,11 @@
     });
     const week = RR.WEEKS[RR.START_WEEK];
     const firstPending = week.videos.findIndex((v, d) => v != null && !(videos[RR.videoKey(week.id, d)] && videos[RR.videoKey(week.id, d)].approved) && !(videos[RR.videoKey(week.id, d)] && videos[RR.videoKey(week.id, d)].comments.length));
-    // CHANGED (v2.0): + section (which part of the app is open) and designs (state of the "Por aprobar" designs)
+    // + section (which part of the app is open) and designs (state of the "Por aprobar" designs)
     return { weekIdx: RR.START_WEEK, day: Math.max(0, firstPending), view: 'semana', weeks, videos, section: 'reels', designs: buildDesigns() };
   }
 
-  /* NEW (v2.0): starting state of each design waiting for approval (from RR.DESIGN_REVIEW in data.js) */
+  /* starting state of each design waiting for approval (from RR.DESIGN_REVIEW in data.js) */
   function buildDesigns() {
     const now = Date.now();
     const out = {};
@@ -56,8 +56,8 @@
   function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      // CHANGED (v2.0): progress saved by v1.x has no "Diseño" state yet: add it, keep the reels progress
-      // NEW (v3.16): progress saved before the week list changed (a week id is missing) can't be used: start fresh
+      // progress saved by v1.x has no "Diseño" state yet: add it, keep the reels progress
+      // progress saved before the week list changed (a week id is missing) can't be used: start fresh
       if (raw) { const s = JSON.parse(raw); if (!RR.WEEKS.every((w) => s.weeks && s.weeks[w.id])) return buildInitial(); return { section: 'reels', ...s, designs: { ...buildDesigns(), ...(s.designs || {}) } }; }
     } catch (e) { /* storage unavailable: start fresh */ }
     return buildInitial();
@@ -83,11 +83,11 @@
     return { ...v, status, locked: state.weeks[week.id].submitted, key, num, media: RR.VIDEOS[num], day, weekIdx };
   };
   RR.isPending = (s) => s === 'new' || s === 'pending';
-  /* NEW (v3.11): ONE definition of "waiting for the user's decision", used by every red dot and every red count (sidebar badges,
+  /* ONE definition of "waiting for the user's decision", used by every red dot and every red count (sidebar badges,
      tab badge, pills). It clears only when the user approves, sends changes or discards (or the week is sent), NEVER because
-     the reel or design was viewed. (Before, "viewed" reels lost their dot after 3 s but were still counted.) */
+     the reel or design was viewed. */
   RR.needsDecision = (v) => !!v && !!v.key && !v.locked && RR.isPending(v.status);
-  /* NEW (v3.11): next reel waiting for the user after (weekIdx, day), in any week not yet sent (wraps around); null if none */
+  /* next reel waiting for the user after (weekIdx, day), in any week not yet sent (wraps around); null if none */
   RR.nextWaiting = (state, weekIdx, day) => {
     const days = 7; const total = RR.WEEKS.length * days; const at = weekIdx * days + day;
     for (let i = 1; i <= total; i++) {
@@ -97,10 +97,10 @@
     return null;
   };
 
-  /* NEW (v3.17): is something waiting for the user BEFORE / AFTER the week (or month) on screen? Drives the red dot on the
+  /* is something waiting for the user BEFORE / AFTER the week (or month) on screen? Drives the red dot on the
      navigation arrows. Uses RR.needsDecision, so sent weeks never count. For months, a reel belongs to the month of its own date
      (same rule as the dots on the calendar, which hide the faded days of neighbouring months). */
-  /* CHANGED (v3.124): before / after are COUNTS now (0 = nothing waiting, still falsy for the phone's dot); desktop shows the number on the arrow */
+  /* before / after are COUNTS (0 = nothing waiting, falsy for the phone's dot); desktop shows the number on the arrow */
   RR.pendingAround = (state, weekIdx) => {
     let before = 0, after = 0;
     RR.WEEKS.forEach((w, wi) => { if (wi === weekIdx) return; w.videos.forEach((n, d) => { if (RR.needsDecision(RR.getVideo(state, wi, d))) { if (wi < weekIdx) before++; else after++; } }); });
@@ -142,7 +142,7 @@
     return null;
   };
 
-  /* NEW (v2.0): a design waiting for approval, with its status (same rules as a reel, see RR.getVideo) */
+  /* a design waiting for approval, with its status (same rules as a reel, see RR.getVideo) */
   RR.getDesign = (state, id) => {
     const info = RR.DESIGN_REVIEW.find((d) => d.id === id);
     const d = state.designs[id];
@@ -153,11 +153,11 @@
     else if (d.seen) status = 'pending';
     return { ...info, ...d, status };
   };
-  /* NEW (v2.1): reels still to review in weeks not yet sent (badge on "Reels" in the menu, dot on Diseño's menu button) */
+  /* reels still to review in weeks not yet sent (badge on "Reels" in the menu, dot on Diseño's menu button) */
   RR.reelsPending = (state) => RR.WEEKS.reduce((n, w, i) => n + (state.weeks[w.id].submitted ? 0 : RR.weekStats(state, i).pending.length), 0);
-  /* NEW (v3.138): number of the next pin on a design (CHANGED v3.139: or on a reel, same rule): the highest number ever given on it + 1. Stable: it is stored on the pin and
+  /* Number of the next pin on a design or a reel: the highest number ever given on it + 1. Stable: it is stored on the pin and
      never recomputed, and pinSeq keeps deleted numbers taken (deleting change 3 doesn't make the next one 3 again).
-     Progress saved before v3.138 has no pinSeq and no pins: that is simply 1. */
+     Progress saved before pins existed has no pinSeq: that is simply 1. */
   RR.nextPinN = (d) => (d ? Math.max(d.pinSeq || 0, ...(d.comments || []).map((c) => (c.pin && c.pin.n) || 0)) : 0) + 1;
   RR.designsPending = (state) => RR.DESIGN_REVIEW.filter((d) => RR.isPending(RR.getDesign(state, d.id).status)).length;
 
@@ -174,14 +174,14 @@
       case 'MARK_SEEN': return state.videos[a.key].seen ? state : patchVideo(state, a.key, (v) => ({ ...v, seen: true }));
       case 'APPROVE': return patchVideo(state, a.key, (v) => ({ ...v, approved: true }));
       case 'UNAPPROVE': return patchVideo(state, a.key, (v) => ({ ...v, approved: false }));
-      // "discarded" = the team redoes the reel from scratch. NEW: keeps the optional reason (redoReason).
+      // "discarded" = the team redoes the reel from scratch; keeps the optional reason (redoReason).
       case 'DISCARD': return patchVideo(state, a.key, (v) => ({ ...v, discarded: true, redoReason: a.reason || '' }));
       case 'RESTORE': return patchVideo(state, a.key, (v) => ({ ...v, discarded: false, redoReason: '' }));
       case 'ADD_COMMENT': {
-        // CHANGED (v1.4): a comment can be put back with its original date (createdAt); it then goes back to its place in the list
+        // a comment can be put back with its original date (createdAt); it then goes back to its place in the list
         const c = { id: a.id || newId('c'), text: a.text, time: a.time, tags: a.tags, createdAt: a.createdAt || Date.now(), replies: [] };
         return patchVideo(state, a.key, (v) => {
-          /* NEW (v3.139): a reel change may carry a pin (a point on a frame, js/pins.js). Same number rule as a design (RR.nextPinN,
+          /* a reel change may carry a pin (a point on a frame, js/pins.js). Same number rule as a design (RR.nextPinN,
              pinSeq kept on the reel, a deleted number is never reused). A change with a pin always says its moment ("En 0:04"),
              because the pin already is an instant. Nothing else changes: sending is the decision, as always (DECISIONS.md §1, §8). */
           if (a.pin) {
@@ -194,7 +194,7 @@
           return { ...v, comments: list };
         });
       }
-      // NEW (v1.4): "Deshacer" after a replacement puts the comments and the script back exactly as they were
+      // "Deshacer" after a replacement puts the comments and the script back exactly as they were
       case 'RESTORE_COMMENTS': return patchVideo(state, a.key, (v) => ({ ...v, comments: a.comments, script: a.script }));
       case 'UPDATE_COMMENT':
         return patchVideo(state, a.key, (v) => patchComment(v, a.id, (c) => ({ ...c, ...a.changes })));
@@ -209,16 +209,16 @@
       case 'CLEAR_COMMENTS': return patchVideo(state, a.key, (v) => ({ ...v, comments: [], script: null }));
       case 'SET_SCRIPT': return patchVideo(state, a.key, (v) => ({ ...v, script: a.text }));
       case 'SUBMIT_WEEK': return { ...state, weeks: { ...state.weeks, [a.weekId]: { submitted: true } } };
-      /* NEW (v2.0): "Diseño" section */
+      /* "Diseño" section */
       case 'SET_SECTION': return { ...state, section: a.section };
       case 'D_SEEN': return state.designs[a.id].seen ? state : patchDesign(state, a.id, (d) => ({ ...d, seen: true }));
-      case 'D_APPROVE': return patchDesign(state, a.id, (d) => ({ ...d, approved: true, seen: true, approvedAt: Date.now() }));   // CHANGED (v2.2): + when
+      case 'D_APPROVE': return patchDesign(state, a.id, (d) => ({ ...d, approved: true, seen: true, approvedAt: Date.now() }));
       case 'D_UNAPPROVE': return patchDesign(state, a.id, (d) => ({ ...d, approved: false }));
       case 'D_DISCARD': return patchDesign(state, a.id, (d) => ({ ...d, discarded: true, redoReason: a.reason || '' }));
       case 'D_RESTORE': return patchDesign(state, a.id, (d) => ({ ...d, discarded: false, redoReason: '' }));
-      /* CHANGED (v3.138): a change may carry a pin (a point marked on the design, see js/pins.js). Its number is given HERE, from
+      /* A change may carry a pin (a point marked on the design, see js/pins.js). Its number is given HERE, from
          RR.nextPinN, and the design remembers the highest number ever given (pinSeq) so a deleted change never frees its number.
-         A change without a pin is a "cambio general", exactly as before. Sending is the decision (as always); marking a point
+         A change without a pin is a "cambio general". Sending is the decision; marking a point
          before sending changes nothing in the state, so dots and counts can't move because of a pin (DECISIONS.md §1, §8). */
       case 'D_ADD_COMMENT': return patchDesign(state, a.id, (d) => {
         const c = { id: newId('c'), text: a.text, createdAt: Date.now(), replies: [] };
@@ -228,14 +228,14 @@
       });
       case 'D_UPDATE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId ? { ...c, text: a.text } : c)) }));
       case 'D_DELETE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.filter((c) => c.id !== a.commentId) }));
-      // NEW (v2.5): replies on a design change, like the reels' (ADD_REPLY / UPDATE_REPLY / DELETE_REPLY)
+      // replies on a design change, like the reels' (ADD_REPLY / UPDATE_REPLY / DELETE_REPLY)
       case 'D_ADD_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId
         ? { ...c, replies: [...(c.replies || []), { id: newId('r'), text: a.text, createdAt: Date.now() }] } : c)) }));
       case 'D_UPDATE_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId
         ? { ...c, replies: (c.replies || []).map((r) => (r.id === a.replyId ? { ...r, text: a.text } : r)) } : c)) }));
       case 'D_DELETE_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId
         ? { ...c, replies: (c.replies || []).filter((r) => r.id !== a.replyId) } : c)) }));
-      // CHANGED (v2.0): "Reiniciar prototipo" keeps you in the section you are in
+      // "Reiniciar prototipo" keeps you in the section you are in
       case 'RESET': return { ...buildInitial(), section: state.section };
       default: return state;
     }
@@ -245,7 +245,7 @@
   RR.useStore = function () {
     const [state, dispatch] = React.useReducer(reducer, null, load);
     React.useEffect(() => { save(state); }, [state]);
-    RR.lastState = state;   // NEW (v3.138): read by RR.exportPins() (console helper, js/pins.js)
+    RR.lastState = state;   // read by RR.exportPins() (console helper, js/pins.js)
     return [state, dispatch];
   };
 })();

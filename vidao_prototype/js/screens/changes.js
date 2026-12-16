@@ -10,32 +10,29 @@
   const { html, cx, Icon, Button, IconButton, TagBadge, TimeBadge } = RR;
 
     const isAssetPill = (p) => p.kind === 'swap' || p.kind === 'script';
-  // NEW (Round 14): a choice that is still in force (a replaced one stays visible on its comment, crossed out, but no longer counts)
+  // a choice that is still in force (a replaced one stays visible on its comment, crossed out, but no longer counts)
   const isLiveAsset = (tg) => isAssetPill(tg) && !tg.replaced;
-  /* NEW: identity of a staged tag. A tag that changes (e.g. [Música] -> [Música → Ritmo Urbano]) gets a new id, so it "pops" again. */
+  /* identity of a staged tag. A tag that changes (e.g. [Música] -> [Música → Ritmo Urbano]) gets a new id, so it "pops" again. */
   const pillKey = (p) => p.cat + p.kind + (p.assetId || '');
 
-  /* NEW (v1.12): the box of the "En 0:08" checkbox (edit sheet and composer). The check is an inline SVG drawn
-     in the middle of its own 12x12 grid. The Font Awesome check it replaces sat off-centre: its glyph isn't
-     centred in its icon box, and at 9px inside a 14px space the half-pixel offset rounded the wrong way. */
+  /* The box of the "En 0:08" checkbox (edit sheet and composer). The check is an inline SVG drawn
+     in the middle of its own 12x12 grid: the Font Awesome check sat off-centre (its glyph isn't
+     centred in its icon box, and at 9px inside a 14px space the half-pixel offset rounded the wrong way). */
   const TimeCheckBox = ({ on }) => html`<span aria-hidden="true"
     class=${cx('inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border', on ? 'border-foreground bg-foreground text-background' : 'border-muted')}>
     ${on && html`<svg viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2"
       stroke-linecap="round" stroke-linejoin="round" style=${{ display: 'block' }}><polyline points="2.5 6.2 5 8.7 9.5 3.5" /></svg>`}</span>`;
 
   /* ---------- Edit / Reply bottom sheet ---------- */
-  /* CHANGED:
-     - "Cancelar" is gone: an "X" at the top-right closes the sheet without saving (so does the phone's Back key).
+  /* - An "X" at the top-right closes the sheet without saving (so does the phone's Back key); no "Cancelar".
      - The "Guardar" / "Enviar" button has no icons and sits INSIDE the text box, bottom-right, like "Enviar cambio"
-       in the main composer.
-     - Editing a comment that has a time (e.g. 0:04): the time shows as a tag inside the text box, with an "x" to remove it.
+     in the main composer.
      - The sheet never grows taller than the visible screen: the top part (comment being answered) scrolls,
-       and the text box itself scrolls after 6 lines, so the button is always reachable. */
-  /* CHANGED (v1.7): the time is no longer a removable tag inside the text box. Editing a comment shows the SAME
-     "En 0:08" checkbox as the main composer, bottom-left:
-       - the comment had a time  -> checked, showing that time; unchecking removes it, checking again brings it back
-       - the comment had no time -> unchecked, showing the moment of the reel when the sheet opened (the reel is paused
-         while the sheet is open, so that moment doesn't move while typing)
+     and the text box itself scrolls after 6 lines, so the button is always reachable. */
+  /* Editing a comment shows the SAME "En 0:08" checkbox as the main composer, bottom-left:
+     - the comment had a time  -> checked, showing that time; unchecking removes it, checking again brings it back
+     - the comment had no time -> unchecked, showing the moment of the reel when the sheet opened (the reel is paused
+     while the sheet is open, so that moment doesn't move while typing)
      Replies have no time, so they have no checkbox. As in the main composer, a time is only saved with written text. */
   function EditSheet({ sheet, comment, now, onCancel, onSubmit }) {
     const [val, setVal] = useState(sheet.text);
@@ -46,7 +43,7 @@
     RR.useAutosize(ref, val, 144);
     useEffect(() => { const el = ref.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
     const [defaultTitle, action] = { edit: ['Editando comentario', 'Guardar'], editReply: ['Editando respuesta', 'Guardar'], reply: ['Respondiendo', 'Enviar'] }[sheet.type];
-    const title = sheet.title || defaultTitle;   // NEW (v1.2): e.g. "Editando comentario anterior" after a change
+    const title = sheet.title || defaultTitle;   // e.g. "Editando comentario anterior" after a change
     const canSubmit = val.trim().length > 0 || (sheet.type === 'edit' && comment.tags.length > 0);
     const showTags = isEdit && comment.tags.length > 0;
     return html`<${RR.Sheet} onClose=${onCancel}>
@@ -93,20 +90,20 @@
     </div>`;
   }
 
-  /* NEW (v3.0): on desktop "Pedir cambios" is a PANEL beside the reel (panel=true) instead of a full-screen overlay.
+  /* on desktop "Pedir cambios" is a PANEL beside the reel (panel=true) instead of a full-screen overlay.
      It drives the main screen's video (videoRef) and has no player, no phone-keyboard handling and no Back-key
      handling of its own. Everything else (composer, libraries, cards, sending rules) is the same code as the phone.
      Drafts are kept per reel (RR.panelDrafts), because the panel stays on screen while the person moves between reels. */
   RR.panelDrafts = {};
   RR.pendingDraft = null;
-  /* NEW (v3.121): the current reel's unsent change, or null (see the effect in ChangesScreen) */
+  /* the current reel's unsent change, or null (see the effect in ChangesScreen) */
   RR.usePendingDraft = (key) => {
     const [, bump] = useState(0);
     useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-pending', h); return () => window.removeEventListener('rr-pending', h); }, []);
     const p = RR.pendingDraft;
     return p && p.key === key && p.active ? p : null;
   };
-  /* CHANGED (v3.139): pins (js/pins.js). Desktop panel: pin = the point not sent yet (lives in RR.MainScreen, placed on the player), sent
+  /* pins (js/pins.js). Desktop panel: pin = the point not sent yet (lives in RR.MainScreen, placed on the player), sent
      with the change; onPin(null) removes it (chip ✕, "Salir sin enviar"), onPin(pin) puts it back after "Deshacer"; pinTick changes when
      a point was just placed (cursor to the text box); pinFocus = the highlight shared with the player. The phone keeps its own focus and
      shows the sent pins read-only on its video. Cards of changes with a pin show its number; hovering one highlights its pin, clicking it
@@ -122,7 +119,7 @@
     /* ----- Zone 1 player state ----- */
     const ownRef = useRef(null);
     const vRef = panel && panelVideo ? panelVideo : ownRef;
-    /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
+    /* Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
        read the note there before removing). Falls back to the plain <video> if the canvas gets no picture. */
     const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
     const [videoSrc] = useState(() => RR.videoCache.src(video.media.file));   // downloaded copy if the main screen already has it
@@ -132,20 +129,20 @@
     const musicPreview = useRef(false);
 
     /* ----- Composer state (Zone 4) ----- */
-    const draft = (panel && RR.panelDrafts[key]) || null;   // NEW (v3.0): the draft this reel had when the panel was last on it
+    const draft = (panel && RR.panelDrafts[key]) || null;   // the draft this reel had when the panel was last on it
     const [text, setText] = useState(draft ? draft.text : '');
     const [staged, setStaged] = useState(draft ? draft.staged : []);           // pills waiting to be sent
     const [stagedScript, setStagedScript] = useState(draft ? draft.stagedScript : null);
     const [tsOn, setTsOn] = useState(draft ? draft.tsOn : false);
     const [focused, setFocused] = useState(false);
     const [kbOpenRaw, setKbOpen] = useState(false);        // phone keyboard open (see keyboard notes below)
-    const kbOpen = panel ? false : kbOpenRaw;   // NEW (v3.0): the panel never rearranges itself for a keyboard
+    const kbOpen = panel ? false : kbOpenRaw;   // the panel never rearranges itself for a keyboard
     const kbSeen = useRef(false);
     const rootRef = useRef(null);
     const latestDraft = useRef(null);
     latestDraft.current = { text, staged, stagedScript, tsOn };
     useEffect(() => () => { if (panel) RR.panelDrafts[key] = latestDraft.current; }, []);
-    /* NEW (v3.0): panel mode follows the main screen's video (time and length) */
+    /* panel mode follows the main screen's video (time and length) */
     useEffect(() => {
       const v = panel ? vRef.current : null;
       if (!v) return undefined;
@@ -156,14 +153,14 @@
     }, []);
     const savedScroll = useRef(0);
     const inputRef = useRef(null);
-    // NEW (v3.139): a point was just placed on the reel: the cursor goes to the text box
+    // a point was just placed on the reel: the cursor goes to the text box
     useEffect(() => {
       if (!pinTick || !inputRef.current) return;
       const el = inputRef.current;
       el.focus({ preventScroll: true });
       try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* ignore */ }
     }, [pinTick]);
-    const vBoxRef = useRef(null);   // NEW (v3.139): the phone's video frame (pins are clipped to it)
+    const vBoxRef = useRef(null);   // the phone's video frame (pins are clipped to it)
     RR.useAutosize(inputRef, text, 72);   // max 3 rows (24px each), then it scrolls inside
     const composerRef = useRef(null);
 
@@ -175,14 +172,14 @@
     const [dialog, setDialog] = useState(null);
     const [lightbox, setLightbox] = useState(null);     // { index, mode }
     const [scriptView, setScriptView] = useState(null);
-    const [sendAfterScript, setSendAfterScript] = useState(false);   // NEW (v3.113)
-    const skipDrawerAnim = useRef(false);   // NEW (v3.118)
-    const [scriptLeaving, setScriptLeaving] = useState(false);       // NEW (v3.116): desktop: the editor slides back out to the right before it closes
+    const [sendAfterScript, setSendAfterScript] = useState(false);
+    const skipDrawerAnim = useRef(false);
+    const [scriptLeaving, setScriptLeaving] = useState(false);       // desktop: the editor slides back out to the right before it closes
     const [flashId, setFlashId] = useState(null);
     const [scrollToAsset, setScrollToAsset] = useState(null);
-    const [flashExtra, setFlashExtra] = useState([]);   // NEW (v1.4): earlier cards highlighted together with the new one
+    const [flashExtra, setFlashExtra] = useState([]);   // earlier cards highlighted together with the new one
     const scrollRef = useRef(null);
-    /* NEW (v1.4): toast shown just above the text box ("Se cambió Mateo por Toño · Deshacer") */
+    /* toast shown just above the text box ("Se cambió Mateo por Toño · Deshacer") */
     const [toast, setToast] = useState(null);
     const toastTimer = useRef(null);
     const showToast = (tt) => { clearTimeout(toastTimer.current); setToast({ ...tt, id: Date.now() }); toastTimer.current = setTimeout(() => setToast(null), 6000); };
@@ -190,12 +187,12 @@
 
     /* ----- Derived ----- */
     const logged = {};
-    comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap' && !tg.replaced) logged[tg.cat] = tg.assetId; }));   // CHANGED (Round 14): skips replaced choices
+    comments.forEach((c) => c.tags.forEach((tg) => { if (tg.kind === 'swap' && !tg.replaced) logged[tg.cat] = tg.assetId; }));   // skips replaced choices
     const latestScript = stagedScript ?? video.script ?? RR.SCRIPT;
     const dirty = text.trim().length > 0 || staged.length > 0;
     // Saving needs text or a real replacement; category tags alone aren't enough
     const canSend = text.trim().length > 0 || staged.some((p) => p.kind === 'swap' || p.kind === 'script');
-    /* NEW (v1.4): which staged choices replace an earlier one still in force (one per element per reel).
+    /* which staged choices replace an earlier one still in force (one per element per reel).
        Worked out on every redraw so the text box, the "leave" sheet and Send all agree. */
     const undoMode = RR.REPLACE_MODE !== 'sheet';
     const conflictsNow = staged.filter(isAssetPill).map((pill) => {
@@ -203,7 +200,7 @@
       return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
     }).filter(Boolean);
     const aheadText = (cf) => (cf.pill.kind === 'script' ? RR.REPLACE.aheadScript : RR.REPLACE.ahead(RR.tagLabel(cf.oldTag)));
-    /* CHANGED (v1.5): the line starts with the element's own icon (person, music note…) instead of the ⇄ arrows,
+    /* The line starts with the element's own icon (person, music note…),
        so with two waiting tags it's clear which one each line belongs to. Wording: RR.REPLACE.ahead ("En lugar de Ximena"). */
     const aheadLines = (list, cls = 'px-3 pt-2') => list.length > 0 && html`<div class=${cx('flex flex-col gap-1', cls)}>
       ${list.map((cf) => html`<p key=${cf.pill.cat} class="flex items-start gap-1.5 text-[13px] leading-snug text-muted">
@@ -242,25 +239,25 @@
     // No comments and nothing else open: the video grows to fill all the space above the chips
     const fillMode = comments.length === 0 && !libVisible && !scriptEdit;
     // Player is "flexible" (takes the space that is left) when empty or while the keyboard is open;
-    // otherwise it is the small fixed-height player. There is no slim bar any more.
+    // otherwise it is the small fixed-height player.
     // Video flexes to fill the free space whenever the comments list is the main view (it shrinks as comments are added,
     // down to a minimum size) and while the keyboard is open. With a library or the script editor open it is the small fixed player.
     const flexZone = hideWorkspace || (!libVisible && !scriptEdit);
     const MIN_ZONE1 = 'calc(clamp(130px, 20vh, 160px) + 60px)';   // smallest size of Zone 1 in list mode
-    // CHANGED: the comments button now lives in the chip row (pinned on the left), not on the video.
+    // The comments button lives in the chip row (pinned on the left), not on the video.
     // Shown only when there are comments AND the list is hidden (keyboard open or a library open).
     const showCommentsBtn = (hideWorkspace || libVisible) && comments.length > 0;
     const chipRowRef = useRef(null);
-    const dockRef = useRef(null);   // NEW (v1.5): the chips panel above the composer (now outside the scrolling list)
+    const dockRef = useRef(null);   // the chips panel above the composer (outside the scrolling list)
     RR.useChipPeek(chipRowRef);
 
-    /* NEW: the chip row keeps its sideways scroll position.
+    /* The chip row keeps its sideways scroll position.
        The row is drawn in two places (under the comments, and on top of an open library), and it changes width
-       when the keyboard opens (the pinned comments button appears). Each time that happens the row used to jump
-       back to the start, pushing a chip the user had scrolled to out of view. Now:
-         1. the last position the user scrolled to is remembered (chipScroll) and put back, and
-         2. if the selected chip would still be cut off, the row moves just enough to show it whole. */
-    const chipScroll = useRef({ left: 0, atEnd: false });   // CHANGED: also remembers "scrolled all the way to the end"
+       when the keyboard opens (the pinned comments button appears); each time, the row would jump
+       back to the start, pushing a chip the user had scrolled to out of view. So:
+       1. the last position the user scrolled to is remembered (chipScroll) and put back, and
+       2. if the selected chip would still be cut off, the row moves just enough to show it whole. */
+    const chipScroll = useRef({ left: 0, atEnd: false });   // also remembers "scrolled all the way to the end"
     const chipRowSeen = useRef({ el: null, pinned: false, cat: null });
     useLayoutEffect(() => {
       const row = chipRowRef.current;
@@ -282,10 +279,10 @@
       chipScroll.current = { left: row.scrollLeft, atEnd: row.scrollLeft > 0 && row.scrollLeft >= row.scrollWidth - row.clientWidth - 2 };
     };
 
-    /* NEW: phone "Back" key. Each open layer closes in turn, from the top one down:
+    /* phone "Back" key. Each open layer closes in turn, from the top one down:
        "..." menu -> character preview -> (sheets & dialogs handle themselves) -> script editor -> library -> this screen.
        The last step uses the same rules as the X / arrow button (asks first if there's an unsent change). */
-    RR.useBack(!panel, () => tryClose());   // CHANGED (v3.0): not in the desktop panel (nothing to go back from)
+    RR.useBack(!panel, () => tryClose());   // not in the desktop panel (nothing to go back from)
     RR.useBack(!!menu, () => setMenu(null));
     RR.useBack(!!lightbox, () => setLightbox(null));
 
@@ -347,7 +344,7 @@
       if (kbOpen && composerRef.current) composerRef.current.scrollIntoView({ block: 'end', inline: 'nearest' });
     }, [text, staged.length, kbOpen]);
 
-    /* NEW: which composer tags are new or updated right now (they get the "pop" animation for ~0.6s).
+    /* which composer tags are new or updated right now (they get the "pop" animation for ~0.6s).
        `seenPills` remembers tags already on screen, so tags don't pop again just because the composer redraws. */
     const seenPills = useRef(new Set());
     const [freshPills, setFreshPills] = useState(() => new Set());
@@ -362,7 +359,7 @@
     }, [staged]);
 
     /* ----- Effects ----- */
-    // NEW (v1.4): once a new draft starts, "Deshacer" would overwrite it, so the undo toast goes away
+    // once a new draft starts, "Deshacer" would overwrite it, so the undo toast goes away
     useEffect(() => { if (dirty && toast && toast.undo) setToast(null); }, [dirty]);
     useEffect(() => () => { RR.previewMuted = false; RR.audio.stop(); }, []);
     useEffect(() => { RR.audio.stop(); }, [libCat]);
@@ -370,7 +367,7 @@
     useEffect(() => RR.audio.subscribe((cur) => {
       if (!cur && musicPreview.current) {
         const v = vRef.current;
-        RR.previewMuted = false;   // NEW (v3.1)
+        RR.previewMuted = false;
         if (v) { v.pause(); v.muted = panel ? RR.playerPrefs.muted : false; v.loop = false; }
         musicPreview.current = false;
       }
@@ -387,7 +384,7 @@
       const sc = scrollRef.current;
       if (sc && !hideWorkspace && !libVisible && !scriptEdit) sc.scrollTop = savedScroll.current;
     }, [hideWorkspace]);
-    // NEW (v3.139): a pin was clicked on the reel: bring its card into view and flash it
+    // a pin was clicked on the reel: bring its card into view and flash it
     useEffect(() => {
       if (!pf.jump || !scrollRef.current) return;
       const el = scrollRef.current.querySelector(`.rr-cm[data-pin-n="${pf.jump.n}"]`);
@@ -398,7 +395,7 @@
     // Scroll to and flash a newly saved card
     useEffect(() => {
       if (!flashId) return;
-      // CHANGED (v1.4): after a replacement, scroll so the EARLIER card sits at the top of the list (the new card is below it)
+      // after a replacement, scroll so the EARLIER card sits at the top of the list (the new card is below it)
       const earlier = flashExtra.map((id) => document.getElementById('cm-' + id)).find(Boolean);
       const el = earlier || document.getElementById('cm-' + flashId);
       const sc = scrollRef.current;
@@ -411,7 +408,7 @@
     }, [flashId]);
 
     // After choosing in the lightbox, bring that card into view in the grid
-    // CHANGED (v1.5): scrollToAsset can be { id, pop: true } (tapping a tag in the text box): the item also gets a small "pop"
+    // scrollToAsset can be { id, pop: true } (tapping a tag in the text box): the item also gets a small "pop"
     useEffect(() => {
       if (!scrollToAsset) return;
       const id = scrollToAsset.id || scrollToAsset;
@@ -444,7 +441,7 @@
     const holdKeyboard = (e) => { if (kbOpen) { e.preventDefault(); markKeep(); } };  // mouse-down: don't move focus
     // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
-    // NEW (v3.139): clicking a card with a pin: the reel jumps to the pin's exact moment and stays paused there
+    // clicking a card with a pin: the reel jumps to the pin's exact moment and stays paused there
     const showPinMoment = (p) => {
       const v = vRef.current;
       if (RR.audio.current) RR.audio.stop();
@@ -452,14 +449,14 @@
       setT(p.t);
     };
     const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
-    // CHANGED (v3.11): playing no longer clears the red dot (see RR.needsDecision)
+    // playing does not clear the red dot (see RR.needsDecision)
 
     const preview = (asset) => {
       if (RR.audio.current === asset.id) { RR.audio.stop(); return; }
       const v = vRef.current;
       const isMusic = asset.id.startsWith('m');
       if (v) {
-        if (isMusic) { RR.previewMuted = true; v.muted = true; v.loop = true;   // CHANGED (v3.1): the main player re-applied its own mute setting on every render (RR.previewMuted keeps it silent)
+        if (isMusic) { RR.previewMuted = true; v.muted = true; v.loop = true;   // the main player would re-apply its own mute setting on every render (RR.previewMuted keeps it silent)
            v.play().catch(() => {}); }
         else v.pause();
       }
@@ -482,14 +479,13 @@
       if (pill.kind === 'script') setStagedScript(null);
       setStaged((s) => s.filter((p) => p !== pill));
     };
-    /* CHANGED (v1.6): one rule for choosing in a library (list, grid and the big character preview).
+    /* One rule for choosing in a library (list, grid and the big character preview).
        The selected item always shows what the reel will use: the new pick if there is one, otherwise the choice
        already sent (ELEGIDO), otherwise the item that is in the reel now (EN EL REEL).
-       - tapping that item, or the new pick again -> no new change (the new pick, if any, is removed)
+       - tapping that item, or the new pick again -> no new change (the new pick, if any, is removed); picking ELEGIDO again
+         simply means "keep my earlier choice" (it must not create a second change for the same choice)
        - tapping any other item -> it becomes the new pick
-       FIX: picking the item already marked ELEGIDO used to create a second change for the same choice
-       ("En lugar de Valentina" under "→ Valentina"). Now it simply means "keep my earlier choice".
-       NEW: with an earlier choice, the item EN EL REEL can be picked to go back to it ("→ Sofía", "En lugar de Valentina"). */
+       With an earlier choice, the item EN EL REEL can be picked to go back to it ("→ Sofía", "En lugar de Valentina"). */
     const pickAsset = (cat, asset) => {
       const current = staged.find((p) => p.cat === cat && p.kind === 'swap');
       const base = logged[cat] || RR.libraryFor(cat)[0].id;   // what the reel uses without a new pick
@@ -510,7 +506,7 @@
       if (focused && inputRef.current) inputRef.current.blur();
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
     };
-    /* NEW (v1.5): tapping a tag in the text box (not its "x") takes you to that element:
+    /* tapping a tag in the text box (not its "x") takes you to that element:
        - a choice (e.g. "→ Rodrigo")  -> opens its library, scrolls to the chosen item and gives it a small "pop"
        - a topic tag (e.g. "Música")  -> opens its library at the top
        - "Guion editado"              -> reopens the script editor with the edited text
@@ -534,14 +530,13 @@
       const body = text.trim();
       if (!canSend) return;
       // Single-override rule: one replacement per category per video (only choices still in force count)
-      const conflicts = conflictsNow;   // CHANGED (v1.4): worked out once per redraw (see conflictsNow above)
-      /* CHANGED (Round 15): ONE rule for every replacement: the newest choice always goes on its own NEW comment card
+      const conflicts = conflictsNow;   // worked out once per redraw (see conflictsNow above)
+      /* ONE rule for every replacement: the newest choice always goes on its own NEW comment card
          (with the text just written, or with the gray sentence "Cambiar el personaje por Valentina" if there's none).
          The earlier comment:
-           - has text or replies -> it stays as it is; only its old choice is crossed out and marked "Anterior"
-           - has no text (only the choice) -> the old choice is removed, and the card too if nothing is left
-         So a sentence written about one character never ends up next to another one.
-         (Round 14 updated the old comment in place when the new change had no text; that is gone.) */
+         - has text or replies -> it stays as it is; only its old choice is crossed out and marked "Anterior"
+         - has no text (only the choice) -> the old choice is removed, and the card too if nothing is left
+         So a sentence written about one character never ends up next to another one. */
       // Group the conflicts by the comment they touch (one comment can hold several choices)
       const groups = [];
       conflicts.forEach((cf) => {
@@ -550,11 +545,11 @@
         g.items.push(cf);
       });
       const hasWords = (c) => !!c.text || c.replies.length > 0;
-      // CHANGED (v1.4): the sheet below is only used when RR.REPLACE_MODE is 'sheet' (data.js); 'undo' skips it
+      // the sheet below is only used when RR.REPLACE_MODE is 'sheet' (data.js); 'undo' skips it
       if (conflicts.length && !opts.replace && !undoMode) {
-        // A bottom sheet that SHOWS what changes. CHANGED (Round 15): tags on top, the comment's text below (same order as a comment card)
+        // A bottom sheet that SHOWS what changes. tags on top, the comment's text below (same order as a comment card)
         const W = RR.REPLACE;
-        // CHANGED (v1.3): the caption sits ABOVE the box(es), once: "Tu comentario anterior:" or, with more than one
+        // the caption sits ABOVE the box(es), once: "Tu comentario anterior:" or, with more than one
         // earlier comment, "Tus comentarios anteriores:". It makes the buttons' "comentario" clearly mean these, not the text just written.
         const preview = html`<p class="mt-3 text-[14px] font-medium text-muted">${groups.length > 1 ? RR.REPLACE.previousCaptionMany : RR.REPLACE.previousCaption}</p>
         <div class="mt-1.5 flex flex-col gap-2">
@@ -567,12 +562,11 @@
             ${g.comment.text && html`<p class="clamp-2 wrap-any whitespace-pre-line text-[14px] leading-relaxed">${g.comment.text}</p>`}
           </div>`)}
         </div>`;
-        /* CHANGED (v1.1): no gray explanation line; the buttons say what happens instead.
+        /* The buttons say what happens (no gray explanation line):
            - one earlier comment with text  -> "Cambiar y conservar comentario" (main) + "Cambiar y editar comentario"
            - several earlier comments with text (rare) -> "Cambiar y conservar comentarios" (editing would be ambiguous)
            - earlier comment(s) without text -> just "Cambiar" (its old choice is removed; nothing to keep or edit)
-           CHANGED (v1.2): "Cambiar" instead of "Reemplazar", the verb used everywhere else (wording in RR.REPLACE, data.js)
-           No "Cancelar": the X, tapping outside, dragging down or Back close the sheet. */
+           Wording in RR.REPLACE (data.js). No "Cancelar": the X, tapping outside, dragging down or Back close the sheet. */
         const kept = groups.filter((g) => hasWords(g.comment));
         const go = (extra) => { setDialog(null); send({ ...opts, replace: true, ...extra }); };
         const actions = kept.length === 1
@@ -590,8 +584,8 @@
         return;
       }
       let flash = null;
-      // NEW (v1.4): a snapshot of everything as it was, for "Deshacer"
-      const before = { comments, script: video.script, text, staged, stagedScript, tsOn, pin };   // CHANGED (v3.139): + the point
+      // a snapshot of everything as it was, for "Deshacer"
+      const before = { comments, script: video.script, text, staged, stagedScript, tsOn, pin };   // + the point
       const earlierKept = [];
       groups.forEach(({ comment, items }) => {
         const replaces = (tg) => isLiveAsset(tg) && items.some((cf) => cf.pill.cat === tg.cat);
@@ -605,7 +599,7 @@
         }
       });
       // Every staged choice goes on the new comment
-      /* NEW (v1.4): a choice that replaces an earlier one remembers it ("prev"), so deleting this new comment later
+      /* a choice that replaces an earlier one remembers it ("prev"), so deleting this new comment later
          brings the earlier choice back (un-crossed, or its card restored if it had been removed). */
       const rest = staged.map((p) => {
         const tag = toTag(p);
@@ -615,7 +609,7 @@
       });
       if (body || rest.length) {
         const id = RR.newId('c');
-        // CHANGED (v3.139): + the point not sent yet (its number and its "En 0:04" are set by the store, see ADD_COMMENT)
+        // + the point not sent yet (its number and its "En 0:04" are set by the store, see ADD_COMMENT)
         dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest, pin: pin || undefined });
         flash = id;
         if (pin && onPin) onPin(null);
@@ -625,7 +619,7 @@
       setLibCat(null);
       if (inputRef.current) inputRef.current.blur();
       setFlashId(flash);
-      /* NEW (v1.4), 'undo' mode: highlight the earlier card(s) too and offer "Deshacer" (not when leaving the screen) */
+      /* 'undo' mode: highlight the earlier card(s) too and offer "Deshacer" (not when leaving the screen) */
       if (undoMode && conflicts.length && !opts.thenClose) {
         setFlashExtra(earlierKept);
         const W = RR.REPLACE;
@@ -635,15 +629,15 @@
         showToast({ text: msg, action: W.undo, undo: true, onAction: () => {
           dispatch({ type: 'RESTORE_COMMENTS', key, comments: before.comments, script: before.script });
           setText(before.text); setStaged(before.staged); setStagedScript(before.stagedScript); setTsOn(before.tsOn);
-          if (before.pin && onPin) onPin(before.pin);   // NEW (v3.139): the point comes back too (with the next free number)
+          if (before.pin && onPin) onPin(before.pin);   // the point comes back too (with the next free number)
           seenPills.current = new Set(before.staged.map(pillKey));   // the tags come back without the "pop"
         } });
       }
-      // NEW (v1.1): "Reemplazar y editar mi comentario" -> once saved, open the earlier comment in the edit sheet
-      // CHANGED (v1.2): the sheet is titled "Editando comentario anterior" so it isn't mistaken for the comment just sent
+      // "Cambiar y editar comentario" -> once saved, open the earlier comment in the edit sheet
+      // The sheet is titled "Editando comentario anterior" so it isn't mistaken for the comment just sent
       if (opts.editAfter) setSheet({ type: 'edit', commentId: opts.editAfter.id, text: opts.editAfter.text || '', title: RR.REPLACE.editTitle });
       if (opts.thenClose) close();   // "Enviar y salir": leave only once the change has really been sent
-      if (opts.after) opts.after();   // NEW (v3.119): desktop: resume the navigation that was waiting
+      if (opts.after) opts.after();   // desktop: resume the navigation that was waiting
     };
 
     /* ----- Leaving ----- */
@@ -655,7 +649,7 @@
       if (leaveGuard(null)) return;
       close();
     };
-    /* CHANGED (v3.119): the "unsent change" alert is shared. On the phone it guards closing this screen (proceed = null: leave through close());
+    /* the "unsent change" alert is shared. On the phone it guards closing this screen (proceed = null: leave through close());
        on desktop it guards navigating away (day list, week / month, sidebar): proceed = the navigation to resume after "Enviar y salir" / "Salir sin enviar".
        Returns true when the alert was shown. */
     const leaveGuard = (proceed, mode) => {
@@ -664,13 +658,13 @@
         // Shows what is pending: the draft text and its tags
         const pending = html`<div class="mt-3 flex flex-col gap-2 rounded-xl bg-background p-3">
           ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" staged=${true} />`)}</div>`}
-          ${/* NEW (v1.4): "Enviar y salir" no longer opens a second sheet; this line says what gets replaced instead */''}
+          ${/* "Enviar y salir" doesn't open a second sheet; this line says what gets replaced instead */''}
           ${undoMode && aheadLines(conflictsNow, '')}
           ${text.trim() && html`<p class="wrap-any whitespace-pre-line text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
-          ${/* NEW (Round 15): no text -> the same gray sentence a comment card shows, e.g. "Cambiar el personaje por Toño" */''}
+          ${/* no text -> the same gray sentence a comment card shows, e.g. "Cambiar el personaje por Toño" */''}
           ${!text.trim() && RR.swapSentence(staged) && html`<p class="wrap-any text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(staged)}</p>`}
         </div>`;
-        /* CHANGED (Round 14): a bottom sheet instead of a centred dialog. "Seguir editando" is gone: tapping outside the
+        /* A bottom sheet, not a centred dialog. No "Seguir editando": tapping outside the
            sheet, dragging it down or the phone's Back key closes it and leaves everything as it was (the draft stays in
            the text box; the keyboard is NOT opened automatically). */
         setDialog({
@@ -679,13 +673,13 @@
           body: mode === 'approve' ? 'Aún no se lo has enviado al equipo. Si apruebas ahora, se descartará:' : 'Aún no se lo has enviado al equipo:',
           extra: pending,
           actions: [
-            /* NEW (v3.121): approving: the main action sends the change (the reel then stays under review, so there is nothing to approve); the other discards it and approves */
+            /* approving: the main action sends the change (the reel then stays under review, so there is nothing to approve); the other discards it and approves */
             { label: mode === 'approve' ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: () => { setDialog(null); send(mode === 'approve' ? {} : proceed ? { after: proceed } : { thenClose: true }); } },
             { label: mode === 'approve' ? 'Aprobar sin enviar' : 'Salir sin enviar', variant: 'dangerGhost', onClick: () => {
               setDialog(null);
               if (!proceed) { close(); return; }
               resetComposer(); delete RR.panelDrafts[key];   // desktop: the draft is dropped, then the navigation goes ahead
-              if (onPin) onPin(null);   // NEW (v3.139): its point too
+              if (onPin) onPin(null);   // its point too
               proceed();
             } },
           ],
@@ -696,14 +690,14 @@
     };
     const guardRef = useRef(null);
     guardRef.current = leaveGuard;
-    /* NEW (v3.121): tells the main screen whether this reel has an unsent change, so "Aprobar reel" can look disabled and ask first (RR.usePendingDraft) */
+    /* tells the main screen whether this reel has an unsent change, so "Aprobar reel" can look disabled and ask first (RR.usePendingDraft) */
     useEffect(() => {
       if (!panel) return undefined;
       RR.pendingDraft = { key, active: canSend && !readOnly, ask: (proceed) => guardRef.current(proceed, 'approve') };
       window.dispatchEvent(new Event('rr-pending'));
       return () => { RR.pendingDraft = null; window.dispatchEvent(new Event('rr-pending')); };
     }, [canSend, readOnly, key]);
-    /* NEW (v3.119): desktop: any click on the main menu or the day list / week / month controls asks first when there is an unsent change.
+    /* desktop: any click on the main menu or the day list / week / month controls asks first when there is an unsent change.
        Capture phase so it runs before the app's own handlers; the click is replayed (with the guard off) once the person decides. */
     useEffect(() => {
       if (!panel) return undefined;
@@ -724,14 +718,14 @@
     const leaveScript = (then) => {
       if (!panel) { then(); return; }
       setScriptLeaving(true);
-      setTimeout(() => { skipDrawerAnim.current = true; setScriptLeaving(false); then(); }, 240);   // NEW (v3.118): the accordion comes back already open (no unfolding animation)
+      setTimeout(() => { skipDrawerAnim.current = true; setScriptLeaving(false); then(); }, 240);   // the accordion comes back already open (no unfolding animation)
     };
     const finishScript = (sendNow) => {
       const val = scriptEdit.text;
       if (scriptEdit.target === 'stage') {
         setStagedScript(val);
         upsertPill({ kind: 'script', cat: 'guion' });
-        if (sendNow === true) setSendAfterScript(true);   // NEW (v3.113): desktop "Enviar cambio" in the editor sends right away
+        if (sendNow === true) setSendAfterScript(true);   // desktop "Enviar cambio" in the editor sends right away
       } else {
         const c = comments.find((x) => x.id === scriptEdit.target);
         if (c) {
@@ -743,11 +737,11 @@
       setScriptEdit(null);
     };
 
-    // NEW (v3.113): once the edited script is staged (next render), send it: the user needn't go back to the main text box
+    // once the edited script is staged (next render), send it: the user needn't go back to the main text box
     useEffect(() => {
       if (!sendAfterScript) return;
       setSendAfterScript(false); send();
-      /* NEW (v3.115): after sending, the panel shows the "Guion" accordion open and scrolled to the first changed line */
+      /* after sending, the panel shows the "Guion" accordion open and scrolled to the first changed line */
       setLibCat('guion');
       setTimeout(() => { const root = scrollRef.current; const row = root && (root.querySelector('.rr-diff-row.is-add, .rr-diff-row.is-del') || root.querySelector('.rr-acc-open')); if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
     }, [sendAfterScript]);
@@ -756,8 +750,8 @@
     const openMenu = (e, commentId, replyId) => {
       const r = e.currentTarget.getBoundingClientRect();           // the "..." button
       const area = scrollRef.current.getBoundingClientRect();      // top edge = bottom of the video
-      // CHANGED (v1.5): the chips now sit outside the list, so the menu stays above the whole bottom panel (chips + composer)
-      const floorEl = panel ? null : (dockRef.current || composerRef.current);   // CHANGED (v3.0): in the panel the list runs to the bottom of the window
+      // the chips sit outside the list, so the menu stays above the whole bottom panel (chips + composer)
+      const floorEl = panel ? null : (dockRef.current || composerRef.current);   // in the panel the list runs to the bottom of the window
       const floor = panel ? window.innerHeight : floorEl ? floorEl.getBoundingClientRect().top : area.bottom;
       const h = (replyId ? 2 : 3) * MENU_ITEM_H + 10;               // menu height (rows + padding + border)
       let top = r.bottom + 4;                                       // preferred: just below the button
@@ -768,15 +762,15 @@
     };
     const startEdit = (c) => {
       setMenu(null);
-      const scriptTag = c.tags.find((tg) => tg.kind === 'script' && !tg.replaced);   // CHANGED (Round 14): a replaced script isn't edited
+      const scriptTag = c.tags.find((tg) => tg.kind === 'script' && !tg.replaced);   // a replaced script isn't edited
       if (scriptTag) { setLibCat(null); setScriptEdit({ target: c.id, text: scriptTag.text }); return; }
       setSheet({ type: 'edit', commentId: c.id, text: c.text });
     };
     const confirmDelete = (c, r) => {
       setMenu(null);
-      // CHANGED (v1.4): deleting a comment can bring an earlier card back (see restorePrev), so it isn't the "last" one then
+      // deleting a comment can bring an earlier card back (see restorePrev), so it isn't the "last" one then
       const last = !r && comments.length === 1 && !c.tags.some((tg) => tg.prev && !tg.replaced && !tg.prev.kept);
-      // CHANGED (v1.5): the whole card is a "cambio" (like "Tus cambios" / "Enviar cambio"); "comentario" is only its written text
+      // the whole card is a "cambio" (like "Tus cambios" / "Enviar cambio"); "comentario" is only its written text
       setDialog({
         title: r ? '¿Eliminar esta respuesta?' : '¿Eliminar este cambio?',
         body: last ? 'Es el único cambio de este reel, así que volverá a quedar pendiente.' : 'No podrás recuperarlo.',
@@ -787,7 +781,7 @@
             if (r) dispatch({ type: 'DELETE_REPLY', key, commentId: c.id, id: r.id });
             else {
               restorePrev(c);
-              /* NEW (v3.115): deleting a change that edited the script puts the script back as it was before that change:
+              /* deleting a change that edited the script puts the script back as it was before that change:
                  the text of the closest earlier script edit, or the original script when there is none */
               if (c.tags.some((tg) => tg.kind === 'script' && !tg.replaced && !tg.prev)) {   // with "prev", restorePrev above already put the earlier script back
                 const earlier = comments.slice(0, comments.findIndex((x) => x.id === c.id)).flatMap((x) => x.tags).filter((tg) => tg.kind === 'script' && tg.text != null);
@@ -799,8 +793,8 @@
         ],
       });
     };
-    /* NEW (v1.4), FIX: deleting a comment whose choice replaced an earlier one brings that earlier choice back.
-       Before, the earlier choice stayed crossed out and the reel silently went back to "Actual".
+    /* Deleting a comment whose choice replaced an earlier one brings that earlier choice back
+       (otherwise it stays crossed out and the reel silently goes back to "Actual"):
        - earlier comment still there with the choice crossed out -> un-cross it
        - earlier comment still there but the choice was removed (it had no text) -> put the choice back on it
        - earlier comment gone because it only held that choice -> put the card back where it was */
@@ -823,7 +817,7 @@
     }
     const submitSheet = (val, time) => {
       const s = sheet; setSheet(null);
-      // CHANGED: editing also saves the time tag (null = the user removed it)
+      // editing also saves the time tag (null = the user removed it)
       if (s.type === 'edit') dispatch({ type: 'UPDATE_COMMENT', key, id: s.commentId, changes: { text: val, time: val ? time : null } });
       if (s.type === 'editReply') dispatch({ type: 'UPDATE_REPLY', key, commentId: s.commentId, id: s.replyId, text: val });
       if (s.type === 'reply') dispatch({ type: 'ADD_REPLY', key, commentId: s.commentId, text: val });
@@ -864,13 +858,13 @@
             onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startTime) e.target.currentTime = startTime; }}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); }}
             onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
-          ${/* NEW (v1.9): canvas copy of the reel in Samsung Internet (see the note in js/ui.js) */''}
+          ${/* canvas copy of the reel in Samsung Internet (see the note in js/ui.js) */''}
           ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit="cover" onFallback=${() => setUseCanvas(false)} />`}
         </div>
         ${!playing && html`<button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label="Reproducir"
           style=${{ top: flexZone ? '50%' : 'calc(50% + 4px)' }}
           class="absolute left-1/2 inline-flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white"><${Icon} name="play" class="ml-0.5" /></button>`}
-        ${/* NEW (v3.139): phone: sent pins, read-only, on their spot of the (object-cover) video, within ±0.5 s of their moment. In canvas mode
+        ${/* phone: sent pins, read-only, on their spot of the (object-cover) video, within ±0.5 s of their moment. In canvas mode
              the <canvas> copy is what is seen, measured with the VIDEO's size. Tapping the video still only plays / pauses. */''}
         <${RR.PinLayer} pins=${comments.filter((c) => c.pin && RR.pinNear(c.pin, t)).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }))}
           focusN=${pf.on} clipRef=${vBoxRef}
@@ -885,22 +879,19 @@
     </div>`;
 
     /* Zone 3 — element chips
-       CHANGED:
        - The label above the chips comes from RR.CHIPS_LABEL (data.js).
-       - The selected chip no longer shows an "x": it is only highlighted. Tapping it again still closes it.
-       - NEW: when the comments list is hidden (a library or the keyboard is open) and there is at least one comment,
-         a "comments" button sits pinned on the left of the row, followed by a thin divider; the chips scroll behind it.
-         It replaces the round comments button that used to sit on the video.
+       - The selected chip shows no "x": it is only highlighted. Tapping it again closes it.
+       - When the comments list is hidden (a library or the keyboard is open) and there is at least one comment,
+       a "comments" button sits pinned on the left of the row, followed by a thin divider; the chips scroll behind it.
        - The chips are sized by RR.useChipPeek (ui.js) so the last visible chip is always cut in the middle
-         (it "peeks"), or every chip is fully visible when there is room. */
-    /* NEW: "dock" look. Chips + composer form ONE raised panel at the bottom (lighter surface colour, rounded top
+       (it "peeks"), or every chip is fully visible when there is room. */
+    /* "Dock" look. Chips + composer form ONE raised panel at the bottom (lighter surface colour, rounded top
        corners, thin top line, soft shadow upwards), so they read as "where you act", separate from the comments
-       (which stay on the darkest background, as reading material). Inside the dock, chips and the text box use the
-       darkest colour so they stand out. The chips shown on top of an open library are not part of the dock.
-       CHANGED (Round 11): only the text box stays dark (recessed = "type here"); the chips are now raised (see .rr-chip). */
+       (which stay on the darkest background, as reading material). Inside the dock only the text box is dark
+       (recessed = "type here"); the chips are raised (see .rr-chip). The chips shown on top of an open library are not part of the dock. */
     const DOCK_TOP = { borderTop: '1px solid rgb(var(--border))', boxShadow: '0 -10px 24px -6px rgba(0,0,0,0.6)' };
-    /* CHANGED (v1.5): the chips are no longer inside the scrolling area (they used to be stuck to its top or bottom edge),
-       so its scrollbar now starts below the chips (library) or stops above them (comments) instead of running through them. */
+    /* The chips are not inside the scrolling area, so its scrollbar starts below the chips (library) or stops
+       above them (comments) instead of running through them. */
     const chips = (position) => html`<div ref=${position === 'bottom' ? dockRef : null} style=${position === 'bottom' ? DOCK_TOP : null}
       class=${cx('relative z-[5] shrink-0 px-4', position === 'top' ? 'bg-background border-b border-border py-2' : 'rounded-t-2xl bg-surface pb-2 pt-3', hideWorkspace && 'pb-2 pt-2')}>
       ${position === 'bottom' && !hideWorkspace && html`<p class="mb-2 text-[14px] text-muted">${RR.CHIPS_LABEL}</p>`}
@@ -908,8 +899,8 @@
         ${showCommentsBtn && html`
           <button type="button" onClick=${showComments} onMouseDown=${(e) => e.preventDefault()} aria-label=${`Ver comentarios (${comments.length})`}
             class="rr-chip inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-medium transition-colors">
-            ${/* CHANGED (Round 11): same raised look as the chips (.rr-chip in css/theme.css); was a dark outlined button */''}
-            ${/* CHANGED: gray bubble, same style as the icon next to the "Tus cambios" heading (was white) */''}
+            ${/* same raised look as the chips (.rr-chip in css/theme.css) */''}
+            ${/* gray bubble, same style as the icon next to the "Tus cambios" heading */''}
             <${RR.CommentCount} n=${comments.length} muted=${true} />
           </button>
           <span aria-hidden="true" class="chip-divider shrink-0"></span>`}
@@ -920,10 +911,10 @@
             return html`<button key=${c.id} type="button" aria-pressed=${active}
               onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
               class=${cx('rr-chip peek-chip inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-medium transition-colors', active ? 'is-selected' : libCat && 'is-dimmed')}>
-              ${/* CHANGED (Round 11) "lift and dim": raised chips, selected one lifted in the accent colour, the others gray
-                   while a library is open. Colours live in css/theme.css (.rr-chip); was dark outlined chips with a white outline when selected */''}
-              ${/* FIX: icon sits in a fixed 14px box, so the chip has its final width from the very first moment
-                   (the icon is drawn a moment later; before, the chip grew then and the row slid) */''}
+              ${/* "Lift and dim": raised chips, selected one lifted in the accent colour, the others gray
+                   while a library is open. Colours live in css/theme.css (.rr-chip) */''}
+              ${/* The icon sits in a fixed 14px box, so the chip has its final width from the very first moment
+                   (the icon is drawn a moment later; otherwise the chip grows then and the row slides) */''}
               <span class="rr-chip-icon inline-flex shrink-0 justify-center" style=${{ width: 14 }}><${Icon} name=${c.icon} class="text-[13px]" /></span>${c.label}</button>`;
           })}
         </div>
@@ -931,11 +922,11 @@
     </div>`;
 
     /* Mode 2A — one comment card */
-    const hasHead = (c) => c.tags.length > 0 || c.time != null;   // NEW (v1.5): does the card have tags or a time for its top row?
-    /* FIX (v1.6): line breaks typed in the text box now show on cards, replies and previews ("whitespace-pre-line" on those texts) */
+    const hasHead = (c) => c.tags.length > 0 || c.time != null;   // does the card have tags or a time for its top row?
+    /* Line breaks typed in the text box show on cards, replies and previews ("whitespace-pre-line" on those texts) */
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
-      /* NEW (v3.139): a change with a pin: its number leads the tags row; hover (mouse) highlights its pin and dims the others; a click
+      /* a change with a pin: its number leads the tags row; hover (mouse) highlights its pin and dims the others; a click
          (not on the card's own buttons) highlights it too and shows its moment. Same classes as Diseño (css/theme.css). */
       const pn = c.pin ? c.pin.n : null;
       const pinCls = pn != null && pf.on != null ? (pf.on === pn ? 'is-pin-on' : 'is-pin-dim') : pf.on != null ? 'is-pin-dim' : null;
@@ -951,8 +942,8 @@
         },
       };
       return html`<div key=${c.id} id=${'cm-' + c.id} ...${pinProps} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop', pn != null && 'has-pin', pinCls)}>
-        ${/* CHANGED (v1.4): no outline around the card (was "border border-border"); the lighter fill is enough */''}
-        ${/* CHANGED (v1.5): no author name ("Marco") on the client's own cards: the card now starts with the change itself
+        ${/* no outline around the card; the lighter fill is enough */''}
+        ${/* No author name ("Marco") on the client's own cards: the card starts with the change itself
              (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
         <div class="rr-cm-row flex items-start gap-2">
           ${hasHead(c)
@@ -973,13 +964,13 @@
           </div>`}
         </div>
         ${hasHead(c) && c.text && html`<p class="rr-cm-body wrap-any whitespace-pre-line mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
-        ${/* NEW: no written comment -> say the replacement in words (gray italic, so it doesn't read as Marco's own text).
+        ${/* no written comment -> say the replacement in words (gray italic, so it doesn't read as Marco's own text).
              Generated from the tags, never put into the edit box. Wording: RR.SWAP_SENTENCE in data.js. */''}
         ${!c.text && RR.swapSentence(c.tags) && html`<p class="rr-cm-body wrap-any mt-1 text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(c.tags)}</p>`}
         ${c.replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
           ${c.replies.map((r) => {
             const rOpen = menu && menu.replyId === r.id;
-            // CHANGED (v3.109): replies DO show an author name now (RR.USER_NAME) with the time beside it, menu on the right, text below (was v1.5: no name, text + time on one row)
+            // Replies DO show an author name (RR.USER_NAME) with the time beside it, menu on the right, text below
             return html`<div key=${r.id} class="rr-reply">
               <div class="rr-reply-row flex items-center gap-2">
                 <${RR.ReplyHead} createdAt=${r.createdAt} />
@@ -999,10 +990,9 @@
     };
 
     /* Title */
-    // CHANGED: "Pedir cambios" -> "Tus cambios" (a name for the list, not an action), plus the gray
-    // comment-count icon right after it, so it matches the comments button in the chip row.
-    // CHANGED (v1.4): the count icon now sits BEFORE the title (was after it)
-    // CHANGED (v1.12): 17px (was 19px, the size of a sheet title). It names a list, so it should not compete
+    // "Tus cambios" (a name for the list, not an action), with the gray comment-count icon before it,
+    // matching the comments button in the chip row.
+    // 17px, not a sheet title's 19px: it names a list, so it should not compete
     // with the video for first look; same size as the main screen's empty-state titles.
     const header = html`<div class="px-4 pb-1 pt-4">
       <h2 class="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
@@ -1016,7 +1006,7 @@
     if (scriptEdit) {
       middle = html`<${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} />`;
     } else if (libVisible) {
-      // CHANGED (v1.5): the chips row is drawn above the scrolling area (see "chipsAbove" in the layout below), not inside it
+      // the chips row is drawn above the scrolling area (see "chipsAbove" in the layout below), not inside it
       middle = html`
         <div class="pt-2 drawer-in">
           <${RR.LibraryPanel} cat=${libCat} staged=${staged} logged=${logged}
@@ -1030,17 +1020,16 @@
       middle = html`
         ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in">${header}</div>`}
         ${!hideWorkspace && comments.length > 0 && html`<div class="drawer-in flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${comments.map(card)}</div>`}`;
-      // CHANGED (v1.5): the chips panel is drawn below the scrolling area (see "chipsBelow" in the layout below), not inside it
+      // the chips panel is drawn below the scrolling area (see "chipsBelow" in the layout below), not inside it
     }
     const chipsAbove = libVisible ? chips('top') : null;
     const chipsBelow = !libVisible && !scriptEdit && !readOnly ? chips('bottom') : null;
 
     /* Zone 4 — composer */
-    /* Text box hint changes with what's staged (see RR.HINTS in data.js)
-       CHANGED (v1.12): once something is tagged, the hint also counts the open library. Typing with a library open
-       adds that library's tag (see onType), so the hint now describes the comment as it will be after the first
-       keystroke. Before, with "→ new song" tagged and Voz open, it said "Comenta la nueva música (opcional)" and
-       a Voz tag then appeared without warning. With nothing tagged, the library keeps its own hint. */
+    /* Text box hint changes with what's staged (see RR.HINTS in data.js).
+       Once something is tagged, the hint also counts the open library: typing with a library open
+       adds that library's tag (see onType), so the hint describes the comment as it will be after the first
+       keystroke. With nothing tagged, the library keeps its own hint. */
     const projected = staged.length && libCat && !staged.some((p) => p.cat === libCat)
       ? [...staged, { kind: 'cat', cat: libCat }] : staged;
     const swaps = projected.filter(isAssetPill);
@@ -1050,22 +1039,22 @@
     let placeholder = RR.HINTS.default;
     if (!swaps.length && catPills.length === 1) placeholder = RR.HINTS.noteAbout(RR.category(catPills[0].cat).about);
     else if (!swaps.length && catPills.length > 1) placeholder = RR.HINTS.noteAboutMany(catPills.map((p) => RR.category(p.cat).about));
-    // CHANGED (v1.12): one or more replacements name each element (was "Comenta los cambios" for 2+); 4 stays generic so it fits
+    // one or more replacements name each element; 4 stays generic so it fits
     else if (swaps.length && projected.length <= 3) placeholder = RR.HINTS.ready(projected.map(aboutOf));
     else if (swaps.length) placeholder = RR.HINTS.manyReady;
     else if (libCat) placeholder = RR.category(libCat).placeholder;
-    if (pin && placeholder === RR.HINTS.default) placeholder = RR.REEL_PIN_WORDS.placeholder;   // NEW (v3.139)
-    const pinTime = pin ? Math.floor(pin.t || 0) : null;   // NEW (v3.139): a change with a point always carries its moment
-    /* NEW (v3.0): the text box with its tags, time checkbox and send button, shared by the phone dock and the desktop panel */
+    if (pin && placeholder === RR.HINTS.default) placeholder = RR.REEL_PIN_WORDS.placeholder;
+    const pinTime = pin ? Math.floor(pin.t || 0) : null;   // a change with a point always carries its moment
+    /* the text box with its tags, time checkbox and send button, shared by the phone dock and the desktop panel */
     const composerBox = html`          <div class="rr-input overflow-y-auto rounded-2xl border border-border bg-background focus-within:border-foreground/50"
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
-            ${(staged.length > 0 || pin) && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* CHANGED (v3.1): desktop tags wrap; the carousel is phone only */''}
-              ${/* NEW (v3.139): the point not sent yet leads the tags ("Punto N", ✕ removes it) */''}
+            ${(staged.length > 0 || pin) && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* desktop tags wrap; the carousel is phone only */''}
+              ${/* the point not sent yet leads the tags ("Punto N", ✕ removes it) */''}
               ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => onPin && onPin(null)} />`}
-              ${/* CHANGED (v1.5): tapping a tag (not its "x") opens its element; see openFromTag */''}
+              ${/* tapping a tag (not its "x") opens its element; see openFromTag */''}
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}
-            ${/* NEW (v1.4): says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
+            ${/* says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
             ${undoMode && aheadLines(conflictsNow)}
             <textarea ref=${inputRef} data-rr-composer rows="1" value=${text} placeholder=${placeholder} aria-label="Describe los cambios"
               onChange=${(e) => onType(e.target.value)} onFocus=${() => { setFocused(true); if (RR.isTouch && !panel) { kbSeen.current = false; setKbOpen(true); } }}
@@ -1077,7 +1066,7 @@
               onClick=${() => { if (RR.isTouch && !panel && !kbOpen) { kbSeen.current = false; setKbOpen(true); } }}
               class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
             <div class="flex items-center justify-between px-2 pb-2">
-              ${/* CHANGED (v3.139): with a point the moment is fixed (the point's own), shown checked and not toggleable */''}
+              ${/* with a point the moment is fixed (the point's own), shown checked and not toggleable */''}
               <button type="button" role="checkbox" aria-checked=${pin ? true : tsOn} aria-disabled=${pin ? 'true' : undefined} title=${pin ? RR.REEL_PIN_WORDS.timeLocked : undefined}
                 onMouseDown=${(e) => e.preventDefault()} onClick=${() => { if (!pin) setTsOn(!tsOn); }}
                 style=${pin ? { cursor: 'default' } : null} class=${cx('inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted', !pin && 'hover:text-foreground')}>
@@ -1095,11 +1084,11 @@
     const scriptEditBase = scriptEdit ? (scriptEdit.target === 'stage' ? latestScript : ((comments.find((x) => x.id === scriptEdit.target) || { tags: [] }).tags.find((tg) => tg.kind === 'script' && !tg.replaced) || {}).text) : null;
     const zone4 = readOnly ? null : scriptEdit
       ? html`<div class=${cx('flex gap-2 bg-background px-4 py-3', !panel && 'border-t border-border')}>
-          ${/* CHANGED (v3.115): desktop: no divider above the buttons */''}
+          ${/* desktop: no divider above the buttons */''}
           <${Button} variant="secondary" class="flex-1" disabled=${scriptLeaving} onClick=${() => leaveScript(() => setScriptEdit(null))}>Cancelar<//>
-          ${/* CHANGED (v1.12): no check icon (was "Listo ✓"). The check is kept for approving a reel and for
+          ${/* No check icon on this button. The check is kept for approving a reel and for
                selection controls (radios, checkboxes, the chosen character), so it keeps one meaning. */''}
-          ${/* CHANGED (v3.113): desktop: same label and behaviour as the main "Enviar cambio" (saves the edit AND sends it as a change; disabled until the text changes) */''}
+          ${/* desktop: same label and behaviour as the main "Enviar cambio" (saves the edit AND sends it as a change; disabled until the text changes) */''}
           ${panel
             ? html`<button type="button" disabled=${scriptEdit.text === scriptEditBase || scriptLeaving} onClick=${() => leaveScript(() => finishScript(true))}
                 class="inline-flex h-12 flex-1 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>`
@@ -1107,7 +1096,7 @@
         </div>`
       : html`<div ref=${composerRef} style=${libVisible ? DOCK_TOP : null}
           class=${cx('relative z-[5] shrink-0 bg-surface px-4 pb-3', libVisible ? 'rounded-t-2xl pt-3' : 'pt-1')}>
-          ${/* NEW (v1.4): toast just above the dock (same light style as the main screen's toasts) */''}
+          ${/* toast just above the dock (same light style as the main screen's toasts) */''}
           ${toast && html`<div class="pointer-events-none absolute inset-x-0 z-20 px-3" style=${{ bottom: 'calc(100% + 8px)' }}>
             <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
               <p class="min-w-0 truncate text-[13px] font-medium">${toast.text}</p>
@@ -1115,25 +1104,25 @@
                 class="h-8 shrink-0 rounded-full bg-background px-3 text-[13px] font-semibold text-foreground">${toast.action}</button>`}
             </div>
           </div>`}
-          ${/* CHANGED (dock): the composer is the lower half of the dock (lighter surface). With a library open the chips
+          ${/* The composer is the lower half of the dock (lighter surface). With a library open the chips
                sit at the top of the library instead, so the composer becomes the whole dock (rounded top + line + shadow).
-               The text box is now the darkest colour (was the lighter surface), so it stands out inside the dock. */''}
+               The text box is the darkest colour, so it stands out inside the dock. */''}
           ${composerBox}
         </div>`;
 
     const menuComment = sheet && comments.find((c) => c.id === sheet.commentId);
     const stagedChar = staged.find((p) => p.cat === 'personaje' && p.kind === 'swap');
 
-    /* NEW (v3.0): desktop panel. Top to bottom: title, text box, "Comenta o cambia un elemento" accordion (one open at a time,
+    /* desktop panel. Top to bottom: title, text box, "Comenta o cambia un elemento" accordion (one open at a time,
        same libraries as the phone), then the cards. While the script editor is open it takes the whole panel. */
     if (panel) {
       const valueOf = (cat) => {
-        if (cat === 'guion') return (video.media && video.media.scriptName) || '';   // CHANGED (v3.112): the script's name, like the other sections' selected item
+        if (cat === 'guion') return (video.media && video.media.scriptName) || '';   // the script's name, like the other sections' selected item
         const pick = staged.find((p) => p.cat === cat && p.kind === 'swap');
         const a = RR.asset(cat, pick ? pick.assetId : (logged[cat] || (RR.libraryFor(cat)[0] || {}).id));
         return a ? a.name : '';
       };
-      /* NEW (v3.119): when the reel's item is being replaced (new pick or an earlier choice), the header reads
+      /* when the reel's item is being replaced (new pick or an earlier choice), the header reads
          "<reel's item, struck through> → <chosen item>" instead of only the chosen name */
       const fromOf = (cat) => {
         if (cat === 'guion') return '';
@@ -1143,21 +1132,21 @@
       };
       const accordion = RR.CATEGORIES.map((c) => {
         const open = libCat === c.id;
-        // CHANGED (v3.14): no bounding box: only the rows (hairline between them); label aligned with the heading, count + chevron on the right
+        // No bounding box: only the rows (hairline between them)
         return html`<div key=${c.id} class=${cx('rr-acc-row', open && 'rr-acc-open')}>
           <button type="button" aria-expanded=${open} onMouseDown=${(e) => e.preventDefault()} onClick=${() => tapChip(c.id)}
             class="rr-acc-btn flex h-12 w-full items-center gap-2 px-4 text-left text-[15px] font-medium">
-            ${/* CHANGED (v3.103): label + "· value" sit together on the left (the value used to be pushed to the right); the spacer keeps count + chevron on the right */''}
-            ${/* CHANGED (v3.111): the chevron leads the label (was on the right) and is always visible, but light (small, muted at 55%) */''}
+            ${/* label + "· value" sit together on the left; the spacer keeps the chevron side on the right */''}
+            ${/* the chevron leads the label and is always visible, but light (small, muted at 55%) */''}
             <${Icon} name=${open ? 'chevron-down' : 'chevron-right'} class="rr-acc-chev w-3 shrink-0 text-[11px] text-muted" />
             <span class="rr-acc-label shrink-0">${c.label}</span>
-            ${/* NEW (v3.93): the current choice as text (new pick > earlier choice > what the reel uses now); CHANGED (v3.105): stays visible while the row is open; Guion has none */''}
+            ${/* the current choice as text (new pick > earlier choice > what the reel uses now), visible while the row is open; Guion has none */''}
             ${valueOf(c.id) && html`<span class="rr-acc-value flex min-w-0 items-center gap-2 text-[14px] font-normal text-muted"><span aria-hidden="true">·</span>
               ${fromOf(c.id)
-                ? html`${/* CHANGED (v3.120): both names share the muted grey; the struck one is inline-styled (no dependency on cached CSS) and is the first to be truncated (shrink 100 vs 1) */''}<span class="rr-acc-from truncate" style=${{ textDecoration: 'line-through', flex: '0 100 auto' }} title=${'Antes: ' + fromOf(c.id)}><span class="sr-only">Antes: </span>${fromOf(c.id)}</span><${Icon} name="arrow-right-long" class="shrink-0 text-[11px]" /><span class="truncate" style=${{ flex: '0 1 auto' }}><span class="sr-only">Ahora: </span>${valueOf(c.id)}</span>`
+                ? html`${/* both names share the muted grey; the struck one is inline-styled (no dependency on cached CSS) and is the first to be truncated (shrink 100 vs 1) */''}<span class="rr-acc-from truncate" style=${{ textDecoration: 'line-through', flex: '0 100 auto' }} title=${'Antes: ' + fromOf(c.id)}><span class="sr-only">Antes: </span>${fromOf(c.id)}</span><${Icon} name="arrow-right-long" class="shrink-0 text-[11px]" /><span class="truncate" style=${{ flex: '0 1 auto' }}><span class="sr-only">Ahora: </span>${valueOf(c.id)}</span>`
                 : html`<span class="truncate">${valueOf(c.id)}</span>`}</span>`}
             <span class="flex-1"></span>
-            ${/* CHANGED (v3.119): no count badge on the accordion rows (the header text already shows the change) */''}
+            ${/* no count badge on the accordion rows (the header text already shows the change) */''}
           </button>
           ${open && html`<div class=${cx(!skipDrawerAnim.current && 'drawer-in', 'pt-1')}>
             <${RR.LibraryPanel} cat=${c.id} staged=${staged} logged=${logged}
@@ -1170,18 +1159,18 @@
       });
       return html`<aside ref=${rootRef} aria-label=${readOnly ? 'Cambios enviados' : 'Pedir cambios'} class="rr-panel flex h-full flex-col bg-background">
         ${scriptEdit
-          ? html`<div class=${cx(scriptLeaving ? 'rr-edit-out' : 'rr-edit-in', 'min-h-0 flex-1 overflow-y-auto pt-4')}><${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} />${/* CHANGED (v3.114): the buttons sit right under the text box; when the box is taller than the panel they stick to the bottom */''}<div class="sticky bottom-0 z-[1] bg-background">${zone4}</div></div>`
+          ? html`<div class=${cx(scriptLeaving ? 'rr-edit-out' : 'rr-edit-in', 'min-h-0 flex-1 overflow-y-auto pt-4')}><${RR.ScriptEditor} text=${scriptEdit.text} onChange=${(v) => setScriptEdit({ ...scriptEdit, text: v })} />${/* the buttons sit right under the text box; when the box is taller than the panel they stick to the bottom */''}<div class="sticky bottom-0 z-[1] bg-background">${zone4}</div></div>`
           : html`<${React.Fragment}>
-            ${/* CHANGED (v3.3): title + text box are pinned to the top; only the libraries scroll underneath */''}
+            ${/* title + text box are pinned to the top; only the libraries scroll underneath */''}
             <div class="shrink-0">
-              ${/* NEW (v3.9): date + status chip above the title (e.g. "Mié 25 nov · Por aprobar") */''}
+              ${/* date + status chip above the title (e.g. "Mié 25 nov · Por aprobar") */''}
               <${RR.ReelMeta} video=${video} class="px-4 pt-5" />
-              ${/* CHANGED (v3.6): the status buttons (Aprobar + trash, or the approved check + Deshacer) sit on the right of the title */''}
+              ${/* the status buttons (Aprobar + trash, or the approved check + Deshacer) sit on the right of the title */''}
               <div class=${cx('flex min-h-[40px] items-center justify-between gap-2 px-4 pb-3', video.key ? 'pt-3' : 'pt-5')}>
                 <h2 class="rr-panel-title min-w-0 font-semibold tracking-tight">${readOnly ? 'Cambios enviados' : 'Pedir cambios'}</h2>${headerAction}
               </div>
               ${!readOnly && html`<div class="px-4 pb-4">
-                ${/* CHANGED (v3.2): the toast sits at the bottom of the panel */''}
+                ${/* the toast sits at the bottom of the panel */''}
                 ${toast && html`<div class="rr-panel-toast pointer-events-none absolute z-50">
                   <div key=${toast.id} role="status" class="toast-in pointer-events-auto flex h-12 w-full items-center justify-between gap-2 rounded-2xl bg-foreground pl-4 pr-1.5 text-background shadow-lg shadow-black/50">
                     <p class="min-w-0 truncate text-[13px] font-medium">${toast.text}</p>
@@ -1192,18 +1181,18 @@
                 <div ref=${composerRef}>${composerBox}</div>
               </div>`}
             </div>
-            ${/* CHANGED (v3.82): the libraries area only takes the height it needs (was flex-1), so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks, scrolls, and the drawer ends up pinned at the bottom */''}
+            ${/* the libraries area only takes the height it needs, so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks and scrolls */''}
             <div ref=${scrollRef} class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" style=${{ flex: '1 1 auto' }}>
-              ${/* CHANGED (v3.15): the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
+              ${/* the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
               ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}<span class="rr-colon">:</span></p><div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
-              ${/* CHANGED (v3.84): "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}
+              ${/* "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}
               ${!readOnly && comments.length > 0 && html`<div class="pb-6">
-                ${/* CHANGED (v3.86): same pattern as the accordion above: caption outside, one surface card, inset hairlines between changes */''}
-                ${/* CHANGED (v3.98): the title lives INSIDE the card (Spotify-style), count in muted text next to it */''}
+                ${/* same pattern as the accordion above: caption outside, one surface card, inset hairlines between changes */''}
+                ${/* the title lives INSIDE the card (Spotify-style), count in muted text next to it */''}
                 <div class="rr-cm-card"><h3 class="rr-cm-title">Tus cambios <span class="rr-cm-count"><span aria-hidden="true">·</span><span>${comments.length}</span></span></h3>
-                <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* CHANGED (v3.95): desktop panel: newest change on top (reversed copy) */''}${[...comments].reverse().map(card)}</div></div>
+                <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* desktop panel: newest change on top (reversed copy) */''}${[...comments].reverse().map(card)}</div></div>
               </div>`}
             </div>
           <//>`}
@@ -1220,7 +1209,7 @@
         selectedId=${stagedChar ? stagedChar.assetId : (logged.personaje || null)} hasEarlier=${!!logged.personaje}
         onClose=${() => setLightbox(null)}
         onChoose=${(item, i) => { setLibCat('personaje'); toggleAssetFor('personaje', item, i); setLightbox(null); setScrollToAsset(item.id); }} />`}
-      ${/* CHANGED (Round 14): "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
+      ${/* "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
       ${dialog && (dialog.sheet
         ? html`<${RR.ActionSheet} ...${dialog} onClose=${() => setDialog(null)} />`
         : html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`)}
@@ -1232,7 +1221,7 @@
       ${chipsAbove}
       <div ref=${scrollRef} onScroll=${(e) => { if (!hideWorkspace && !libVisible && !scriptEdit) savedScroll.current = e.target.scrollTop; }}
         class=${cx('relative flex min-h-0 flex-col overflow-y-auto overflow-x-hidden overscroll-contain',
-          // NEW (v3.31): phone: the "Tus cambios" list uses the video player's colour, separated from the player by a subtle line
+          // phone: the "Tus cambios" list uses the video player's colour, separated from the player by a subtle line
           (!libVisible && !scriptEdit) && 'rr-changes-area',
           (libVisible || scriptEdit) ? 'flex-1' : (hideWorkspace || fillMode) ? 'shrink-0' : 'shrink')}>${middle}</div>
       ${chipsBelow}
@@ -1252,12 +1241,12 @@
         selectedId=${stagedChar ? stagedChar.assetId : (logged.personaje || null)} hasEarlier=${!!logged.personaje}
         onClose=${() => setLightbox(null)}
         onChoose=${(item, i) => { setLibCat('personaje'); toggleAssetFor('personaje', item, i); setLightbox(null); setScrollToAsset(item.id); }} />`}
-      ${/* CHANGED (Round 14): "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
+      ${/* "sheet: true" shows it as a bottom sheet (replace + exit prompts); the rest stay centred dialogs */''}
       ${dialog && (dialog.sheet
         ? html`<${RR.ActionSheet} ...${dialog} onClose=${() => setDialog(null)} />`
         : html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`)}
     </div>`;
 
-    function toggleAssetFor(cat, asset) { pickAsset(cat, asset); }   // CHANGED (v1.6): same rule as the library (see pickAsset)
+    function toggleAssetFor(cat, asset) { pickAsset(cat, asset); }   // same rule as the library (see pickAsset)
   };
 })();

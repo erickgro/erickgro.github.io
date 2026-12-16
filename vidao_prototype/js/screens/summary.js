@@ -8,9 +8,9 @@
     const week = RR.WEEKS[state.weekIdx];
     const stats = RR.weekStats(state, state.weekIdx);
     const submitted = state.weeks[week.id].submitted;
-    // CHANGED: each row now uses the same icon as the day thumbnails ("glyph", drawn by RR.StatusIcon in main.js):
-    // check circle, comment bubble, trash can; "Por revisar" = clock (CHANGED v1.4, was an empty ring).
-    // CHANGED: all drawn in white only (mono), no green or gray.
+    // Each row uses the same icon as the day thumbnails ("glyph", drawn by RR.StatusIcon in main.js):
+    // check circle, comment bubble, trash can; "Por revisar" = clock.
+    // All drawn in white only (mono), no green or gray.
     const rows = [
       { label: 'Aprobados', glyph: 'approved', days: stats.approved },
       { label: 'Con cambios', glyph: 'changes', days: stats.changes },
@@ -33,12 +33,12 @@
           <div class="min-w-0 flex-1">
             <p class="text-[15px] font-medium">${r.label} <span class="text-muted">(${r.days.length})</span></p>
             ${r.days.length > 0 && html`<div class="mt-2 flex flex-wrap gap-1.5">
-              ${/* NEW (v1.4): a day whose reel hasn't been watched yet gets the same red "new" dot as its thumbnail */''}
+              ${/* a day whose reel hasn't been watched yet gets the same red "new" dot as its thumbnail */''}
               ${r.days.map((d) => {
-                const isNew = r.glyph === 'pending';   // CHANGED (v3.11): every reel still waiting has the dot (was only the unwatched ones)
+                const isNew = r.glyph === 'pending';   // every reel still waiting has the dot
                 return html`<button key=${d} type="button" onClick=${() => onJump(d)} aria-label=${isNew ? `${RR.DAY_SHORT[d]} ${week.dates[d]}, por aprobar` : undefined}
                   class="relative inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[13px] hover:bg-surface-2">${RR.DAY_SHORT[d]} ${week.dates[d]}
-                  ${/* CHANGED (v1.6): 3px border around the dot (was 2px), like the day thumbnails */''}
+                  ${/* 3px border around the dot, like the day thumbnails */''}
                   ${isNew && html`<span aria-hidden="true" class="absolute right-[-2.5px] top-[-2.5px] h-2.5 w-2.5 rounded-full rr-notify" style=${{ boxShadow: '0 0 0 3px rgb(var(--surface))' }}></span>`}</button>`;
               })}
             </div>`}

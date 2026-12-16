@@ -1,6 +1,6 @@
 /* =====================================================================
-   NEW (v3.138): PINS ("Pines", step 1 of the milestone)
-   The client can mark a point on a design (later: on a reel frame) while asking for changes. An admin app (not built yet)
+   PINS
+   The client can mark a point on a design or on a reel frame while asking for changes. An admin app (not built yet)
    will receive those marks and must show them on EXACTLY the same spot, on another screen, at another window size, or on
    another copy of the file. So:
 
@@ -11,7 +11,7 @@
 
    THE STORED POINT IS THE TIP OF THE DROP, not its centre: the drawn pin hangs above the point it marks, like a map pin.
 
-   What lives here (shared by Diseño now and Reels in step 2):
+   What lives here (shared by Diseño and Reels):
    - RR.mediaMap(el)        where the file's real content is on screen (removes object-fit bands / crop and follows transforms)
    - RR.toMedia / RR.fromMedia   screen px <-> normalised file coordinates
    - RR.makePin(...)        the stored shape of a pin (schema 1)
@@ -28,7 +28,7 @@
   RR.PIN_SCHEMA = 1;
   const round4 = (v) => Math.round(v * 10000) / 10000;
 
-  /* Size of the file itself (not of the element). For a <canvas> that shows a copy of a video (Samsung workaround, step 2),
+  /* Size of the file itself (not of the element). For a <canvas> that shows a copy of a video (Samsung workaround),
      pass the VIDEO's size as `natural` so the pin refers to the video file, not to the canvas bitmap. */
   function naturalSize(el) {
     if (!el) return null;
@@ -107,11 +107,9 @@
   /* The stored shape of a pin (schema 1). `n` is set by the store when the change is sent (RR.nextPinN, js/store.js).
      media.src is the file path: the design files are named by their hash, so the path also identifies the VERSION of the file
      the point refers to. media.w / media.h = the file's natural size when the pin was made (lets the admin app check it has the
-     same file, and convert to its own pixels: px = x * w).
-     Step 2 (reels, v3.139) adds, on this same object and without changing what is here: t (exact time in seconds), frame (frame
-     number) and snapshot (a still of that frame). For a reel, media.id is the reel's key (weekId-day) and media.src its video path. kind will gain 'box' (step 4) and 'element' (step 5); readers must ignore
-     kinds and fields they don't know. */
-  /* CHANGED (v3.139): + the video fields of step 2 (only when t is given, so a design pin keeps exactly its v3.138 shape):
+     same file, and convert to its own pixels: px = x * w). For a reel, media.id is the reel's key (weekId-day) and media.src its
+     video path. kind may later gain 'box' and 'element'; readers must ignore kinds and fields they don't know. */
+  /* Video fields (only when t is given, so a design pin keeps its shape):
      t = video.currentTime when the point was placed, rounded to 3 decimals (the instant the admin app must seek to);
      frame = Math.round(t * fps) with the reel's fps from RR.VIDEOS (a label for humans: seeking uses t);
      snapshot = a small JPEG data URL of that frame (RR.videoSnapshot), so the admin can check it is looking at the same picture. */
@@ -126,7 +124,7 @@
     return pin;
   };
 
-  /* NEW (v3.139): a still of the frame a <video> is showing, as a JPEG data URL about `width` px wide (240 ≈ 15–25 KB for a 9:16 reel,
+  /* a still of the frame a <video> is showing, as a JPEG data URL about `width` px wide (240 ≈ 15–25 KB for a 9:16 reel,
      saved in localStorage with the change: keep it small). drawImage works on a hidden <video> too (Samsung canvas mode).
      Call it once the frame is ready (after 'seeked', or paused). Returns null when the frame isn't there yet or the canvas can't be read. */
   RR.videoSnapshot = (video, width = 240, quality = 0.7) => {
@@ -141,14 +139,14 @@
     } catch (e) { return null; }
   };
 
-  /* NEW (v3.139): is a sent video pin on screen at time `now`? Only within ±0.5 s of its instant (playing or paused). */
+  /* is a sent video pin on screen at time `now`? Only within ±0.5 s of its instant (playing or paused). */
   RR.PIN_WINDOW = 0.5;
   RR.pinNear = (pin, now) => pin.t == null || Math.abs(now - pin.t) <= RR.PIN_WINDOW + 1e-6;
 
   /* ---------- Highlight: which pin is "on" (the rest are dimmed) ----------
      hover = mouse over a card (desktop only); sel = clicked card or pin (click again to let go); jump = a pin was clicked:
      the panel scrolls its card into view. */
-  /* CHANGED (v3.139): alive = the numbers of the pins that still exist. Fix of step 1: deleting the highlighted change left its number
+  /* alive = the numbers of the pins that still exist. Deleting the highlighted change would otherwise leave its number
      "on" (the mouse never left a card that was gone), so every other card and pin stayed dimmed. A number that no longer exists is let go. */
   RR.usePinFocus = (alive = null) => {
     const [hoverN, setHoverN] = useState(null);
@@ -204,7 +202,7 @@
      clipRef: the element that clips the media (overflow: hidden). A pin whose tip is outside it, or outside the file's visible
      content, is hidden (zoomed in, part of the design is out of view). The drop itself may hang over the clip's edge, so a
      point at the very top of a design is still fully visible. */
-  /* CHANGED (v3.139): getNatural (optional) = the file's size when the element on screen is not the file itself: the Samsung
+  /* getNatural (optional) = the file's size when the element on screen is not the file itself: the Samsung
      <canvas> copy of a reel passes the VIDEO's { w: videoWidth, h: videoHeight }. While it returns null (metadata not loaded) the
      pins stay hidden, rather than being placed with the canvas' default 300×150 bitmap. */
   RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null }) {
@@ -274,7 +272,7 @@
       const onAnim = (e) => { if (/end$/.test(e.type)) measure(); burst(400); };   // at the end: place them now, don't wait for a frame
       const onWin = () => burst(120);
       box.addEventListener('load', onLoad, true);
-      // NEW (v3.139): a <video> only knows its size after 'loadedmetadata' (and 'resize' if it changes); neither bubbles
+      // a <video> only knows its size after 'loadedmetadata' (and 'resize' if it changes); neither bubbles
       box.addEventListener('loadedmetadata', onLoad, true);
       box.addEventListener('resize', onLoad, true);
       ['transitionrun', 'transitionend', 'animationstart', 'animationend'].forEach((t) => box.addEventListener(t, onAnim, true));
@@ -323,7 +321,7 @@
         });
       });
     });
-    /* NEW (v3.139): reel changes with a pin (step 2). reelKey = weekId-day (also pin.media.id); date = the reel's day (YYYY-MM-DD);
+    /* Reel changes with a pin. reelKey = weekId-day (also pin.media.id); date = the reel's day (YYYY-MM-DD);
        tags = the change's tags in plain form (kind, cat, the chosen item, its label, crossed out or not). */
     RR.WEEKS.forEach((w, wi) => w.videos.forEach((num, day) => {
       if (num == null) return;

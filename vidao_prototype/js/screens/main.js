@@ -13,7 +13,7 @@
       <div class="flex items-center">
         <button type="button" onClick=${onMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
           <${Icon} name="bars" class="text-[18px]" />
-          ${/* CHANGED (v2.1): the dot only shows when another section (Diseño) has something waiting (was always on) */''}
+          ${/* the dot only shows when another section (Diseño) has something waiting */''}
           ${dot && html`<span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>`}
         </button>
         <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Reels</h1>
@@ -22,7 +22,7 @@
     </header>`;
   }
 
-  /* NEW (v3.0): the Semana / Mes switch, shared by the phone header and the desktop top row */
+  /* the Semana / Mes switch, shared by the phone header and the desktop top row */
   function ViewToggle({ view, onView }) {
     return html`<div role="tablist" class="rr-toggle flex rounded-xl bg-surface-2 p-1">
       ${[['semana', 'Semana'], ['mes', 'Mes']].map(([id, label]) => html`
@@ -31,7 +31,7 @@
     </div>`;
   }
 
-  /* NEW (v3.12): "Hoy" button of the desktop top row (Semana and Mes) */
+  /* "Hoy" button of the desktop top row (Semana and Mes) */
   function HoyButton({ onClick }) {
     return html`<button type="button" onClick=${onClick} title="Ir a hoy" aria-label="Hoy" class="rr-hoy inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium hover:bg-surface-2">Hoy</button>`;
   }
@@ -43,7 +43,7 @@
     const submitted = state.weeks[week.id].submitted;
     const lastWeek = state.weekIdx === RR.WEEKS.length - 1;
     const go = (dir) => {
-      // NEW (v3.27): "next" on the last week opens the renewal page; "previous" on that page goes back to the last week
+      // "next" on the last week opens the renewal page; "previous" on that page goes back to the last week
       if (renewOpen) { if (dir < 0) setRenewOpen(false); return; }
       if (dir > 0 && lastWeek) { setRenewOpen(true); return; }
       const weekIdx = state.weekIdx + dir;
@@ -58,7 +58,7 @@
     else badge = `${stats.approved.length} de ${stats.total} reels aprobados`;
     let pill = renewOpen ? html`<span class="rr-status-spacer"></span>` : html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
         class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>`;
-    /* NEW (v3.123): desktop only: the week pill works like the month's: "N por aprobar" jumps to the next reel waiting (any week);
+    /* desktop only: the week pill works like the month's: "N por aprobar" jumps to the next reel waiting (any week);
        with nothing waiting it is a plain label ("Todo revisado" / "Revisión enviada" / "Sin reels esta semana"). Phone keeps "n de n reels aprobados". */
     if (desk && !renewOpen) {
       const waiting = [...stats.approved, ...stats.changes, ...stats.discarded, ...stats.pending]
@@ -66,17 +66,17 @@
       const text = !stats.total ? badge : submitted ? badge : waiting ? `${waiting} por aprobar` : 'Todo revisado';
       pill = monthPill({ text, count: submitted ? 0 : waiting }, onJump, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true);
     }
-    const around = RR.pendingAround(state, state.weekIdx);   // NEW (v3.17)
+    const around = RR.pendingAround(state, state.weekIdx);
     const nav = html`<div class="flex items-center">
         <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0 && !renewOpen} onClick=${() => go(-1)} class="disabled:opacity-30" />
         <span class="min-w-[92px] text-center text-[15px] font-semibold">${renewOpen ? RR.RENEW.pageLabel : week.label}</span>
         <${IconButton} icon="chevron-right" label="Semana siguiente" dot=${renewOpen ? false : around.after} disabled=${renewOpen} onClick=${() => go(1)} class="disabled:opacity-30" />
       </div>`;
-    // NEW (v3.0): desktop = one row: toggle left, week arrows centre, status pill right
-    // NEW (v3.12): "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
+    // desktop = one row: toggle left, week arrows centre, status pill right
+    // "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
     const today = html`<${HoyButton} onClick=${() => { if (setRenewOpen) setRenewOpen(false); const p = RR.todayPos(); dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day }); }} />`;
-    // NEW (v3.39): desktop "Semana": the controls stack in the left column above the day list (toggle + Hoy, arrows, status pill)
-    if (desk && side) return html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view="semana" onView=${onView} /></div>${nav}${pill}</div>`;   // CHANGED (v3.126): no "Hoy" in desktop Semana (the week of today is already reviewed; the pill jumps to what is waiting)
+    // desktop "Semana": the controls stack in the left column above the day list (toggle + Hoy, arrows, status pill)
+    if (desk && side) return html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view="semana" onView=${onView} /></div>${nav}${pill}</div>`;   // no "Hoy" in desktop Semana (the week of today is already reviewed; the pill jumps to what is waiting)
     if (desk) return html`<div class="rr-desk-bar"><div class="flex items-center gap-2"><${ViewToggle} view="semana" onView=${onView} /></div>${nav}${pill}</div>`;
     return html`<div class="flex items-center justify-between px-4 py-1.5">${pill}${nav}</div>`;
   }
@@ -96,10 +96,10 @@
   const GLYPHS = {
     approved: [
       { t: 'circle', a: { cx: 12, cy: 12, r: 10 }, m: 'fill', c: GREEN },
-      // CHANGED: the check is now drawn in the border colour (BG), so it looks cut out of the green circle
+      // the check is drawn in the border colour (BG), so it looks cut out of the green circle
       { t: 'path', a: { d: 'm7.5 12.5 3 3 6-6.5' }, m: 'cut', c: BG, w: 2.6, halo: false },
     ],
-    /* NEW: "Rehacer por completo": a gray circle with a circular arrow cut out of it (replaces the trash can) */
+    /* A gray circle with a circular arrow cut out of it (not used: the thumbnails show the gray trash can, see below) */
     redo: [
       { t: 'circle', a: { cx: 12, cy: 12, r: 10 }, m: 'fill', c: GRAY },
       { t: 'path', a: { d: 'M16.8 12a4.8 4.8 0 1 1-1.4-3.4l1.4 1.4' }, m: 'cut', c: BG, w: 2.4, halo: false },
@@ -119,21 +119,20 @@
       { t: 'rect', a: { x: 3, y: 11, width: 18, height: 11, rx: 2 }, m: 'fill', c: WHITE },
       { t: 'path', a: { d: 'M12 15.5v3' }, m: 'cut', c: BG, w: 2.2, halo: false },
     ],
-    /* "por revisar" (only used in the summary sheet; thumbnails show no icon for it).
-       CHANGED (v1.4): a neutral clock (was an empty gray ring) */
+    /* "por revisar" (only used in the summary sheet; thumbnails show no icon for it): a neutral clock */
     pending: [
       { t: 'circle', a: { cx: 12, cy: 12, r: 9 }, m: 'stroke', c: GRAY, w: 2.2 },
       { t: 'path', a: { d: 'M12 7.5V12l3 2' }, m: 'stroke', c: GRAY, w: 2.2 },
     ],
   };
 
-  /* NEW: the same status icons, without the border, for use outside the thumbnails (the summary sheet).
+  /* the same status icons, without the border, for use outside the thumbnails (the summary sheet).
      "cut" = colour of the details cut out of the icon (the check, the trash lines); pass the colour behind the icon. */
-  /* NEW: mono={true} draws every icon in white only (no green / gray), used by the summary sheet */
+  /* mono={true} draws every icon in white only (no green / gray), used by the summary sheet */
   RR.StatusIcon = function StatusIcon({ glyph, cut = BG, size = 16, mono = false, color = null }) {
     const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
     const shapes = GLYPHS[glyph].map((s, i) => {
-      const c = mono ? WHITE : (color || s.c);   // NEW (v3.50): color = one colour for the whole icon (muted rows in the desktop lists)
+      const c = mono ? WHITE : (color || s.c);   // color = one colour for the whole icon (muted rows in the desktop lists)
       return React.createElement(s.t, {
         key: i, ...s.a, ...round,
         fill: s.m === 'fill' ? c : 'none', stroke: s.m === 'fill' ? 'none' : (s.m === 'cut' ? cut : c), strokeWidth: s.w });
@@ -143,31 +142,31 @@
   const STATUS_ICON = {
     approved: { glyph: 'approved' },
     changes: { glyph: 'changes' },
-    discarded: { glyph: 'discarded' },   // CHANGED: back to the gray trash can ('redo' shapes above are no longer used)
+    discarded: { glyph: 'discarded' },   // the gray trash can ('redo' shapes above are not used)
     locked: { glyph: 'locked' },
   };
-  const GLYPH_LABEL = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Descartado', locked: 'Enviado al equipo', pending: 'Por aprobar' };   // NEW (v3.11)
+  const GLYPH_LABEL = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Descartado', locked: 'Enviado al equipo', pending: 'Por aprobar' };
   function StatusGlyph({ glyph }) {
     const shapes = GLYPHS[glyph];
     const round = { strokeLinecap: 'round', strokeLinejoin: 'round' };
     // Pass 1: the background-colour border (outside every shape). Pass 2: the icon itself, on top.
     const border = shapes.filter((s) => s.halo !== false).map((s, i) => React.createElement(s.t, {
       key: 'b' + i, ...s.a, ...round, stroke: BG, strokeWidth: s.m === 'fill' ? HALO : s.w + HALO, fill: s.m === 'fill' ? BG : 'none' }));
-    // CHANGED (v3.52): only the red dot is loud: approved = dimmed green, every other resolved state = muted gray (details cut out in the background colour keep their colour)
+    // only the red dot is loud: approved = dimmed green, every other resolved state = muted gray (details cut out in the background colour keep their colour)
     const tone = (sh) => (sh.m === 'cut' ? sh.c : glyph === 'approved' ? 'rgb(var(--success) / .6)' : 'rgb(var(--muted))');
     const icon = shapes.map((s, i) => React.createElement(s.t, {
       key: 'i' + i, ...s.a, ...round,
       fill: s.m === 'fill' ? tone(s) : 'none', stroke: s.m === 'fill' ? 'none' : tone(s), strokeWidth: s.w }));
     // Inside the thumbnail, top-right corner (4px from the top and right edges)
-    // CHANGED (v3.11): tooltip + accessible label (GLYPH_LABEL); size class rr-glyph (bigger on desktop, css/theme.css)
+    // tooltip + accessible label (GLYPH_LABEL); size class rr-glyph (bigger on desktop, css/theme.css)
     const label = GLYPH_LABEL[glyph];
     return html`<span class="rr-glyph absolute right-1 top-1 h-4 w-4" title=${label} role="img" aria-label=${label}>
       <svg viewBox="0 0 24 24" class="h-full w-full overflow-visible" aria-hidden="true">${border}${icon}</svg>
     </span>`;
   }
-  RR.StatusGlyph = StatusGlyph;   // NEW (v2.0): also used on the "Por aprobar" thumbnails in Diseño (js/screens/design.js)
+  RR.StatusGlyph = StatusGlyph;   // also used on the "Por aprobar" thumbnails in Diseño (js/screens/design.js)
   RR.STATUS_ICON = STATUS_ICON;
-  /* NEW (v3.50): icon of a status in the desktop lists. Only "Por aprobar" (red dot) is loud: approved is a dimmed green, every other resolved state is the muted gray. */
+  /* icon of a status in the desktop lists. Only "Por aprobar" (red dot) is loud: approved is a dimmed green, every other resolved state is the muted gray. */
   RR.rowIcon = function rowIcon(glyph) {
     return html`<${RR.StatusIcon} glyph=${glyph} size=${14} color=${glyph === 'approved' ? null : 'rgb(var(--muted))'} />`;
   };
@@ -189,21 +188,18 @@
   function DayStrip({ state, dispatch, desk = false, list = false, onRenew }) {
     const week = RR.WEEKS[state.weekIdx];
     const weekEmpty = week.videos.every((v) => v == null);   // reels still in production: same icon as the empty screen
-    // NEW (v3.39): list = desktop Semana: one row per day (thumbnail + date + status text) in the left column instead of a 7-column strip
+    // list = desktop Semana: one row per day (thumbnail + date + status text) in the left column instead of a 7-column strip
     return html`<div class=${list ? 'rr-day-list' : desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1'}>
       ${week.videos.map((num, day) => {
         const v = RR.getVideo(state, state.weekIdx, day);
         const selected = state.day === day;
-        // NEW (v3.20): days after the plan's end are not "en producción": a faint empty slot, not selectable, with a tooltip.
-        // The last day of the plan carries a small "Fin del plan" marker.
+        // Days after the plan's end are ONE block (1 to 6 columns wide), not one slot per day, not selectable, with a tooltip.
         const dt = RR.weekDate(state.weekIdx, day);
         if (dt > PLAN_END) {
-          // CHANGED (v3.22): ALL the days after the plan's end are ONE block (1 to 6 columns wide) with the renewal prompt, not one slot per day.
-          // 3+ columns: message + button; 2: button; 1: icon button. The button does nothing yet (same placeholder as the card in Mes).
           if (day > 0 && RR.weekDate(state.weekIdx, day - 1) > PLAN_END) return null;
-          // CHANGED (v3.28): the end of the plan is a BOUNDARY, not an object: a hairline after the last plan day, nothing else in the blank columns, and (3+ columns)
+          // The end of the plan is a BOUNDARY, not an object: a hairline after the last plan day, nothing else in the blank columns, and (3+ columns)
           // a quiet text link "Renovar plan ›" that opens the Renovación page. With 1 or 2 columns only the hairline: the next arrow + the page cover renewal.
-          // The green button lives only on the Renovación page (v3.25-v3.27 had a dashed box with "Fin del plan" + a green button here: redundant).
+          // The green button lives only on the Renovación page (a dashed box with a green button here was redundant).
           const n = 7 - day;
           if (list) return html`<div key=${day} class="rr-plan-over rr-plan-over-list" title=${RR.RENEW.outside}>
             <button type="button" onClick=${onRenew} class="rr-plan-over-link">${RR.RENEW.link}<${Icon} name="chevron-right" class="text-[10px]" /></button></div>`;
@@ -211,7 +207,7 @@
             ${n >= 3 && html`<button type="button" onClick=${onRenew} class="rr-plan-over-link">${RR.RENEW.link}<${Icon} name="chevron-right" class="text-[10px]" /></button>`}
           </div>`;
         }
-        // CHANGED (v3.18): reels of a week already sent show no status icon (the week says "Revisión enviada"); a discarded one stays dimmed
+        // reels of a week already sent show no status icon (the week says "Revisión enviada"); a discarded one stays dimmed
         const icon = v.locked ? null : STATUS_ICON[v.status];
         if (list) {
           const label = num == null ? (weekEmpty ? 'En producción' : 'Sin reel') : RR.reelStatus(v).label;
@@ -224,7 +220,7 @@
               <span class="rr-row-line">
                 <span class=${cx('rr-date block text-[14px] leading-tight whitespace-nowrap', selected ? 'font-semibold text-foreground is-on' : 'text-foreground')} title=${RR.isToday(RR.weekDate(state.weekIdx, day)) ? 'Hoy' : undefined}>${cap(RR.DAY_LONG[day])} ${week.dates[day]}${RR.isToday(RR.weekDate(state.weekIdx, day)) ? ' · Hoy' : ''}</span>
               </span>
-              ${/* CHANGED (v3.49): the icon sits left of the status text, and EVERY row has one (sent weeks use the lock; no reel / in production use their calendar / clapperboard), so the status texts always line up */''}
+              ${/* the icon sits left of the status text, and EVERY row has one (sent weeks use the lock; no reel / in production use their calendar / clapperboard), so the status texts always line up */''}
               <span class=${cx('rr-row-status mt-1 text-[12px] leading-tight', RR.needsDecision(v) ? 'text-foreground' : 'text-muted')}>
                 <span class="rr-row-ic" aria-hidden="true">${RR.needsDecision(v) ? html`<span class="rr-row-dot rr-notify"></span>`
                   : num == null ? html`<${Icon} name=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} variant=${weekEmpty ? 'solid' : 'regular'} class="text-[11px]" />`
@@ -241,7 +237,7 @@
             <${Thumb} src=${num != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
             ${icon && html`<${StatusGlyph} ...${icon} />`}
             ${/* "new" dot: centred on the thumbnail's rounded top-right corner (its centre sits on the curve, 2.5px in from each edge) */''}
-            ${/* CHANGED (v1.6): the border around the dot is 3px (was 2px), in the background colour */''}
+            ${/* the border around the dot is 3px, in the background colour */''}
             ${RR.needsDecision(v) && html`<${RR.PendingDot} />`}
           </div>
           <span class=${cx('rr-date text-[12px] leading-none whitespace-nowrap', selected ? 'font-semibold text-foreground is-on' : 'text-muted', RR.isToday(RR.weekDate(state.weekIdx, day)) && 'rr-today')} title=${RR.isToday(RR.weekDate(state.weekIdx, day)) ? 'Hoy' : undefined}>
@@ -251,7 +247,7 @@
     </div>`;
   }
 
-  /* ---------- NEW (v2.4): "Mes" calendar ----------
+  /* ---------- "Mes" calendar ----------
      A month grid (Monday first) with the same thumbnails, status icons and "new" dot as the week strip, so the
      client sees the whole month at a glance. Tapping a day opens that day in "Semana" (the toggle follows), with the
      reel ready to play; the phone's Back key then returns to the month. Days of the next/previous month that share a
@@ -268,16 +264,16 @@
     RR.WEEKS.forEach((w, weekIdx) => { for (let day = 0; day < 7; day++) map[dayKey(RR.weekDate(weekIdx, day))] = { weekIdx, day }; });
     return map;
   })();
-  // CHANGED (v2.6): the calendar stops in the month the plan ends (v2.5: one month after it; before: the last week in RR.WEEKS)
+  // The calendar stops in the month the plan ends
   const PLAN_END = (() => { const [py, pm, pd] = RR.PLAN.end.split('-').map(Number); return new Date(py, pm - 1, pd); })();
   const LAST_WEEK_END = RR.weekDate(RR.WEEKS.length - 1, 6);
   const FIRST_MONTH = monthNum(RR.weekDate(0, 0));
   const LAST_MONTH = monthNum(PLAN_END);
-  /* NEW (v2.5): what a calendar day is. week = a day of RR.WEEKS (tappable) · soon = in the plan, reels not made yet ·
-     over = after the plan ends · none = before the first week. CHANGED (v2.6): over and none show nothing at all */
-  // CHANGED (v3.30): 'over' is checked first, so days of the last week that fall after the plan's end are empty too (the grid stops on the last plan day)
+  /* What a calendar day is. week = a day of RR.WEEKS (tappable) · soon = in the plan, reels not made yet ·
+     over = after the plan ends · none = before the first week. over and none show nothing at all */
+  // 'over' is checked first, so days of the last week that fall after the plan's end are empty too (the grid stops on the last plan day)
   const dayKind = (dt) => (dt > PLAN_END ? 'over' : PLAN[dayKey(dt)] ? 'week' : dt > LAST_WEEK_END ? 'soon' : 'none');
-  /* NEW (v3.12): today, from the device clock. RR.todayPos -> { weekIdx, day, inPlan } of today, or of the nearest planned day when
+  /* today, from the device clock. RR.todayPos -> { weekIdx, day, inPlan } of today, or of the nearest planned day when
      today is before the first week / after the last one (so "Hoy" always lands somewhere). RR.isToday marks the highlighted date. */
   RR.isToday = (dt) => dayKey(dt) === dayKey(new Date());
   RR.todayPos = () => {
@@ -290,14 +286,14 @@
   RR.monthOf = (weekIdx, day) => monthNum(RR.weekDate(weekIdx, day));
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
-  /* NEW (v3.9): date + status of a reel, shown above the title of the desktop review panel (both views) and in the month preview.
+  /* date + status of a reel, shown above the title of the desktop review panel (both views) and in the month preview.
      RR.reelDateLabel -> "Mié 25 nov"; RR.reelStatus -> the chip text ("Por aprobar", "Aprobado", "Con cambios", "Se rehará", "Enviado"). */
   RR.reelDateLabel = (weekIdx, day) => {
     const dt = RR.weekDate(weekIdx, day);
     return `${RR.DAY_SHORT[day]} ${dt.getDate()} ${RR.MONTH_LONG[dt.getMonth()].slice(0, 3)}`;
   };
   RR.reelStatus = (v) => {
-    /* CHANGED (v3.129): desktop drops the "· enviado" suffix (a sent week is already announced by the "Revisión enviada" label); sent reels with changes read "Con cambios". Phone unchanged. */
+    /* desktop drops the "· enviado" suffix (a sent week is already announced by the "Revisión enviada" label); sent reels with changes read "Con cambios". The phone keeps it. */
     const wide = window.matchMedia('(min-width: 900px)').matches;
     if (v.status === 'discarded') return { label: v.locked && !wide ? 'Se rehará · enviado' : 'Se rehará' };
     if (v.status === 'approved') return { label: v.locked && !wide ? 'Aprobado · enviado' : 'Aprobado', tone: 'ok' };
@@ -314,9 +310,9 @@
     </div>`;
   };
 
-  /* NEW (v3.1): the month arrows + name (phone row and desktop top row) */
+  /* the month arrows + name (phone row and desktop top row) */
   function monthNav(month, onMonth, state) {
-    const around = RR.pendingAroundMonth(state, month);   // NEW (v3.17)
+    const around = RR.pendingAroundMonth(state, month);
     return html`<div class="flex shrink-0 items-center">
       <${IconButton} icon="chevron-left" label="Mes anterior" dot=${around.before} disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
       <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[month % 12])}${Math.floor(month / 12) < new Date().getFullYear() ? ' ' + Math.floor(month / 12) : ''}</span>
@@ -324,7 +320,7 @@
     </div>`;
   }
 
-  /* NEW (v3.1): the month's status badge, shared by the phone's month row and the desktop top row */
+  /* the month's status badge, shared by the phone's month row and the desktop top row */
   function monthBadge(state, month) {
     const y = Math.floor(month / 12); const m = month % 12;
     const offset = (new Date(y, m, 1).getDay() + 6) % 7;
@@ -337,20 +333,20 @@
       const p = PLAN[dayKey(dt)];
       if (!p || RR.WEEKS[p.weekIdx].videos[p.day] == null) return;
       total++;
-      if (RR.needsDecision(RR.getVideo(state, p.weekIdx, p.day))) pending++;   // CHANGED (v3.11): same definition as the dots
+      if (RR.needsDecision(RR.getVideo(state, p.weekIdx, p.day))) pending++;   // same definition as the dots
     });
-    // CHANGED (v2.5): months with reels still being made say so; months past the plan say there's no plan
+    // months with reels still being made say so; months past the plan say there's no plan
     const inProduction = inMonthCells.some((dt) => dayKind(dt) === 'soon' || (PLAN[dayKey(dt)] && RR.WEEKS[PLAN[dayKey(dt)].weekIdx].videos.every((n) => n == null)));
     let badge;
-    if (total) badge = pending ? `${pending} por aprobar` : 'Todo revisado';   // CHANGED (v3.11): "Por aprobar" everywhere
+    if (total) badge = pending ? `${pending} por aprobar` : 'Todo revisado';   // "Por aprobar" everywhere
     else if (inProduction) badge = 'En producción';
     else badge = 'Sin reels este mes';
-    return { text: badge, count: pending };   // CHANGED (v3.11): + count (the pill jumps to the next reel waiting when count > 0)
+    return { text: badge, count: pending };   // + count (the pill jumps to the next reel waiting when count > 0)
   }
 
-  /* NEW (v3.11): the month pill. With reels waiting ("4 por aprobar") it is a button that jumps to the next one, even in another month. */
+  /* the month pill. With reels waiting ("4 por aprobar") it is a button that jumps to the next one, even in another month. */
   function monthPill(badge, onJump, cls, side = false) {
-    /* CHANGED (v3.125): desktop side pill (side = true): fits its content; plain text when it does nothing; as a button it is a hairline-bordered
+    /* desktop side pill (side = true): fits its content; plain text when it does nothing; as a button it is a hairline-bordered
        pill with the number emphasised ("6" bright, "por aprobar" muted), no red dot (red stays for the reels themselves) and no chevron. */
     if (!badge.count) return html`<span class=${cx(cls, side && 'rr-side-pill is-plain')}>${badge.text}</span>`;
     const m = side && /^(\d+)\s(.*)$/.exec(badge.text);
@@ -358,7 +354,7 @@
       class=${cx(cls, 'rr-pill-link', side && 'rr-side-pill')}>${m ? html`<span class="rr-pill-num">${m[1]}</span><span class="rr-pill-rest">${m[2]}</span>` : badge.text}</button>`;
   }
 
-  /* NEW (v3.55): desktop "Mes": the left column lists the month's reels waiting for a decision (same ones the "N por aprobar" pill counts and the red dots mark).
+  /* desktop "Mes": the left column lists the month's reels waiting for a decision (same ones the "N por aprobar" pill counts and the red dots mark).
      Picking one highlights it in the calendar and opens it in the side panel (same as clicking its tile). */
   function MonthWaitingList({ state, month, onPick }) {
     const y = Math.floor(month / 12); const m = month % 12;
@@ -392,19 +388,19 @@
     const offset = (first.getDay() + 6) % 7;                         // Monday = 0
     const rows = Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7);
     const cells = Array.from({ length: rows * 7 }, (_, i) => new Date(y, m, 1 - offset + i));
-    const badge = monthBadge(state, month);   // CHANGED (v3.1): shared with the desktop top row
-    const showRenew = month === monthNum(PLAN_END);   // CHANGED (v2.6): only the month the plan ends (the last one the arrows reach)
+    const badge = monthBadge(state, month);   // shared with the desktop top row
+    const showRenew = month === monthNum(PLAN_END);   // only the month the plan ends (the last one the arrows reach)
 
     const cell = (dt) => {
       const kind = dayKind(dt);
       const inMonth = dt.getMonth() === m;
       const label = `${RR.DAY_LONG[(dt.getDay() + 6) % 7]} ${dt.getDate()} de ${RR.MONTH_LONG[dt.getMonth()]}`;
       const num = (cls) => html`<span class=${cx('rr-date text-[12px] leading-none', cls, RR.isToday(dt) && 'rr-today')} title=${RR.isToday(dt) ? 'Hoy' : undefined}>${dt.getDate()}</span>`;
-      // CHANGED (v2.6): a day outside the plan (before it started or after it ends) is an empty cell, not even its number,
+      // a day outside the plan (before it started or after it ends) is an empty cell, not even its number,
       // so the calendar shows exactly what the plan covers. Weeks with no day in the plan are left out (see rows below).
       if (kind === 'over' || kind === 'none') return html`<div key=${dayKey(dt)} aria-hidden="true"></div>`;
       if (kind === 'soon') {
-        // NEW (v2.5): a day of the plan whose reel isn't made yet: the clapperboard (as in a week whose reels aren't
+        // a day of the plan whose reel isn't made yet: the clapperboard (as in a week whose reels aren't
         // ready), and a short message when tapped
         return html`<button key=${dayKey(dt)} type="button" onClick=${onSoon} aria-label=${`${label}, en producción`} title="En producción: este reel todavía se está creando"
           class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
@@ -419,7 +415,7 @@
       const vnum = week.videos[p.day];
       const v = RR.getVideo(state, p.weekIdx, p.day);
       const selected = p.weekIdx === state.weekIdx && p.day === state.day;
-      const icon = v.locked ? null : STATUS_ICON[v.status];   // CHANGED (v3.18): same rule as the week strip
+      const icon = v.locked ? null : STATUS_ICON[v.status];   // same rule as the week strip
       const weekEmpty = week.videos.every((n) => n == null);
       return html`<button key=${dayKey(dt)} type="button" onClick=${() => onPick(p.weekIdx, p.day)}
         aria-label=${label} aria-current=${selected} class=${cx('rr-mcell flex min-w-0 flex-col items-center gap-1', !inMonth && 'rr-out-month')}>
@@ -427,7 +423,7 @@
         <div class=${cx('rr-mthumb relative w-full aspect-[3/4] rounded-lg', selected && 'rr-sel-ring')}>
           <${Thumb} src=${vnum != null ? v.media.poster : null} dim=${v.status === 'discarded'} emptyIcon=${weekEmpty ? 'clapperboard' : 'calendar-xmark'} />
           ${icon && html`<${StatusGlyph} ...${icon} />`}
-          ${/* CHANGED (v3.11): faded days of the next / previous month show no dot, so the month count equals the dots in the month */''}
+          ${/* faded days of the next / previous month show no dot, so the month count equals the dots in the month */''}
           ${inMonth && RR.needsDecision(v) && html`<${RR.PendingDot} />`}
         </div>
       </button>`;
@@ -435,28 +431,28 @@
 
     const endDate = `${PLAN_END.getDate()} de ${RR.MONTH_LONG[PLAN_END.getMonth()]}`;
     return html`<div class="flex min-h-0 flex-1 flex-col">
-      ${/* CHANGED (v3.1): on desktop this row lives in the shared top row (MonthBar), so it doesn't move between Semana and Mes */''}
+      ${/* on desktop this row lives in the shared top row (MonthBar), so it doesn't move between Semana and Mes */''}
       ${!desk && html`<div class="flex items-center justify-between gap-2 px-4 py-1.5">
         ${monthPill(badge, onJump, 'inline-flex h-8 min-w-0 items-center truncate whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium')}
         ${monthNav(month, onMonth, state)}
       </div>`}
-      ${/* CHANGED (v2.6): the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
+      ${/* the weekday letters stay put (outside the scrolling weeks), like the renewal card */''}
       <div class="rr-mes-days grid shrink-0 grid-cols-7 gap-1.5 px-3 pb-1 pt-1" aria-hidden="true">
-        ${/* CHANGED (v3.4): desktop has room for "Lun, Mar, Mié…" (RR.DAY_SHORT); the phone keeps the single letters */''}
+        ${/* desktop has room for "Lun, Mar, Mié…" (RR.DAY_SHORT); the phone keeps the single letters */''}
         ${(desk ? RR.DAY_SHORT : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
       </div>
       <div class="rr-month-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
         <div key=${month} class="flex flex-col gap-1 fade-in">
           ${Array.from({ length: rows }, (_, r) => {
             const row = cells.slice(r * 7, r * 7 + 7);
-            if (row.every((dt) => { const k = dayKind(dt); return k === 'over' || k === 'none'; })) return null;   // CHANGED (v2.6): week outside the plan
+            if (row.every((dt) => { const k = dayKind(dt); return k === 'over' || k === 'none'; })) return null;   // week outside the plan
             const p = PLAN[dayKey(row[0])];
             const current = p && p.weekIdx === state.weekIdx;   // the week "Semana" opens on
             return html`<div key=${r} class=${cx('grid grid-cols-7 gap-1.5 rounded-xl px-1.5 pb-2 pt-2', current && 'bg-surface')}>${row.map(cell)}</div>`;
           })}
         </div>
       </div>
-      ${/* NEW (v2.5): plan ending, in the month the plan ends. CHANGED (v2.6): pinned to the bottom of the screen, outside the
+      ${/* Plan ending, in the month the plan ends: pinned to the bottom of the screen, outside the
            scrolling grid, so it's always visible; the weeks scroll above it. */''}
       ${showRenew && html`<div class="shrink-0 px-3 pb-3 pt-1">
           <div class="flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-lg shadow-black/50">
@@ -521,7 +517,7 @@
   })();
 
   /* ---------- Video player ---------- */
-  /* NEW (Round 13): becomes true at the person's first tap or key press on the page.
+  /* becomes true at the person's first tap or key press on the page.
      Before that, no reel starts by itself (no autoplay when someone lands on the site). */
   RR.userActed = false;
   const markActed = () => {
@@ -532,11 +528,10 @@
   document.addEventListener('pointerdown', markActed, true);
   document.addEventListener('keydown', markActed, true);
 
-  /* CHANGED (v3.10): the scrubber / play / time / mute / expand row, shared by the main player and the month preview panel */
+  /* the scrubber / play / time / mute / expand row, shared by the main player and the month preview panel */
   function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen }) {
     return html`<div class=${desk ? 'rr-controls' : 'px-5 pb-2 pt-3'}>
         <div class="relative">
-          ${/* CHANGED (v3.4): the comment bubbles above the timeline are gone (all breakpoints); comments keep their own time tag in the list */''}
           <input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
             aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />
         </div>
@@ -553,14 +548,14 @@
       </div>`;
   }
 
-  /* CHANGED (v3.139): pinMode (desktop only, null otherwise) = pins on this reel, from RR.MainScreen:
-       { accepts, pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token, onSnapshot(token, dataUrl), onPinClick(n) }.
+  /* pinMode (desktop only, null otherwise) = pins on this reel, from RR.MainScreen:
+     { accepts, pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token, onSnapshot(token, dataUrl), onPinClick(n) }.
      accepts = the panel takes changes: then a click on the picture pauses the reel and marks a point on that frame (another click moves it);
-     otherwise the click plays / pauses as before. Play / pause also lives on the controls' button and on the Space key. */
+     otherwise the click plays / pauses. Play / pause also lives on the controls' button and on the Space key. */
   function Player({ video, videoRef, autoPlay, actions = null, slideClass = '', pinMode = null }) {
     const ref = useRef(null);
-    const boxRef = useRef(null);   // NEW (v1.9): the reel's frame, used for fullscreen in canvas mode
-    /* NEW (v1.9): Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
+    const boxRef = useRef(null);   // the reel's frame, used for fullscreen in canvas mode
+    /* Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
        read the note there before removing). Falls back to the plain <video> if the canvas gets no picture. */
     const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
     const [playing, setPlaying] = useState(false);
@@ -570,16 +565,16 @@
     const [src] = useState(() => RR.videoCache.src(video.media.file));   // chosen once, so it never reloads mid-play
     const prefs = RR.playerPrefs;
     const [muted, setMuted] = useState(prefs.muted);   // starts the way the viewer last left it
-    const setRef = (el) => { ref.current = el; if (videoRef) videoRef.current = el; RR.lockVideo(el); if (el) el.muted = prefs.muted || RR.previewMuted; };   // CHANGED (v3.1): this runs on every render, so it must also respect a music preview (RR.previewMuted)
-    // CHANGED (v3.11): watching no longer clears the red dot (it clears only when the user decides); the 3-second watch timer is gone
+    const setRef = (el) => { ref.current = el; if (videoRef) videoRef.current = el; RR.lockVideo(el); if (el) el.muted = prefs.muted || RR.previewMuted; };   // this runs on every render, so it must also respect a music preview (RR.previewMuted)
+    // Watching does not clear the red dot (it clears only when the user decides)
 
     // After sliding to a new reel, start playing it ~500ms later
-    // CHANGED (Round 13): never on arrival. A reel only starts by itself once the person has tapped something
+    // Never on arrival. A reel only starts by itself once the person has tapped something
     // on the page (RR.userActed, set below). Until then, the first reel waits for a tap on the video.
     useEffect(() => {
       if (!autoPlay || prefs.paused || !RR.userActed) return;   // a manual pause is remembered
       const tm = setTimeout(() => {
-        const v = ref.current; if (!v || RR.playerHold) return;   // NEW: never start under the summary sheet
+        const v = ref.current; if (!v || RR.playerHold) return;   // never start under the summary sheet
         v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}); });
       }, 500);
       return () => clearTimeout(tm);
@@ -593,16 +588,16 @@
     const seek = (s) => { if (ref.current) { ref.current.currentTime = s; setT(s); } };
     const fullscreen = () => {
       const v = ref.current; if (!v) return;
-      // CHANGED (v1.9): in canvas mode the <video> is hidden, so the reel's frame (with the canvas) goes fullscreen
+      // in canvas mode the <video> is hidden, so the reel's frame (with the canvas) goes fullscreen
       const box = boxRef.current;
       if (useCanvas && box && box.requestFullscreen) { box.requestFullscreen().catch(() => {}); return; }
       if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
     };
     const pct = dur ? (t / dur) * 100 : 0;
-    const desk = RR.useDesktop();   // NEW (v3.0)
+    const desk = RR.useDesktop();
 
-    /* NEW (v3.139): Space = play / pause on desktop, unless focus is in a text field, on a button or on anything editable (typing and
+    /* Space = play / pause on desktop, unless focus is in a text field, on a button or on anything editable (typing and
        pressing a focused button keep their normal Space). Not while a sheet holds the player (RR.playerHold). */
     useEffect(() => {
       if (!desk) return undefined;
@@ -618,7 +613,7 @@
       return () => window.removeEventListener('keydown', h);
     }, [desk]);
 
-    /* NEW (v3.139): pins (desktop). The element on screen is the <video>, or in Samsung canvas mode the <canvas> copy (the <video> is
+    /* pins (desktop). The element on screen is the <video>, or in Samsung canvas mode the <canvas> copy (the <video> is
        hidden). Either way the coordinates refer to the VIDEO file, so its videoWidth / videoHeight are passed as the natural size. */
     const aims = !!(desk && pinMode && pinMode.accepts);
     const shownMedia = () => { const box = boxRef.current; if (!box) return null; return useCanvas ? box.querySelector('canvas') : ref.current; };
@@ -666,9 +661,9 @@
     const layerPins = pinMode ? pinMode.pins.filter((p) => p.state === 'new' || RR.pinNear(p, nowT)) : [];
 
     const picture = html`
-        ${/* CHANGED (v1.9): the frame has a ref + "rr-reel-box" (fullscreen look in canvas mode); in canvas mode the
+        ${/* the frame has a ref + "rr-reel-box" (fullscreen look in canvas mode); in canvas mode the
              <video> gets "rr-video-hidden" and RR.ReelCanvas shows the picture. See the note in js/ui.js. */''}
-        ${/* CHANGED (v3.139): desktop, panel taking changes: the click marks a point (pick) instead of playing / pausing */''}
+        ${/* desktop, panel taking changes: the click marks a point (pick) instead of playing / pausing */''}
         <div ref=${boxRef} class=${cx('rr-reel-box relative overflow-hidden rounded-xl bg-surface', desk ? 'w-full aspect-[9/16]' : 'h-full max-w-full aspect-[9/16]')}
           onClick=${aims ? pick : toggle} onMouseMove=${aims ? aimCursor : undefined} style=${aims ? null : { cursor: '' }}>
           <video ref=${setRef} src=${src} poster=${RR.src(video.media.poster)}
@@ -683,11 +678,11 @@
           ${buffering && html`<span role="status" aria-label="Cargando reel" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
             class="pointer-events-none absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70">
             <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-white"></span></span>`}
-          ${/* CHANGED (v3.139): desktop has no big play icon over the paused picture any more (a click there marks a point; play / pause is
-               the controls' button or Space). The loading spinner stays. Phones unchanged. */''}
+          ${/* Desktop has no big play icon over the paused picture (a click there marks a point; play / pause is
+               the controls' button or Space). The loading spinner stays. Phones keep the icon. */''}
           ${!playing && !buffering && !desk && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
-          ${/* NEW (v3.139): same hint as Diseño, while paused and taking changes (gone once a point is placed); it never catches the click */''}
+          ${/* same hint as Diseño, while paused and taking changes (gone once a point is placed); it never catches the click */''}
           ${aims && !playing && !pinMode.hasNew && html`<span class="rr-pin-hint rr-pin-hint-reel"><${Icon} name="location-dot" />${RR.REEL_PIN_WORDS.hint}</span>`}
         </div>`;
 
@@ -695,17 +690,15 @@
       onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
       onMute=${() => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; }} />`;
 
-    // NEW (v3.0): on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
-    // CHANGED (v3.39): a date heading (e.g. "Viernes 18 dic") sits above the picture; the column reserves its height (.rr-reel-col in css/theme.css)
+    // on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
     const head = video.key ? html`<p class="rr-reel-head">${cap(RR.DAY_LONG[video.day])} ${RR.reelDateLabel(video.weekIdx, video.day).split(' ').slice(1).join(' ')}</p>` : null;
-    // CHANGED (v3.59): the title + date are a left-aligned header ABOVE the dark stage (same pattern as the Diseño page: title, then a muted details line).
+    // The title + date are a left-aligned header INSIDE the black stage (top-left); the stage reserves room for it (.rr-stage:has(.rr-reel-header) in css/theme.css).
     // It lives outside the narrow reel column, so it never wraps letter by letter when the window shrinks; it truncates with an ellipsis instead.
     const dateLine = video.key ? `${cap(RR.DAY_LONG[video.day])} ${RR.reelDateLabel(video.weekIdx, video.day).split(' ').slice(1).join(' ')}` : '';
-    // CHANGED (v3.61): the title header is INSIDE the black stage (top-left), not above it; the stage reserves room for it (.rr-stage:has(.rr-reel-header) in css/theme.css)
-    // CHANGED (v3.63): header + reel column live in ONE wrapper (.rr-stage-in) that carries the vertical slide, so the title moves with the reel; the stage clips it
+    // Header + reel column live in ONE wrapper (.rr-stage-in) that carries the vertical slide, so the title moves with the reel; the stage clips it
     if (desk) return html`<div class="rr-stage min-h-0 flex-1 bg-player">
       <div class=${cx('rr-stage-in', slideClass)}>
-        ${/* CHANGED (v3.79): "Aprobar reel" + trash moved from under the picture to the header, right-aligned */''}
+        ${/* "Aprobar reel" + trash in the header, right-aligned */''}
         ${((video.media && video.media.title) || actions) && html`<header class="rr-reel-header rr-reel-header-in">
           <div class="min-w-0 flex-1">
             ${video.media && video.media.title && html`<h2 class="truncate" title=${video.media.title}>${video.media.title}</h2>`}
@@ -713,7 +706,7 @@
           </div>
           ${actions}
         </header>`}
-        ${/* CHANGED (v3.139): the picture sits in a positioned wrapper with the pin layer, outside the clipped frame (a point at the top edge
+        ${/* the picture sits in a positioned wrapper with the pin layer, outside the clipped frame (a point at the top edge
              still shows its whole drop); pins whose tip leaves the frame are hidden (clipRef) */''}
         <div class="rr-reel-col"><div class="relative">${picture}${pinMode && html`<${RR.PinLayer} pins=${layerPins} focusN=${pinMode.focusN}
           getMedia=${shownMedia} getNatural=${videoSize} clipRef=${boxRef} onPinClick=${pinMode.onPinClick} />`}</div>${controls}</div>
@@ -735,7 +728,7 @@
     </div>`;
   }
 
-  /* NEW (v3.27): the "Renovación" page: a virtual page after the LAST week of the plan (reached with the "next week" arrow on the last week or the
+  /* the "Renovación" page: a virtual page after the LAST week of the plan (reached with the "next week" arrow on the last week or the
      "Renovar" button in the strip). It has no days, no reel and no status: just the plan end and one green button (does nothing yet).
      It always exists, so a plan that ends on a Sunday (no dashed block in the strip) can still be renewed. */
   function RenewPage() {
@@ -747,7 +740,7 @@
   }
 
   /* ---------- Bottom bar (states A–E) ---------- */
-  /* NEW: "¿Por qué?" sheet for a reel marked "Se rehará por completo". Opened by tapping the status in the bottom bar.
+  /* "¿Por qué?" sheet for a reel marked "Se rehará por completo". Opened by tapping the status in the bottom bar.
      Editable while the week hasn't been sent; after that it only shows the reason. */
   function RedoReasonSheet({ reason, editable, onSave, onClose }) {
     const [val, setVal] = useState(reason || '');
@@ -774,9 +767,7 @@
     <//>`;
   }
 
-  /* NEW (v3.4): desktop side panel for a reel (or design) that will be redone from scratch: shows the reason ("¿Por qué?")
-     instead of a button under the picture. Editable until the week is sent (editable=false afterwards: read only). */
-  /* NEW (v3.6): desktop side panel for a status with nothing to type (approved, redo, sent, no reel...): an icon tile, a title, an optional
+  /* desktop side panel for a status with nothing to type (approved, redo, sent, no reel...): an icon tile, a title, an optional
      line and optional buttons. tone="ok" tints the tile green (approved); the trash of "se rehará" stays neutral. */
   RR.PanelEmpty = function PanelEmpty({ icon, tone, title, body, children }) {
     return html`<aside class="rr-panel flex h-full flex-col items-center justify-center px-8 text-center" aria-label="Panel de cambios">
@@ -787,9 +778,9 @@
     </aside>`;
   };
 
-  /* NEW (v3.4): desktop side panel for a reel (or design) that will be redone from scratch: shows the reason ("¿Por qué?").
+  /* Desktop side panel for a reel (or design) that will be redone from scratch: shows the reason ("¿Por qué?").
      Editable until the week is sent (editable=false afterwards: read only).
-     CHANGED (v3.6): the status lives here only (the bar under the picture is gone): trash icon + "Deshacer" (onUndo, not when sent). */
+     The status lives here only: trash icon + "Deshacer" (onUndo, not when sent). */
   RR.RedoPanel = function RedoPanel({ meta, reason, editable, onSave, onUndo, noun = 'reel' }) {
     const [val, setVal] = useState(reason || '');
     const ref = useRef(null);
@@ -802,7 +793,7 @@
         <p class="mt-1 text-[14px] text-muted">El equipo volverá a hacer este ${noun} desde cero.</p>
         ${onUndo && html`<${Button} variant="secondary" size="sm" class="mt-3" onClick=${onUndo}><${Icon} name="rotate-left" />Deshacer<//>`}
       </div>`;
-    // CHANGED (v3.5): read only and no reason written: nothing to show (an empty, unusable box was confusing)
+    // read only and no reason written: nothing to show (an empty, unusable box was confusing)
     if (!editable) return html`<aside aria-label="Motivo" class="rr-panel flex h-full flex-col bg-background">
       ${head}
       ${reason && html`<div class="px-4"><p class="mb-1.5 text-[14px] font-medium">Motivo</p>
@@ -825,7 +816,7 @@
     </aside>`;
   };
 
-  /* NEW (v3.6): approved reel that still has changes listed: a green check next to "Deshacer" in the panel's title row */
+  /* approved reel that still has changes listed: a green check next to "Deshacer" in the panel's title row */
   RR.PanelApproved = function PanelApproved({ onUndo, label }) {
     return html`<div class="flex shrink-0 items-center gap-2">
       <span class="rr-tile-ok inline-flex h-10 w-10 items-center justify-center rounded-xl" role="img" aria-label=${label} title=${label}><${Icon} name="check" class="text-[15px]" /></span>
@@ -835,16 +826,16 @@
 
   function BottomBar({ video, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason }) {
     const n = video.comments.length;
-    const desk = RR.useDesktop();   // NEW (v3.0)
-    const pend = RR.usePendingDraft(video.key);   // NEW (v3.121): an unsent change is in the panel
-    // CHANGED (v1.11): rr-bottom-bar (css/theme.css) keeps the bar the same height in every state
+    const desk = RR.useDesktop();
+    const pend = RR.usePendingDraft(video.key);   // an unsent change is in the panel
+    // rr-bottom-bar (css/theme.css) keeps the bar the same height in every state
     const wrap = (children) => html`<div class=${desk ? 'rr-desk-actions' : 'rr-bottom-bar flex items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
-    // CHANGED (v3.8): desktop: "Aprobar reel" + trash stay under the picture (back as in v3.5); every other status is shown in the side panel
+    // desktop: "Aprobar reel" + trash stay under the picture; every other status is shown in the side panel
     // (RR.PanelEmpty / RR.RedoPanel / RR.PanelApproved), so there is no bar for them.
     if (desk) {
       if (video.locked || video.status === 'discarded' || video.status === 'approved' || n > 0) return null;
       return wrap(html`
-        ${/* NEW (v3.121): with an unsent change the button looks disabled (like "Enviar cambio") but stays clickable: it asks before approving */''}
+        ${/* with an unsent change the button looks disabled (like "Enviar cambio") but stays clickable: it asks before approving */''}
         <${Button} variant=${approving ? 'success' : 'primary'} aria-disabled=${pend ? 'true' : undefined}
           onClick=${approving ? undefined : pend ? () => pend.ask(onApprove) : onApprove} class="rr-approve-desk">
           <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
@@ -861,7 +852,7 @@
     // State E: week already sent to the team (read-only)
     if (video.locked) {
       if (video.status === 'approved') return calm('check', 'Aprobado y enviado al equipo');
-      // CHANGED: if a reason was written, tapping the row opens it (read only) in a sheet
+      // If a reason was written, tapping the row opens it (read only) in a sheet
       if (video.status === 'discarded') return wrap(html`
         <button type="button" disabled=${!video.redoReason} onClick=${onOpenReason}
           class="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-[15px] font-medium disabled:pointer-events-none">
@@ -870,13 +861,13 @@
         </button>`);
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
-        ${/* CHANGED (v1.6): the count now sits in the comment bubble (same icon as "Ver cambios" and "Pedir cambios"); was "(N)" after the text */''}
+        ${/* The count sits in the comment bubble (same icon as "Ver cambios" and "Pedir cambios") */''}
         ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
     }
-    // State D: "rehacer por completo" (CHANGED: was "Video descartado" / "Restaurar"). The reason, if written, shows under the title.
+    // State D: "rehacer por completo".
     if (video.status === 'discarded') {
       return wrap(html`
-        ${/* CHANGED: the reason is no longer shown under the title. The whole row is a button that opens it
+        ${/* The whole row is a button that opens the reason
              in a sheet (to read, add or edit it). The ">" arrow shows it can be tapped. */''}
         <button type="button" onClick=${onOpenReason} aria-label=${`${RR.REDO.status}. ${video.redoReason ? 'Ver motivo' : 'Añadir motivo'}`}
           class="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-xl text-left">
@@ -895,7 +886,7 @@
       return wrap(html`
         <button type="button" onClick=${onOpenChanges}
           class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
-          ${/* CHANGED: the count now sits inside a filled comment bubble (same as in "Pedir cambios"); the round badge on the right is gone */''}
+          ${/* The count sits inside a filled comment bubble (same as in "Pedir cambios") */''}
           <${RR.CommentCount} n=${n} /><span class="flex-1 truncate">Ver cambios</span>
         </button>
         <${Button} onClick=${onNext}>Siguiente <${Icon} name="arrow-right" /><//>`);
@@ -904,7 +895,7 @@
     return wrap(html`
       <button type="button" onClick=${onOpenChanges}
         class="flex h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-surface px-4 text-left text-[15px] text-muted hover:bg-surface-2">
-        ${/* CHANGED (v1.6): line version of the app's own comment bubble (was the Font Awesome comment icon) */''}
+        ${/* line version of the app's own comment bubble */''}
         <${RR.CommentCount} n=${0} outline=${true} muted=${true} /><span class="truncate">Pedir cambios</span>
       </button>
       <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
@@ -912,11 +903,11 @@
       <//>
       <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
-        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />   ${/* CHANGED: was the redo arrow */''}
+        <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
       </button>`);
   }
 
-  /* NEW (v3.9): desktop "Mes": clicking a day shows that reel in the right panel instead of jumping to "Semana".
+  /* desktop "Mes": clicking a day shows that reel in the right panel instead of jumping to "Semana".
      Date + status on top, the reel with a play button (nothing starts by itself), a "Pantalla completa" button, and the buttons that
      apply to the status. "Pedir cambios" goes to "Semana" on this reel with the text box focused (see askChanges in RR.MainScreen). */
   RR.MonthPreview = function MonthPreview({ video, onApprove, onUndoApprove, onRestore, onAsk, onDiscard }) {
@@ -948,7 +939,7 @@
     } else if (video.status === 'approved') {
       actions = html`<${Button} variant="secondary" class="w-full" onClick=${onUndoApprove}><${Icon} name="rotate-left" />Deshacer aprobación<//>`;
     } else if (video.status === 'discarded') {
-      // CHANGED (v3.64): smaller "Deshacer" with the "Se rehará por completo" label on its left
+      // smaller "Deshacer" with the "Se rehará por completo" label on its left
       actions = html`<div class="flex items-center justify-between gap-3">
         <span class="min-w-0 text-[14px] text-muted">${RR.REDO.status}</span>
         <${Button} variant="secondary" size="sm" class="h-10 shrink-0 px-3 text-[14px]" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>
@@ -959,21 +950,21 @@
       actions = html`<div class="flex gap-2">
         <${Button} onClick=${onApprove} class="min-w-0 flex-1"><${Icon} name="check" />Aprobar<//>
         <${Button} variant="secondary" onClick=${ask} class="min-w-0 flex-1">Pedir cambios<//>
-        ${/* NEW (v3.63): "Se rehará" (trash) to the right of "Pedir cambios", same button as under the picture in Semana */''}
+        ${/* "Se rehará" (trash) to the right of "Pedir cambios", same button as under the picture in Semana */''}
         ${onDiscard && html`<button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm} title=${RR.REDO.confirm}
           class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
           <${Icon} name="trash-can" variant="regular" class="text-[17px]" /></button>`}
       </div>`;
     }
     return html`<aside aria-label="Vista previa del reel" class="rr-panel flex h-full flex-col bg-background">
-      ${/* CHANGED (v3.60): same title header as the Semana player (title, then date + status), instead of date + status alone */''}
+      ${/* same title header as the Semana player (title, then date + status) */''}
       ${video.media && video.media.title
         ? html`<header class="rr-reel-header shrink-0 px-4" style=${{ paddingTop: 4 }}>
             <h2 class="truncate" title=${video.media.title}>${video.media.title}</h2>
             <${RR.ReelMeta} video=${video} class="mt-1" />
           </header>`
         : html`<${RR.ReelMeta} video=${video} class="shrink-0 px-4 pb-3 pt-5" />`}
-      ${/* CHANGED (v3.80): the action buttons sit between the header and the video (were under the controls) */''}
+      ${/* the action buttons sit between the header and the video */''}
       <div class="shrink-0 px-4 pb-3 pt-3">${actions}</div>
       <div class="rr-prev-stage">
         <div ref=${boxRef} class="rr-prev-box rr-reel-box relative overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
@@ -984,15 +975,15 @@
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
         </div>
       </div>
-      ${/* CHANGED (v3.10): same controls as the Semana player (scrubber, play, time, mute, expand) */''}
+      ${/* same controls as the Semana player (scrubber, play, time, mute, expand) */''}
       <div class="rr-prev-controls shrink-0 px-4"><${PlayerControls} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
         onToggle=${toggle} onSeek=${seek} onMute=${mute} onFullscreen=${full} /></div>
     </aside>`;
   };
 
-  /* NEW (v3.9): the reel "grows" from the month panel into the main area when "Pedir cambios" switches to "Semana":
+  /* the reel "grows" from the month panel into the main area when "Pedir cambios" switches to "Semana":
      a copy of the poster flies from the panel's picture to the reel's new place (the real picture is hidden until it lands). */
-  function flyIn(from, target = '.rr-reel-box') {   // CHANGED (v3.80): target = where the picture lands (.rr-prev-box = the month panel's picture)
+  function flyIn(from, target = '.rr-reel-box') {   // target = where the picture lands (.rr-prev-box = the month panel's picture)
     const el = document.querySelector(target);
     if (!from || !el || !el.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     const to = el.getBoundingClientRect();
@@ -1012,20 +1003,20 @@
   }
 
   /* ---------- Screen 1 ---------- */
-  RR.RedoReasonSheet = RedoReasonSheet;   // NEW (v2.0): reused by the design review (js/screens/design.js)
-  RR.reelPinDrafts = {};   // NEW (v3.139): the point not sent yet, per reel key (see RR.MainScreen; UI state, not saved in progress)
+  RR.RedoReasonSheet = RedoReasonSheet;   // reused by the design review (js/screens/design.js)
+  RR.reelPinDrafts = {};   // the point not sent yet, per reel key (see RR.MainScreen; UI state, not saved in progress)
 
   RR.MainScreen = function MainScreen({ state, dispatch, showToast, openChanges, changesOpen, openSummary, openMenu, videoRef }) {
     const [approving, setApproving] = useState(false);
     const [confirmDiscard, setConfirmDiscard] = useState(false);
-    const [redoReason, setRedoReason] = useState('');   // NEW: optional "¿Por qué?" in the redo dialog
-    const [reasonSheet, setReasonSheet] = useState(false);   // NEW: sheet that shows / edits that reason
-    // NEW (v2.4): month shown in "Mes" (starts on the month of the selected day) and whether "Semana" was opened from it
+    const [redoReason, setRedoReason] = useState('');   // optional "¿Por qué?" in the redo dialog
+    const [reasonSheet, setReasonSheet] = useState(false);   // sheet that shows / edits that reason
+    // month shown in "Mes" (starts on the month of the selected day) and whether "Semana" was opened from it
     const [month, setMonth] = useState(() => RR.monthOf(state.weekIdx, state.day));
     const [fromMonth, setFromMonth] = useState(false);
-    const [renewOpen, setRenewOpen] = useState(false);   // NEW (v3.27): showing the "Renovación" page (after the last week); any other navigation closes it
+    const [renewOpen, setRenewOpen] = useState(false);   // showing the "Renovación" page (after the last week); any other navigation closes it
     const setView = (view) => {
-      // NEW (v3.80): desktop: the Semana <-> Mes switch moves the picture the same way "Pedir cambios" does (it flies between the main area and the month panel)
+      // desktop: the Semana <-> Mes switch moves the picture the same way "Pedir cambios" does (it flies between the main area and the month panel)
       if (desk && view !== state.view && video && video.media && !RR.flip && !RR.flipOut) {
         const src = view === 'semana' ? '.rr-prev-box' : '.rr-reel-box';
         const el = document.querySelector(src);
@@ -1042,25 +1033,25 @@
     const focusComposer = useRef(false);
     const pickDay = (weekIdx, day) => {
       dispatch({ type: 'SET_WEEK', weekIdx, day });
-      // CHANGED (v3.9): desktop: the day only gets selected (highlighted tile + preview in the side panel); "Semana" opens from "Pedir cambios"
+      // desktop: the day only gets selected (highlighted tile + preview in the side panel); "Semana" opens from "Pedir cambios"
       if (desk) return;
       dispatch({ type: 'SET_VIEW', view: 'semana' });
       setFromMonth(true);
     };
-    // NEW (v3.11): the month pill ("4 por aprobar"): select the next reel waiting for the user, in any month (the calendar follows it)
+    // the month pill ("4 por aprobar"): select the next reel waiting for the user, in any month (the calendar follows it)
     const jumpWaiting = () => {
       const n = RR.nextWaiting(stateRef.current, state.weekIdx, state.day);
       if (!n) return;
       setMonth(RR.monthOf(n.weekIdx, n.day));
       dispatch({ type: 'SET_WEEK', weekIdx: n.weekIdx, day: n.day });
     };
-    // NEW (v3.12): "Hoy" in Mes: show today's month and select today's day (or the nearest planned one)
+    // "Hoy" in Mes: show today's month and select today's day (or the nearest planned one)
     const goToday = () => {
       const p = RR.todayPos();
       setMonth(Math.min(Math.max(RR.monthOf(p.weekIdx, p.day), FIRST_MONTH), LAST_MONTH));
       dispatch({ type: 'SET_WEEK', weekIdx: p.weekIdx, day: p.day });
     };
-    // NEW (v3.9): "Pedir cambios" in the month preview: go to "Semana" on this reel, grow the picture into place, open the text box
+    // "Pedir cambios" in the month preview: go to "Semana" on this reel, grow the picture into place, open the text box
     const askChanges = (from) => {
       RR.flip = from;
       focusComposer.current = true;
@@ -1072,7 +1063,7 @@
     stateRef.current = state;
     useEffect(() => { setRenewOpen(false); }, [state.weekIdx, state.day, state.view]);
     RR.useBack(renewOpen, () => setRenewOpen(false));   // the phone's Back key returns to the last week
-    const desk = RR.useDesktop();   // NEW (v3.0)
+    const desk = RR.useDesktop();
 
     const week = RR.WEEKS[state.weekIdx];
     const video = RR.getVideo(state, state.weekIdx, state.day);
@@ -1082,7 +1073,7 @@
     // Reset the approve animation when switching videos
     useEffect(() => { setApproving(false); setReasonSheet(false); }, [video.key]);
 
-    /* NEW (v3.139): pins on reels (desktop). The point not sent yet lives HERE because the player (where it is placed) and the panel
+    /* pins on reels (desktop). The point not sent yet lives HERE because the player (where it is placed) and the panel
        (its "Punto N" chip, sent with the text) are two separate components that only share videoRef. One per reel, kept per reel like
        the text draft (RR.reelPinDrafts next to RR.panelDrafts), so moving to another reel and back keeps it. Placing it is NOT a
        decision: nothing in the store changes, so no red dot or count can move (DECISIONS.md §1, §8). Value: { tok, pin }. */
@@ -1133,17 +1124,17 @@
     const prevPos = useRef(pos);
     const navigated = useRef(false);
     let slide = '';
-    let vslide = '';   // NEW (v3.41): vertical version for the desktop day list (down the list = enters from below)
-    // CHANGED (v3.10): in "Mes" picking another day only moves the highlight: no slide, and the calendar is not rebuilt (see the key below)
+    let vslide = '';   // vertical version for the desktop day list (down the list = enters from below)
+    // in "Mes" picking another day only moves the highlight: no slide, and the calendar is not rebuilt (see the key below)
     if (pos !== prevPos.current && state.view === 'mes') navigated.current = true;
     else if (pos !== prevPos.current) { navigated.current = true; slide = pos > prevPos.current ? 'reel-from-right' : 'reel-from-left'; vslide = pos > prevPos.current ? 'reel-from-below' : 'reel-from-above'; }
     useEffect(() => { prevPos.current = pos; }, [pos]);
-    // CHANGED (v2.4): switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
+    // switching Semana ⇄ Mes uses a soft zoom (view-in) instead of the sideways slide
     const prevView = useRef(state.view);
     if (state.view !== prevView.current) slide = (RR.flip || RR.flipOut) ? '' : 'view-in';   // (no zoom while the reel flies in from the month panel)
     useEffect(() => { prevView.current = state.view; }, [state.view]);
     useEffect(() => {
-      if (desk && state.view === 'mes') { const out = RR.flipOut; RR.flipOut = null; if (out) flyIn(out, '.rr-prev-box'); return undefined; }   // NEW (v3.80): Semana -> Mes
+      if (desk && state.view === 'mes') { const out = RR.flipOut; RR.flipOut = null; if (out) flyIn(out, '.rr-prev-box'); return undefined; }   // Semana -> Mes
       if (!desk || state.view !== 'semana') return undefined;
       const from = RR.flip; RR.flip = null;
       if (from) flyIn(from);
@@ -1214,13 +1205,13 @@
     let body;
     if (state.view === 'mes') {
       body = html`<${MonthView} desk=${desk} state=${state} month=${month} onMonth=${setMonth} onPick=${pickDay} onJump=${jumpWaiting}
-        onSoon=${() => showToast({ icon: 'clapperboard', text: RR.RENEW.soonToast })} />`;   // CHANGED (v2.4): was a "muy pronto" placeholder
+        onSoon=${() => showToast({ icon: 'clapperboard', text: RR.RENEW.soonToast })} />`;
     } else if (!stats.total) {
       body = html`<${EmptyState} icon="clapperboard" title="Reels en producción" body="Los reels de esta semana todavía se están creando. Te avisaremos cuando estén listos para revisar." />`;
     } else if (video.status === 'empty') {
       body = html`<${EmptyState} icon="calendar-xmark" title=${`Sin reel el ${RR.DAY_LONG[state.day]}`} body="No hay reel programado para este día. Elige otro día de la semana para seguir revisando." />`;
     } else {
-      // CHANGED (v3.8): desktop: only "Aprobar reel" + trash sit under the picture (inside the reel column); the other states are in the side panel
+      // desktop: only "Aprobar reel" + trash sit under the picture (inside the reel column); the other states are in the side panel
       const bar = html`<${BottomBar} video=${video} approving=${approving}
           onApprove=${approve}
           onUndoApprove=${() => dispatch({ type: 'UNAPPROVE', key: video.key })}
@@ -1235,20 +1226,20 @@
         ${!desk && bar}`;
     }
 
-    /* MOVED + CHANGED (v3.6): the desktop side panel is built here (was in js/app.js) because its buttons need this screen's
-       approve / discard. It is ALWAYS on screen in "Reels" so the layout never jumps (v3.1). Per state:
+    /* The desktop side panel is built here because its buttons need this screen's
+       approve / discard. It is ALWAYS on screen in "Reels" so the layout never jumps. Per state:
        nothing logged -> "Pedir cambios" (Aprobar + trash stay under the picture); approved -> green check + Deshacer; redo -> trash + Deshacer;
        sent to the team -> read only. */
     if (renewOpen && state.view === 'semana') body = html`<${RenewPage} />`;
     let panel = null;
     if (desk && renewOpen && state.view === 'semana') {
-      // NEW (v3.28): the side panel stays on screen on the Renovación page (v3.1: steady layout), otherwise the top bar (toggle, arrows) jumps
+      // the side panel stays on screen on the Renovación page, otherwise the top bar (toggle, arrows) jumps
       panel = html`<${RR.PanelWrap}><${RR.PanelEmpty} icon="clapperboard" title=${RR.RENEW.panelTitle} body=${RR.RENEW.panelBody} /><//>`;
     } else if (desk) {
       const pv = video;
       const undoOk = () => dispatch({ type: 'UNAPPROVE', key: pv.key });
       let inner;
-      // CHANGED (v3.9): "Mes": the panel previews the highlighted day's reel (always the same one as the highlighted tile)
+      // "Mes": the panel previews the highlighted day's reel (always the same one as the highlighted tile)
       if (state.view === 'mes') {
         inner = !stats.total || !pv.key
           ? (!stats.total ? html`<${RR.PanelEmpty} icon="clapperboard" title=${RR.IDLE.producing(RR.MONTH_LONG[RR.weekDate(state.weekIdx, state.day).getMonth()])}
@@ -1275,39 +1266,39 @@
         const headerAction = pv.locked ? null
           : pv.status === 'approved' ? html`<${RR.PanelApproved} label="Reel aprobado" onUndo=${undoOk} />`
           : null;
-        // CHANGED (v3.139): + the point not sent yet (pin, sent with the text; onPin(null) removes it, onPin(pin) puts it back after "Deshacer"),
+        // + the point not sent yet (pin, sent with the text; onPin(null) removes it, onPin(pin) puts it back after "Deshacer"),
         // the highlight shared with the player (pinFocus) and pinTick (a point was just placed: cursor to the text box)
         const pk = pv.key;
         inner = html`<${RR.ChangesScreen} key=${pv.key} panel=${true} videoRef=${videoRef} video=${pv} dispatch=${dispatch} headerAction=${headerAction} onClose=${() => {}}
           pin=${newReelPin} pinFocus=${pinFocus} pinTick=${pinTick}
           onPin=${(p) => setReelPin(pk, p ? { tok: 0, pin: { ...p, n: RR.nextPinN(stateRef.current.videos[pk]) } } : null)} />`;
       }
-      panel = html`<${RR.PanelWrap} stage=${state.view === 'mes'}>${inner}<//>`;   // Mes: the panel has the stage's surface (v3.71)
+      panel = html`<${RR.PanelWrap} stage=${state.view === 'mes'}>${inner}<//>`;   // Mes: the panel has the stage's surface
     }
 
     const semana = state.view === 'semana';
-    const split = desk;   // CHANGED (v3.55): Semana and Mes share the left column (the controls never move); in Mes it lists the reels waiting for approval
+    const split = desk;   // Semana and Mes share the left column (the controls never move); in Mes it lists the reels waiting for approval
     const area = html`<div class=${cx('relative flex min-h-0 flex-1 overflow-hidden', desk && state.view === 'semana' && 'rr-desk-wrap')}>
         <div key=${state.view === 'mes' ? 'mes' : state.view + pos} class=${cx('flex min-h-0 w-full flex-1 flex-col', slideRef.current.slide)}>${body}</div>
       </div>`;
     return html`<${React.Fragment}><div class="flex h-full flex-col">
-      ${/* NEW (v3.0): desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
+      ${/* desktop has no hamburger header: the toggle moves into the top row (WeekRow), and "Mes" gets a row with just the toggle */''}
       ${desk
         ? html`<h1 class="sr-only">Reels</h1>`
         : html`<${Header} dot=${RR.designsPending(state) > 0} view=${state.view} onView=${setView} onMenu=${openMenu} />`}
       ${semana && !split && html`
         ${!desk && html`<${WeekRow} state=${state} dispatch=${dispatch} onSummary=${openSummary} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />`}
         ${!renewOpen && html`<${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`}
-      ${/* NEW (v3.39): desktop Semana = two columns: week controls + day list on the left, the reel on the right */''}
+      ${/* desktop Semana = two columns: week controls + day list on the left, the reel on the right */''}
       ${split ? html`<div class="rr-split">
         <${RR.SideCol} label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'}>
           ${semana
             ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} onJump=${jumpWaiting} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
               ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`
-            : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} />${/* CHANGED (v3.126): "Hoy" only when the month on screen is not today's month */''}${month !== RR.monthOf(RR.todayPos().weekIdx, RR.todayPos().day) && html`<${HoyButton} onClick=${goToday} />`}</div>${monthNav(month, setMonth, state)}
+            : html`<div class="rr-side-head"><div class="flex items-center justify-between gap-2"><${ViewToggle} view=${state.view} onView=${setView} />${/* "Hoy" only when the month on screen is not today's month */''}${month !== RR.monthOf(RR.todayPos().weekIdx, RR.todayPos().day) && html`<${HoyButton} onClick=${goToday} />`}</div>${monthNav(month, setMonth, state)}
                 ${monthPill(monthBadge(state, month), jumpWaiting, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true)}</div>
-              ${/* NEW (v3.123): a heading so it is clear this list is filtered (only reels waiting), unlike Semana's full week */''}
-              ${/* CHANGED (v3.129): with nothing waiting, only the status line stays ("Todo revisado" ...): no heading + "Nada por aprobar" repeating it */''}
+              ${/* a heading so it is clear this list is filtered (only reels waiting), unlike Semana's full week */''}
+              ${/* with nothing waiting, only the status line stays ("Todo revisado" ...): no heading + "Nada por aprobar" repeating it */''}
               ${monthBadge(state, month).count > 0 && html`<p class="rr-list-title">Por aprobar este mes</p>
               <${MonthWaitingList} state=${state} month=${month} onPick=${pickDay} />`}`}
         <//>
@@ -1315,8 +1306,8 @@
           <div key=${semana ? state.view + pos : 'mes'} class=${cx('flex min-h-0 w-full flex-1 flex-col', !semana && slideRef.current.slide)}>${body}</div>
         </div>
       </div>` : area}
-      ${/* CHANGED: "Descartar" now means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
-      ${/* CHANGED (v1.11): the "Rehacer reel" button is white (variant inverse), not green: green means "approve / go". */''}
+      ${/* "Descartar" means the team redoes the reel from scratch. Wording lives in RR.REDO (data.js). */''}
+      ${/* The "Rehacer reel" button is white (variant inverse), not green: green means "approve / go". */''}
       ${confirmDiscard && html`<${RR.Dialog}
         title=${RR.REDO.title}
         body=${RR.REDO.body}
@@ -1330,7 +1321,7 @@
           { label: 'Cancelar', variant: 'secondary', onClick: () => setConfirmDiscard(false) },
           { label: RR.REDO.confirm, variant: 'inverse', onClick: () => { setConfirmDiscard(false); dispatch({ type: 'DISCARD', key: video.key, reason: redoReason.trim() }); } },
         ]} />`}
-      ${/* NEW: reason sheet. Editable until the week is sent; read-only after that. */''}
+      ${/* reason sheet. Editable until the week is sent; read-only after that. */''}
       ${reasonSheet && video.status === 'discarded' && html`<${RedoReasonSheet}
         reason=${video.redoReason} editable=${!video.locked}
         onClose=${() => setReasonSheet(false)}

@@ -6,46 +6,44 @@
    ===================================================================== */
 :root {
   /* Surfaces (darkest to lightest) */
-  /* CHANGED (v1.11): all grays now lean very slightly green (were zinc, slightly blue), so the green accent
-     sits inside the palette instead of floating on top of it. Old values in the comments. */
-  --background: 9 11 9;        /* page background (was 9 9 11) */
-  --surface: 22 24 22;         /* cards, sheets, inputs (was 24 24 27) */
-  --surface-2: 33 36 33;       /* chips, secondary buttons, hover (was 39 39 42) */
-  --surface-3: 47 51 48;       /* pressed / hover step above surface-2 (was 63 63 70) */
-  --border: 40 43 40;          /* hairlines and outlines (was 39 39 42) */
+  /* All grays lean very slightly green, so the green accent sits inside the palette instead of floating on top of it. */
+  --background: 9 11 9;        /* page background */
+  --surface: 22 24 22;         /* cards, sheets, inputs */
+  --surface-2: 33 36 33;       /* chips, secondary buttons, hover */
+  --surface-3: 47 51 48;       /* pressed / hover step above surface-2 */
+  --border: 40 43 40;          /* hairlines and outlines */
   --player: 0 0 0;             /* area behind the video */
 
   /* Text */
-  --foreground: 245 247 246;   /* main text (CHANGED v1.11, was 250 250 250) */
-  --muted: 161 166 162;        /* secondary text (CHANGED v1.11, was 161 161 170) */
+  --foreground: 245 247 246;   /* main text */
+  --muted: 161 166 162;        /* secondary text */
 
   /* Actions
      BRAND SWAP: --primary is the client's accent colour. Change it here and every main button
      ("Enviar cambio", "Guardar", ...) AND every selection (selected chip) follow, because
      --selected points to it. --primary-fg is the text on top of a main button: keep it readable
      on the new colour (dark text on light colours, white text on dark colours). */
-  /* CHANGED (v1.10): client accent is now green #00C149 (was white 250 250 250), matched to the client's reference
-     "Siguiente" button. Text on it stays dark, as in the reference. White icons (--foreground) are unchanged. */
+  /* Client accent: green #00C149, matched to the client's reference "Siguiente" button. Text on it stays dark, as in the reference. */
   --primary: 0 193 73;         /* primary button background = client accent (#00C149) */
   --primary-fg: 24 24 27;      /* primary button text (dark, readable on the green) */
-  /* NEW (v1.11): calmer shade of the same green for SOLID buttons ("Enviar cambio", "Guardar", "Enviar y salir", ...).
+  /* Calmer shade of the same green for SOLID buttons ("Enviar cambio", "Guardar", "Enviar y salir", ...).
      Saturated green on a dark page seems to glow, more so on big areas; this is the same hue, slightly softer.
-     Small marks (checks, icons, waiting tags) keep the client's exact --primary. To go back: set it to var(--primary). */
+     Small marks (checks, icons, waiting tags) keep the client's exact --primary. To use the exact accent here: set it to var(--primary). */
   --primary-fill: 42 180 78;   /* #2AB44E */
   --selected: var(--primary);  /* "your choice" marks: radio check, waiting tags. Follows --primary automatically */
-  /* NEW (v1.11): "you are here" colour: the open tab and the ring around the photo being looked at. White on purpose:
+  /* "you are here" colour: the open tab and the ring around the photo being looked at. White on purpose:
      green means "your decision", never "where you are". */
   --current: var(--foreground);
   /* RESERVED (not used yet): secondary brand colour for icons that are white today
      (back / close / play ...). When the client gives it, add e.g. "--secondary: 250 250 250;"
      here and ask for it to be wired to those icons. */
-  /* CHANGED (v1.11): approved = the brand green (was a second, almost identical green 34 197 94) */
+  /* approved = the brand green */
   --success: var(--primary);   /* approve confirmation + "approved" status icon */
-  /* NEW (v1.11): red of the "something new" dots and counters (menu button, day thumbnails, summary sheet, menu badge).
+  /* red of the "something new" dots and counters (menu button, day thumbnails, summary sheet, menu badge).
      Its own setting so the client can change it without touching the destructive red (--danger). A tiny dot needs a
      punchier red than text does, so it keeps the original 239 68 68. */
   --notify: 239 68 68;
-  --danger: 248 113 113;       /* discard / delete (CHANGED v1.11, was 239 68 68: softer red, easier to read as text on dark) */
+  --danger: 248 113 113;       /* discard / delete (softer than 239 68 68, easier to read as text on dark) */
 
   /* Shape and type */
   --radius: 12px;
@@ -55,9 +53,9 @@
   color-scheme: dark;
 }
 
-/* NEW (v3.73) / CHANGED (v3.74): desktop only: --player (the video stage, the Diseño stages and the Mes panel card) is 2 3 2 (was 4 5 4, v3.74): darker than --background (9 11 9)
-   and --surface, but not pure black (0 0 0). Phone is unchanged: .bg-player already uses --background there (see the max-width: 899px rule). */
-@media (min-width: 900px) { :root { --player: 2 3 2; --background: 14 16 14; } }   /* CHANGED (v3.77): desktop --background 9 11 9 -> 14 16 14 (still below --surface 22 24 22) for more contrast with the stage; v3.76's --surface bump is reverted */
+/* Desktop only: --player (the video stage, the Diseño stages and the Mes panel card) is 2 3 2: darker than --background
+   and --surface, but not pure black. Phone: .bg-player uses --background there (see the max-width: 899px rule). */
+@media (min-width: 900px) { :root { --player: 2 3 2; --background: 14 16 14; } }   /* desktop --background (still below --surface 22 24 22) for more contrast with the stage */
 
 /* ===================== Base layout (rarely needs edits) ===================== */
 html, body {
@@ -93,21 +91,21 @@ html, body {
 /* Hide scrollbars on horizontal scrollers but keep them scrollable */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-/* NEW (v3.2): thin, dark scrollbar for desktop strips (image viewer thumbnails, Por aprobar) */
+/* thin, dark scrollbar for desktop strips (image viewer thumbnails, Por aprobar) */
 .rr-thin-scroll { scrollbar-width: thin; scrollbar-color: rgb(var(--border)) transparent; }
 .rr-thin-scroll::-webkit-scrollbar { height: 8px; }
 .rr-thin-scroll::-webkit-scrollbar-thumb { background: rgb(var(--border)); border-radius: 4px; }
 
-/* CHANGED: chip widths are now set by RR.useChipPeek (js/ui.js), which measures the row so the last visible
+/* Chip widths are set by RR.useChipPeek (js/ui.js), which measures the row so the last visible
    chip is always cut in the middle (it "peeks"), or all chips are fully visible when they fit. */
 .peek-chip { flex: 0 0 auto; }
-/* NEW: the chip scroller runs edge to edge; with the pinned comments button it starts right after the divider,
+/* the chip scroller runs edge to edge; with the pinned comments button it starts right after the divider,
    so the chips scroll behind it. */
 .chip-scroller { margin-left: -16px; margin-right: -16px; padding-left: 16px; padding-right: 16px; }
 .chip-scroller.has-pinned { margin-left: 0; padding-left: 8px; }
 .chip-divider { width: 1px; height: 24px; margin-left: 8px; background: rgb(var(--border)); }
 
-/* NEW (Round 11): element chips in "Pedir cambios" ("lift and dim").
+/* element chips in "Pedir cambios" ("lift and dim").
    - Resting: raised one step above the dock (--surface-2), no outline, white label, gray icon.
    - Selected (its library is open): one more step up (--surface-3); label and icon in --selected (the client accent).
    - Dimmed: while one chip is selected, the others turn gray, so the open one stands out without
@@ -116,64 +114,63 @@ html, body {
 .rr-chip { background: rgb(var(--surface-2)); border: 1px solid transparent; color: rgb(var(--foreground)); }
 .rr-chip-icon { color: rgb(var(--muted)); }
 .rr-chip.is-dimmed { color: rgb(var(--muted)); }
-/* CHANGED (v1.11): the open chip is a white pill with dark text (was gray with a green label and green border).
-   Chips are navigation ("you are here"), so they use --current, not the green, and no longer compete with "Enviar cambio". */
+/* The open chip is a white pill with dark text.
+   Chips are navigation ("you are here"), so they use --current, not the green, and don't compete with "Enviar cambio". */
 .rr-chip.is-selected { background: rgb(var(--current)); color: rgb(var(--background)); border-color: transparent; }
 .rr-chip.is-selected .rr-chip-icon { color: inherit; }
 .rr-chip:not(.is-selected):active { background: rgb(var(--surface-3)); }
 @media (hover: hover) { .rr-chip:not(.is-selected):hover { background: rgb(var(--surface-3) / .6); } }
 
-/* NEW (Round 12): one selection look for every selected item in "Pedir cambios", all in the accent colour (--selected):
+/* one selection look for every selected item in "Pedir cambios", all in the accent colour (--selected):
    - .rr-sel-border: outline of a selected card (Música / Voz lists)
    - .rr-sel-ring:   2px ring around a selected image (Personaje grid and the preview's thumbnails)
    - .rr-radio-on:   filled radio circle of the selected item */
-/* CHANGED (v1.11): one green signal per selected item (the filled radio check). The card outline is now a soft white
-   (was green) and the photo ring is white with a thin dark gap (was green, which clashed with green in the photos). */
+/* One green signal per selected item (the filled radio check). The card outline is a soft white
+   and the photo ring is white with a thin dark gap (green clashed with green in the photos). */
 .rr-sel-border { border-color: rgb(var(--foreground) / .28) !important; }
 .rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--current)); }
-/* NEW (Round 14): a replaced choice on a comment tag: faded, name crossed out */
+/* a replaced choice on a comment tag: faded, name crossed out */
 .rr-tag-replaced { opacity: .6; }
 .rr-tag-replaced .rr-tag-name { text-decoration: line-through; }
 .rr-radio-on { background: rgb(var(--selected)); border-color: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
 
-/* NEW (v1.11): background of the "something new" dots and counters. Use this, never bg-danger, for notifications. */
+/* background of the "something new" dots and counters. Use this, never bg-danger, for notifications. */
 .rr-notify { background-color: rgb(var(--notify)); }
 
-/* NEW (v1.11): 2px border in the page colour around the SELECTED (green) round selector on top of a character photo,
+/* 2px border in the page colour around the SELECTED (green) round selector on top of a character photo,
    so the solid green disc stands apart from light or busy photos (same idea as the status icons on the day thumbnails).
    Not on the empty selector: it already has its own white ring and dark fill, so a third ring looked heavy.
    Not in the Música / Voz lists: there the selector sits on a plain card and needs no border. */
 .rr-radio-halo { box-shadow: 0 0 0 2px rgb(var(--background)); }
 
-/* NEW (v1.11): strong NEUTRAL button: white with dark text. For a confirm button whose action is not a positive
+/* strong NEUTRAL button: white with dark text. For a confirm button whose action is not a positive
    "go" (e.g. "Rehacer reel"): green would read as "approve", and red would be too alarming for something that can be undone. */
 .rr-btn-inverse { background-color: rgb(var(--foreground)); color: rgb(var(--background)); }
 @media (hover: hover) { .rr-btn-inverse:hover { background-color: rgb(var(--foreground) / .9); } }
 
-/* NEW (v1.11): the bottom bar of the main screen keeps the same height in every state (73px = 48px button row
-   + 12px padding top and bottom + 1px top line). Before, one-line states ("Aprobado y enviado al equipo",
-   "Se rehará por completo") made it shorter, so the video above jumped in size when moving between days. */
+/* The bottom bar of the main screen keeps the same height in every state (73px = 48px button row
+   + 12px padding top and bottom + 1px top line), so the video above doesn't jump in size when moving between days. */
 .rr-bottom-bar { min-height: 73px; }
 
-/* NEW (v1.11): solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
+/* solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
    take the calmer --primary-fill. Text stays dark (--primary-fg). */
 .rr-btn-fill { background-color: rgb(var(--primary-fill)); color: rgb(var(--primary-fg)); }
 @media (hover: hover) { .rr-btn-fill:hover { background-color: rgb(var(--primary-fill) / .9); } }
 
-/* NEW (v1.4): a tag waiting in the text box (chosen, not sent yet). A faint tint of the accent colour plus a thin
+/* a tag waiting in the text box (chosen, not sent yet). A faint tint of the accent colour plus a thin
    accent outline; icon and arrow in the accent, the name stays white for easy reading. Never a solid fill, so
    "Enviar cambio" stays the only filled element. Follows --selected (and so --primary) automatically.
    Make it stronger or weaker by changing the two numbers after the "/" (.16 = 16% tint, .45 = 45% outline). */
 .rr-tag-staged { background: rgb(var(--selected) / .16); box-shadow: inset 0 0 0 1px rgb(var(--selected) / .45); }
 .rr-tag-accent { color: rgb(var(--selected)); }
 
-/* NEW: text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
+/* text that may use up to 2 lines, then ends in "…" (long track / voice / character names) */
 .clamp-2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
-/* NEW: capitalised badges ("ACTUAL", "ELEGIDO") */
+/* capitalised badges ("EN EL REEL", "ELEGIDO") */
 .badge-caps { text-transform: uppercase; letter-spacing: 0.04em; }
 
-/* NEW (v1.8): progress ring on the play / pause circle of the Música / Voz sample that is playing
+/* progress ring on the play / pause circle of the Música / Voz sample that is playing
    (js/screens/library.js, PlayRing). White on purpose, not the accent: it means "playing", not "selected".
    - Ring thickness: stroke-width below (keep it 3 or less, or change RING_R in library.js too).
    - Track brightness: the "/ .22" on the track (0 = invisible, 1 = as bright as the arc). */
@@ -182,12 +179,12 @@ html, body {
 .rr-play-ring-track { stroke: rgb(var(--foreground) / .22); }
 .rr-play-ring-arc { stroke: rgb(var(--foreground)); stroke-linecap: round; }
 
-/* NEW (v1.8): character-grid badge when one word doesn't fit the space (e.g. "ELEGIDO").
+/* character-grid badge when one word doesn't fit the space (e.g. "ELEGIDO").
    Added automatically by GridBadge in js/screens/library.js: first "tight", then "tighter" if still too wide. */
 .rr-badge-tight { letter-spacing: 0 !important; padding-left: 4px !important; padding-right: 4px !important; }
 .rr-badge-tighter { font-size: 10px !important; }
 
-/* NEW (v1.9): Samsung Internet video workaround (see the note above RR.ReelCanvas in js/ui.js before removing).
+/* Samsung Internet video workaround (see the note above RR.ReelCanvas in js/ui.js before removing).
    .rr-video-hidden hides the real <video> while a <canvas> copy shows the picture (canvas mode only).
    .rr-reel-box:fullscreen is the main player's frame when "Pantalla completa" is used in canvas mode. */
 .rr-video-hidden { display: none !important; }
@@ -204,7 +201,7 @@ html, body {
 /* Feedback animations */
 @keyframes rr-flash { 0% { background: rgb(var(--surface-2)); } 100% { background: rgb(var(--surface)); } }
 .flash { animation: rr-flash 400ms ease-out; }
-/* NEW: "pop" for new / updated elements, so the user notices something was added.
+/* "pop" for new / updated elements, so the user notices something was added.
    .flash-pop = comment card (small scale pop + the background flash above).
    .pill-pop  = tag in the composer (small pop + a brief light highlight). Tweak the numbers to taste. */
 @keyframes rr-pop-card { 0% { transform: scale(.96); } 40% { transform: scale(1.02); } 100% { transform: scale(1); } }
@@ -215,7 +212,7 @@ html, body {
   100% { transform: scale(1);   background-color: rgb(var(--surface-2)); }
 }
 .pill-pop { animation: rr-pop-pill 380ms cubic-bezier(.2,.8,.2,1); }
-/* NEW (v1.5): library item reached by tapping its tag in the text box (same pop as a comment card, without the flash) */
+/* library item reached by tapping its tag in the text box (same pop as a comment card, without the flash) */
 .lib-pop { animation: rr-pop-card 420ms cubic-bezier(.2,.8,.2,1); }
 @keyframes rr-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .slide-up { animation: rr-up 220ms cubic-bezier(.2,.8,.2,1); }
@@ -227,13 +224,13 @@ html, body {
 .reel-from-left { animation: rr-from-left 300ms cubic-bezier(.2,.8,.2,1); }
 @keyframes rr-fade { from { opacity: 0; } to { opacity: 1; } }
 .fade-in { animation: rr-fade 160ms ease-out; }
-/* NEW (v2.4): switching Semana ⇄ Mes in Reels: a soft zoom, so it reads as changing level rather than moving sideways */
+/* switching Semana ⇄ Mes in Reels: a soft zoom, so it reads as changing level rather than moving sideways */
 @keyframes rr-view-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: scale(1); } }
-/* NEW (v2.4): days of the previous/next month in the "Mes" calendar */
+/* days of the previous/next month in the "Mes" calendar */
 .rr-out-month { opacity: .4; }
 .view-in { animation: rr-view-in 200ms cubic-bezier(.2,.8,.2,1); }
 /* Toast: rises a little from below while fading in */
-/* NEW (v3.81): phone keeps the toast at the bottom (it was an inline style before) */
+/* phone keeps the toast at the bottom */
 .rr-toast { bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 @keyframes rr-toast-top { from { transform: translateY(-12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes rr-toast { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
@@ -266,7 +263,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* Font Awesome icons keep a steady width so labels line up */
 .svg-inline--fa { width: 1.1em; }
 
-/* ===================== NEW: older iPhone / iPad fallbacks ===================== */
+/* ===================== older iPhone / iPad fallbacks ===================== */
 /* "inset" shorthand is only understood by Safari 14.1+; spell it out for older iOS */
 .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
 .inset-y-0 { top: 0; bottom: 0; }
@@ -278,7 +275,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .aspect-\[4\/5\]::before { content: ""; display: block; padding-top: 125%; }
 }
 
-/* NEW: comment count inside a filled speech bubble (RR.CommentCount in js/ui.js).
+/* comment count inside a filled speech bubble (RR.CommentCount in js/ui.js).
    Used on "Ver cambios" (main screen) and on the pinned comments button in "Pedir cambios".
    18x16px: 1-3px bigger than the 15px icons next to it, so "+9" fits. Bubble = --foreground, number = --background. */
 .comment-count { position: relative; display: inline-flex; flex-shrink: 0; width: 18px; height: 16px; color: rgb(var(--foreground)); }
@@ -289,11 +286,11 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums; color: rgb(var(--background));
 }
-/* CHANGED: gray version, next to the "Tus cambios" heading in "Pedir cambios" (was an outline version, too heavy).
+/* Gray version, next to the "Tus cambios" heading in "Pedir cambios".
    Same size and black number as the filled one; only the bubble colour changes (--muted, the secondary-text gray). */
 .comment-count.is-muted { color: rgb(var(--muted)); }
 
-/* ===================== NEW (v2.0): "Diseño" section (js/screens/design.js) ===================== */
+/* ===================== "Diseño" section (js/screens/design.js) ===================== */
 /* Tabs (Imprimibles / Identidad / Por aprobar): a hairline under the row, and a 2px bar under the open tab.
    The bar is --current (white = "you are here"), like the open chip. */
 .rr-dtabs { border-bottom: 1px solid rgb(var(--border)); }
@@ -305,7 +302,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; color: #fff;
   box-shadow: 0 0 0 2px rgb(var(--background));
 }
-/* CHANGED (v2.1): zoom button on the design viewer (+ / −). Dark fill, thin light outline and a soft shadow,
+/* zoom button on the design viewer (+ / −). Dark fill, thin light outline and a soft shadow,
    so it stays visible over white designs, dark designs and the black background around them. */
 .rr-zoom-btn { background: rgb(0 0 0 / .72); box-shadow: 0 0 0 1px rgb(255 255 255 / .28), 0 2px 8px rgb(0 0 0 / .35); }
 /* Layout helpers the Diseño screens use that are not in the pre-built css/tailwind.css (same meaning as in Tailwind) */
@@ -323,26 +320,26 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .pt-6 { padding-top: 24px; }
 .px-14 { padding-left: 56px; padding-right: 56px; }
 .py-12 { padding-top: 48px; padding-bottom: 48px; }
-.pr-11 { padding-right: 44px; }   /* NEW (v2.2): room for the "clear" button inside the search box */
+.pr-11 { padding-right: 44px; }   /* room for the "clear" button inside the search box */
 .focus\:border-foreground\/50:focus { border-color: rgb(var(--foreground) / .5); }
 
 /* =====================================================================
-   NEW (v3.0): DESKTOP LAYOUT (from 900px wide; keep in step with RR.DESKTOP_MIN in js/ui.js)
-   Sidebar + content. Below 900px nothing here applies and the phone layout is used as before.
+   DESKTOP LAYOUT (from 900px wide; keep in step with RR.DESKTOP_MIN in js/ui.js)
+   Sidebar + content. Below 900px nothing here applies and the phone layout is used.
    ===================================================================== */
-/* NEW (v3.11): the red "Por aprobar" dot (RR.PendingDot) and the status icon (StatusGlyph). Phone: as before (10px dot, 3px ring, 16px icon).
+/* The red "Por aprobar" dot (RR.PendingDot) and the status icon (StatusGlyph). Phone: 10px dot, 3px ring, 16px icon.
    Desktop (below): the dot is the most prominent marker (12px, thin dark ring), icons ~18px drawn, dates larger. */
 .rr-dot { position: absolute; right: -2.5px; top: -2.5px; width: 10px; height: 10px; border-radius: 9999px; box-shadow: 0 0 0 3px rgb(var(--background)); }
-/* NEW (v3.12): today's date: a white pill with dark text (same idea as the open section in the sidebar). Margin offsets the padding so rows keep their height. */
+/* today's date: a white pill with dark text (same idea as the open section in the sidebar). Margin offsets the padding so rows keep their height. */
 .rr-date.rr-today.rr-today.rr-today.rr-today, .rr-today.rr-today.rr-today.rr-today { background: rgb(var(--foreground)); color: rgb(var(--background)); font-weight: 700; border-radius: 9999px; padding: 3px 6px; margin: -3px 0; }
-/* NEW (v3.12): a disabled "Enviar cambio" / "Guardar" stays readable: a flat gray button with clear text (was the green at 30% opacity) */
+/* a disabled "Enviar cambio" / "Guardar" stays readable: a flat gray button with clear text */
 .rr-btn-fill.rr-btn-fill:disabled, .rr-btn-fill.rr-btn-fill[aria-disabled="true"] { opacity: 1; background-color: rgb(var(--surface-3)); color: rgb(var(--foreground) / .6); cursor: not-allowed; }
-/* NEW (v3.12): "Hoy" shrinks to its icon when the desktop top row is tight (narrow window + side panel), so the status pill is not cut off */
+/* "Hoy" shrinks to its icon when the desktop top row is tight (narrow window + side panel), so the status pill is not cut off */
 @media (min-width: 900px) and (max-width: 1279px) {
-  /* CHANGED (v3.38): "Hoy" stays as text on tablet too (the icon versions were unclear); only the bar gap tightens */
+  /* "Hoy" stays as text on tablet too (icon versions were unclear); only the bar gap tightens */
   .rr-desk-bar.rr-desk-bar { gap: 8px; padding-left: 16px; padding-right: 16px; }
 }
-/* NEW (v3.12): 1px of air around every month tile; the bottom padding keeps the last week clear of the pinned renewal card */
+/* 1px of air around every month tile; the bottom padding keeps the last week clear of the pinned renewal card */
 .rr-mcell { margin: 1px; }
 .rr-month-scroll { padding-bottom: 20px; }
 .rr-pill-link { cursor: pointer; transition: background-color .15s; }
@@ -358,19 +355,19 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-sidebar { display: flex; flex: none; width: 208px; box-sizing: border-box; flex-direction: column; padding: 16px 12px; background: rgb(var(--surface)); border-right: 1px solid rgb(var(--border)); }
   .rr-content { position: relative; flex: 1 1 0; min-width: 0; height: 100%; overflow: hidden; display: flex; }
   .rr-content > :first-child { flex: 1 1 0; min-width: 0; }   /* the screen; the "Pedir cambios" panel sits beside it */
-  /* CHANGED (v3.1): the panel sits in a wrapper whose width the viewer can drag (--rr-panel-w, set by js/app.js): 320px min, 560px max,
+  /* the panel sits in a wrapper whose width the viewer can drag (--rr-panel-w, set by js/app.js): 320px min, 560px max,
      never more than 45% of the content. The grip is the strip on its left border. */
   .rr-content { --rr-panel-def: 380px; --rr-pw: min(max(var(--rr-panel-w, var(--rr-panel-def)), 320px), 560px, 45%); }
   /* (not positioned on purpose: the panel's own dialogs, sheets and the image viewer then cover the whole content area, not only the panel) */
-  /* CHANGED (v3.64): the right panel is a black rounded card like the reel stage (16px margin, no border line); .rr-panel-box is the card.
+  /* The right panel is a rounded card like the reel stage (16px margin, no border line); .rr-panel-box is the card.
      The resize grip sits on the card's inner (left) edge. */
   .rr-panel-wrap { flex: none; width: var(--rr-pw); min-width: 0; display: flex; padding: 16px 16px 16px 0; box-sizing: border-box; background: transparent; }
-  /* CHANGED (v3.70): the card's surface is the app background (--background), no longer black (--player) */
+  /* the card's surface is the app background (--background) */
   .rr-panel-box { flex: 1 1 0; min-width: 0; display: flex; border-radius: 16px; overflow: hidden; background: rgb(var(--background)); padding-top: 12px; box-sizing: border-box; }
   .rr-panel-box .bg-background { background-color: transparent; }
-  .rr-panel-box.is-stage { background: rgb(var(--player)); }   /* NEW (v3.71): Mes: same surface as the video stage */
+  .rr-panel-box.is-stage { background: rgb(var(--player)); }   /* Mes: same surface as the video stage */
   .rr-panel-box > .rr-panel { flex: 1 1 0; width: auto; height: auto; min-width: 0; min-height: 0; }
-  /* CHANGED (v3.67): the hover line sits in the middle of the 16px gap between the stage and the panel card (was on the card's edge) */
+  /* the hover line sits in the middle of the 16px gap between the stage and the panel card */
   .rr-panel-grip { position: absolute; right: calc(var(--rr-pw) + 4px); top: 16px; bottom: 16px; width: 9px; cursor: col-resize; z-index: 30; touch-action: none; outline: none; }
   .rr-panel-grip::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s; }
   .rr-panel-grip:hover::after, .rr-panel-grip:focus-visible::after, .rr-panel-grip.is-dragging::after { background: rgb(var(--foreground) / .45); }
@@ -381,47 +378,47 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-desk-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 16px 24px 8px; }
   .rr-desk-bar > :first-child { justify-self: start; }
   .rr-desk-bar > :last-child { justify-self: end; white-space: nowrap; }
-  .rr-desk-bar > :nth-child(2) > span { min-width: 148px; }   /* NEW (v3.1): same width for the week and month labels, so the arrows never move */
+  .rr-desk-bar > :nth-child(2) > span { min-width: 148px; }   /* same width for the week and month labels, so the arrows never move */
 
   /* Day strip: small thumbnails, centred (the phone strip stretches across the whole width) */
-  /* CHANGED (v3.4): wider strip and 12px between thumbnails (was 440px / 6px): they are easier to tell apart and tap */
-  /* CHANGED (v3.5): the strip follows the window height: 600px / 12px gaps on a 1080px-tall screen, ~440px / 9px on a laptop (800px),
+  /* 12px between thumbnails: easier to tell apart and tap */
+  /* the strip follows the window height: 600px / 12px gaps on a 1080px-tall screen, ~440px / 9px on a laptop (800px),
      never below 400px, so the reel keeps its room on smaller screens */
   .rr-day-strip.rr-day-strip { max-width: clamp(400px, 55.5vh, 600px); margin: 0 auto; padding: 8px 24px 14px; width: 100%; box-sizing: border-box; column-gap: clamp(6px, 1.1vh, 12px); }
 
-  /* NEW (v3.4): the panel's title is clearly bigger than what is typed under it (22px bold vs a 15px hint) */
+  /* the panel's title is clearly bigger than what is typed under it (22px bold vs a 15px hint) */
   .rr-panel-title { font-size: 22px; line-height: 1.2; }
   .rr-panel textarea[data-rr-composer] { font-size: 15px; }
 
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
      96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 24px - var(--rr-head, 0px)) * 9 / 16)); }   /* CHANGED (v3.8): 60px = the Aprobar bar under the picture (back again; its room is kept in every state so the picture never jumps) */
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 24px - var(--rr-head, 0px)) * 9 / 16)); }
   .rr-reel-col .rr-controls { padding: 8px 0 0; }
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
-  .rr-desk-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 0 0; box-sizing: border-box; background: transparent; }   /* CHANGED (v3.1): same width as the picture */
-  /* CHANGED (v3.5): the dark stage is an inset rounded card (same as the Diseño review), not edge to edge */
+  .rr-desk-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 0 0; box-sizing: border-box; background: transparent; }   /* same width as the picture */
+  /* the dark stage is an inset rounded card (same as the Diseño review), not edge to edge */
   .rr-desk-wrap { background: transparent; padding: 0 24px 24px; box-sizing: border-box; }
   .rr-desk-wrap .bg-player { border-radius: 16px; }
-  /* CHANGED (v3.12): fixed width (was: filled the whole picture column, too wide on a big screen) for "Aprobar reel" and "Aprobar diseño" */
+  /* fixed width for "Aprobar reel" and "Aprobar diseño" (filling the picture column was too wide on a big screen) */
   .rr-approve-desk { flex: none; width: 240px; max-width: calc(100% - 56px); }
 }
 @media (min-width: 900px) and (max-width: 1099px) {
   .rr-content { --rr-panel-def: 340px; }
   .rr-side-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); }
 }
-/* CHANGED (v3.60): the hover expansion waits ~250ms (hover intent, set in js/app.js as .is-hover) so brushing past the rail with the mouse does not open it.
-   CHANGED (v3.58): ONE set of rules for the icon rail (900px and up), with a Gmail-style hover expansion.
-   - Rail = 64px wide. Hovering it (or the menu button) widens the sidebar to 232px (was 208: "Reiniciar prototipo" + the version did not fit) OVER the content (the slot keeps 64px, nothing reflows),
-     animated like Gmail's: ~150ms standard ease; labels fade in a little later so they never wrap mid-transition.
+/* Icon rail (900px and up), with a Gmail-style hover expansion.
+   - The expansion waits ~250ms (hover intent, set in js/app.js as .is-hover) so brushing past the rail with the mouse does not open it.
+   - Rail = 64px wide. Hovering it (or the menu button) widens the sidebar to 232px ("Reiniciar prototipo" + the version must fit) OVER the content (the slot keeps 64px, nothing reflows),
+   animated like Gmail's: ~150ms standard ease; labels fade in a little later so they never wrap mid-transition.
    - Padding is the same in both states (10px sides) and rows keep their padding, so icons never move: only the width and the labels change.
-     (Icon centre = 10 + 12 + 10 = 32px = the centre of the 64px rail and of the 44px menu button, so the hamburger lines up with them.)
-   - From 1100px the menu button pins it open (.is-pinned = not collapsed); 900-1099px keeps the old overlay + scrim (.is-open). */
+   (Icon centre = 10 + 12 + 10 = 32px = the centre of the 64px rail and of the 44px menu button, so the hamburger lines up with them.)
+   - From 1100px the menu button pins it open (.is-pinned = not collapsed); 900-1099px keeps the overlay + scrim (.is-open). */
 @media (min-width: 900px) {
-  /* NEW (v3.7): icon rail. The slot keeps 64px in the layout; opened, the sidebar floats over the content. */
+  /* icon rail. The slot keeps 64px in the layout; opened, the sidebar floats over the content. */
   .rr-side-slot { position: relative; flex: none; width: 64px; z-index: 40; }
-  .rr-sidebar { position: absolute; inset: 0 auto 0 0; border-right: 0; }   /* CHANGED (v3.64): no inner-right border line on the main navigation */
+  .rr-sidebar { position: absolute; inset: 0 auto 0 0; border-right: 0; }   /* no inner-right border line on the main navigation */
   .rr-sidebar { overflow: hidden; width: 64px; padding: 16px 10px; transition: width .15s cubic-bezier(.4, 0, .2, 1), box-shadow .15s cubic-bezier(.4, 0, .2, 1); }
   .rr-sidebar button { position: relative; }
   .rr-sidebar button > :first-child { flex: none; display: inline-block; width: 20px; text-align: center; }   /* icons share one 20px box, so their centre is x=32 like the menu button's */
@@ -443,7 +440,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-side-slot:not(.is-collapsed) .rr-nav-badge { position: static; width: auto; height: 20px; min-width: 20px; padding: 0 6px; font-size: 11px; }
 }
 
-/* NEW (v3.9): status chip (date + status above the review panel title, month preview) and the month preview's picture box.
+/* status chip (date + status above the review panel title, month preview) and the month preview's picture box.
    cq units: the picture is as tall as the free space between the date row and the buttons allows, 9:16, never wider than the panel. */
 .rr-status { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 9999px; background: rgb(var(--surface-2)); font-size: 12px; font-weight: 500; white-space: nowrap; }
 .rr-status.is-ok { background: rgb(var(--success) / .13); color: rgb(var(--success)); }
@@ -454,40 +451,39 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 @media (max-width: 899px) { .rr-sidebar, .rr-side-slot { display: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-/* NEW (v3.0): Diseño on desktop. Content is centred in a column (max 1120px); tiles fill as many columns as fit;
-   the detail / review / changes screens open as a centred panel over a dimmed background instead of full screen. */
+/* Diseño on desktop: tiles fill as many columns as fit. */
 @media (min-width: 900px) {
-  /* CHANGED (v3.2): Diseño uses all the width (no 1120px column). Top row: small tabs left, search right, one hairline under both. */
+  /* Diseño uses all the width. Top row: small tabs left, search right, one hairline under both. */
   .rr-dbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 24px 0; border-bottom: 1px solid rgb(var(--border)); }
   .rr-dbar .rr-dtabs { border-bottom: 0; }
-  /* CHANGED (v3.13): YouTube-style tabs: as wide as their label (not equal), 12px of padding, close together; the bar spans the label only */
+  /* YouTube-style tabs: as wide as their label (not equal), 12px of padding, close together; the bar spans the label only */
   .rr-dtab-desk { padding: 0 12px; margin-right: 4px; justify-content: flex-start; }
   .rr-dbar .rr-dtab.is-on::after { bottom: 0; left: 12px; right: 12px; }
-  .rr-dreview-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 560px; flex: none; padding-top: 12px; }   /* NEW (v3.3): buttons under the design in Por aprobar */
+  .rr-dreview-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 560px; flex: none; padding-top: 12px; }   /* buttons under the design in Por aprobar */
   .rr-dslot { display: flex; align-items: center; justify-content: flex-end; min-height: 48px; }
   .rr-design .rr-dgrid { grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); column-gap: 16px; row-gap: 20px; padding-inline: 24px; }
   .rr-design .rr-dmodal { inset: 24px 0; margin-inline: auto; width: min(760px, calc(100% - 48px)); height: auto; border: 1px solid rgb(var(--border)); border-radius: 16px;
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .65), 0 20px 60px rgba(0, 0, 0, .6); }
 }
 
-/* NEW (v3.0): sheets, action sheets and toasts on desktop. Bottom sheets become centred modals (same content, same
+/* sheets, action sheets and toasts on desktop. Bottom sheets become centred modals (same content, same
    close rules); the toast is a narrow card centred at the bottom instead of a full-width bar. */
 @media (min-width: 900px) {
   .rr-sheet-wrap.rr-sheet-wrap { justify-content: center; align-items: center; padding: 24px; box-sizing: border-box; }
   .rr-sheet.rr-sheet { width: min(480px, 100%); max-height: min(85%, 720px); border: 1px solid rgb(var(--border)); border-radius: 16px; padding-bottom: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
   .rr-sheet-grab { display: none; }
-  /* CHANGED (v3.81): desktop: toasts at the TOP, centred over the whole content area on every screen (they were centred over the area left of the side panel, so they sat off-centre from the stage) */
+  /* desktop: toasts at the TOP, centred over the whole content area on every screen (centred over the area left of the side panel they sat off-centre from the stage) */
   .rr-toast.rr-toast { left: 0; right: 0; top: 16px; bottom: auto; margin-inline: auto; max-width: 456px; }
   .rr-toast .toast-in { animation-name: rr-toast-top; }
 }
 @media (min-width: 900px) {
-  /* the character preview is a centred panel too (was the whole content area) */
+  /* the character preview is a centred panel too */
   .rr-lightbox.rr-lightbox { inset: 24px 0; margin-inline: auto; width: min(760px, calc(100% - 48px)); height: auto; border: 1px solid rgb(var(--border)); border-radius: 16px; overflow: hidden;
     box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .7), 0 20px 60px rgba(0, 0, 0, .6); }
 }
 
-/* NEW (v3.4): utilities the desktop code already used but the pre-built css/tailwind.css doesn't contain (so they did nothing:
-   no side margins on "Por aprobar", no width on the search box, etc.). Only desktop-only markup uses them. */
+/* Utilities the desktop code uses that the pre-built css/tailwind.css doesn't contain (without these they do nothing).
+   Only desktop-only markup uses them. */
 .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
 .px-8 { padding-left: 2rem; padding-right: 2rem; }
 .px-\[18px\] { padding-left: 18px; padding-right: 18px; }
@@ -503,43 +499,43 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .max-w-\[560px\] { max-width: 560px; }
 .text-\[24px\] { font-size: 24px; }
 
-/* NEW (v3.6): subtle green tint for the "approved" icon in the desktop side panel (soft green tile, green icon) */
+/* subtle green tint for the "approved" icon in the desktop side panel (soft green tile, green icon) */
 .rr-tile-ok { background-color: rgb(var(--success) / .13); color: rgb(var(--success)); }
 
 .rr-side-name { white-space: nowrap; }
 
-/* NEW (v3.13): desktop calendar. Week view: status icons 2px smaller than in Mes (22 -> 20). The empty-day icons (clapperboard / calendar-xmark)
-   match the status icons of their view (the glyph is drawn ~18px inside its 22px box, ~16px inside 20px). Month: quieter dates so the thumbnails lead. */
+/* Desktop calendar. Week view: status icons 2px smaller than in Mes (22 -> 20). The empty-day icons (clapperboard / calendar-xmark)
+   match the status icons of their view (the glyph is drawn ~18px inside its 22px box, ~16px inside 20px). */
 @media (min-width: 900px) {
   .rr-day-strip.rr-day-strip .rr-glyph.rr-glyph { width: 20px; height: 20px; }
   .rr-empty-ic.rr-empty-ic { font-size: 18px; }
   .rr-day-strip .rr-empty-ic.rr-empty-ic { font-size: 16px; }
-  /* CHANGED (v3.14): 2px more air between the week thumbnails (the quieter month dates of v3.13 were reverted) */
+  /* 2px more air between the week thumbnails */
   .rr-day-strip.rr-day-strip { column-gap: clamp(8px, calc(1.1vh + 2px), 14px); }
-  /* NEW (v3.14): desktop "Pedir cambios" accordion: rows only (no box); the chevron sits on the right, the label lines up with the heading above */
-  /* NEW (v3.15): the "¿Qué quieres cambiar?" header row: it shares the list's hairline, so label and rows read as one group */
-  /* CHANGED (v3.31): the rows live in a dark card (no border) with inset hairlines between them; "¿Qué quieres cambiar?" sits outside, above the card */
+  /* desktop "Pedir cambios" accordion (rows only, no box) */
+  /* the "¿Qué quieres cambiar?" header row: it shares the list's hairline, so label and rows read as one group */
+  /* the rows live in a dark card (no border) with inset hairlines between them; "¿Qué quieres cambiar?" sits outside, above the card */
   .rr-acc-head { padding: 14px 16px 8px; }
   .rr-acc-card { margin: 0 16px; border-radius: 16px; background: rgb(var(--surface)); overflow: hidden; }
   .rr-acc-card .rr-acc-row + .rr-acc-row::before { content: ''; position: absolute; left: 16px; right: 16px; top: 0; height: 1px; background: rgb(var(--border)); pointer-events: none; }
   .rr-acc-row { position: relative; }
-  /* NEW (v3.14): download button in the top-right corner of the dark stage in Diseño › Por aprobar */
+  /* download button in the top-right corner of the dark stage in Diseño › Por aprobar */
   .rr-stage-dl { position: absolute; top: 12px; right: 12px; z-index: 10; }
-  .rr-stage-share { position: absolute; top: 12px; right: 64px; z-index: 10; }   /* NEW (v3.81): share, left of download (44px + 8px gap) */
+  .rr-stage-share { position: absolute; top: 12px; right: 64px; z-index: 10; }   /* share, left of download (44px + 8px gap) */
 }
 
-/* NEW (v3.15): desktop sidebar: the open section gets a soft fill plus a faint inset outline (defined without going white) */
+/* desktop sidebar: the open section gets a soft fill plus a faint inset outline (defined without going white) */
 @media (min-width: 900px) {
   .rr-sidebar button[aria-current="true"] { background: rgb(var(--surface-2)); box-shadow: inset 0 0 0 1px rgb(var(--surface-3)); }
 }
 
-/* NEW (v3.17): red dot on the week / month arrows. Sits on the icon's upper right corner, not the 44px button's corner. */
+/* red dot on the week / month arrows. Sits on the icon's upper right corner, not the 44px button's corner. */
 .rr-arrow-dot.rr-arrow-dot { right: 9px; top: 9px; width: 8px; height: 8px; box-shadow: 0 0 0 2px rgb(var(--background)); }
 
-/* NEW (v3.22): selected thumbnail (week strip + month): a thinner, softer ring than Tailwind's white ring-2 (was too heavy) */
+/* selected thumbnail (week strip + month): a thinner, softer ring than Tailwind's white ring-2 (too heavy) */
 .rr-sel-ring { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 3.5px rgb(var(--foreground) / .6); }
 
-/* NEW (v3.22): what replaces the days after the plan's end in the week strip. CHANGED (v3.28): a boundary: a hairline on its left edge and, with 3+ columns, a quiet
+/* What replaces the days after the plan's end in the week strip: a boundary, a hairline on its left edge and, with 3+ columns, a quiet
    text link. It spans the remaining columns and is as tall as the thumbnails: the grid row is thumbnail + 6px gap + 12px date, so the bottom margin (18px) removes the date line. */
 .rr-plan-over { align-self: stretch; margin-bottom: 18px; display: flex; align-items: center; justify-content: center; min-width: 0; border-left: 1px solid rgb(var(--border)); }
 .rr-plan-over-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; font-size: 13px; font-weight: 500; color: rgb(var(--muted)); white-space: nowrap; border-radius: 10px; transition: color .15s; }
@@ -547,18 +543,17 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-plan-over-link:active { color: rgb(var(--foreground)); }
 @media (min-width: 900px) { .rr-plan-over-link { font-size: 14px; } }
 
-/* NEW (v3.27): the green button of the "Renovación" page (tailwind.css is pre-built, so mt-6 is not guaranteed to exist) */
+/* the green button of the "Renovación" page (tailwind.css is pre-built, so mt-6 is not guaranteed to exist) */
 .rr-renew-cta { margin-top: 24px; }
 
-/* NEW (v3.31): phone: "Tus cambios" area has the video player's background and a subtle divider under the player */
-/* CHANGED (v3.32): pure-black player vs --surface cards was too heavy, so the area uses --background (9 11 9), one step lifted from the player's black; the divider still marks the edge */
+/* phone: the "Tus cambios" area uses --background (pure black against the --surface cards was too heavy), with a subtle divider under the player */
 .rr-changes-area { background: rgb(var(--background)); border-top: 1px solid rgb(255 255 255 / .08); }
 @media (min-width: 900px) { .rr-changes-area { background: transparent; border-top: 0; } }
 
-/* NEW (v3.33): phone: the player area uses the app background (same as the "Tus cambios" list) instead of pure black. Desktop keeps --player. */
+/* phone: the player area uses the app background too (desktop keeps --player) */
 @media (max-width: 899px) { .bg-player.bg-player { background-color: rgb(var(--background)); } }   /* doubled class: tailwind.css loads after this file */
 
-/* NEW (v3.39): desktop "Semana" = two columns. Left: week controls + a vertical day list (thumbnail, date, status text). Right: the reel.
+/* desktop "Semana" = two columns. Left: week controls + a vertical day list (thumbnail, date, status text). Right: the reel.
    The reel column reserves 32px for its date heading (see .rr-reel-col above). Colours are unchanged. */
 @media (min-width: 900px) {
   .rr-split { display: flex; flex: 1 1 0; min-height: 0; min-width: 0; }
@@ -574,27 +569,27 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-day-row .rr-glyph.rr-glyph { width: 18px; height: 18px; right: 2px; top: 2px; }
   .rr-day-row .rr-empty-ic.rr-empty-ic { font-size: 13px; }
   .rr-plan-over-list.rr-plan-over-list { margin: 4px 0 0; padding: 4px 0 0; justify-content: flex-start; border-left: 0; border-top: 1px solid rgb(var(--border)); }
-  /* NEW (v3.59): reel header above the stage: lighter than Diseño's 22px page title because reels need the vertical room */
-  .rr-reel-header { flex: none; padding: 0 0 12px; min-width: 0; }   /* CHANGED (v3.60): no top padding: the title block (44px) starts at the same 16px as the toggle row in the left column */
+  /* reel header above the stage: lighter than Diseño's 22px page title because reels need the vertical room */
+  .rr-reel-header { flex: none; padding: 0 0 12px; min-width: 0; }   /* no top padding: the title block (44px) starts at the same 16px as the toggle row in the left column */
   .rr-reel-header h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
   .rr-reel-header p { margin: 2px 0 0; font-size: 13px; line-height: 18px; color: rgb(var(--muted)); }
-  .rr-split .rr-desk-wrap { padding: 16px; }   /* CHANGED (v3.63): 16px margin on all four sides of the dark stage (was 24px, v3.49) */
+  .rr-split .rr-desk-wrap { padding: 16px; }   /* 16px margin on all four sides of the dark stage */
 }
 
-/* CHANGED (v3.39): size of the day-list thumbnail (the Tailwind w-/aspect- classes are not in the pre-built css/tailwind.css, so it collapsed to 0) */
+/* size of the day-list thumbnail (the Tailwind w-/aspect- classes are not in the pre-built css/tailwind.css) */
 @media (min-width: 900px) { .rr-day-thumb.rr-day-thumb { flex: none; width: 60px; height: 80px; } }
 
-/* NEW (v3.41): vertical reel transition for the desktop day list (same timing as the old sideways one) */
+/* vertical reel transition for the desktop day list */
 @keyframes rr-from-below { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes rr-from-above { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 .reel-from-below { animation: rr-from-below 300ms cubic-bezier(.2,.8,.2,1); }
 .reel-from-above { animation: rr-from-above 300ms cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .reel-from-below, .reel-from-above { animation: none; } }
 
-/* CHANGED (v3.42): the vertical transition moves only the reel column; the dark stage stays still and clips it */
+/* the vertical transition moves only the reel column; the dark stage stays still and clips it */
 @media (min-width: 900px) { .rr-split .rr-stage { overflow: hidden; } }
 
-/* CHANGED (v3.44): desktop lists (Reels day list, Diseño list): unselected labels are regular weight (the selected one stays bold) and
+/* desktop lists (Reels day list, Diseño list): unselected labels are regular weight (the selected one stays bold) and
    no label is cut with "…": long names wrap onto a second line instead. */
 @media (min-width: 900px) {
   .rr-day-row:not(.is-on) .rr-date.rr-date, .rr-day-row:not(.is-on) .font-medium { font-weight: 400; }
@@ -602,86 +597,85 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-day-row > span { flex: 1 1 0; }
 }
 
-/* CHANGED (v3.46): desktop day list (Reels week view): no ring around the selected thumbnail (the row highlight marks the selection) */
+/* desktop day list (Reels week view): no ring around the selected thumbnail (the row highlight marks the selection) */
 @media (min-width: 900px) { .rr-day-row .rr-sel-ring, .rr-day-row .rr-sel-ring::after, .rr-day-row .rr-sel-ring::before { box-shadow: none; outline: none; border: 0; } }
 
-/* NEW (v3.47): desktop lists: status icon to the left of the status text (moved out of the thumbnail). Same icons and colours as before. */
+/* desktop lists: status icon to the left of the status text */
 @media (min-width: 900px) {
   .rr-row-status { display: flex; align-items: center; gap: 6px; }
   .rr-row-ic { flex: none; width: 14px; height: 14px; display: inline-flex; align-items: center; justify-content: center; }
   .rr-row-dot { width: 9px; height: 9px; border-radius: 9999px; display: block; }
 }
 
-/* CHANGED (v3.48): the icon is on the first line, left of the day / design name; no space is reserved when there is none */
+/* the icon is on the first line, left of the day / design name; no space is reserved when there is none */
 @media (min-width: 900px) {
   .rr-row-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
   .rr-row-ic { width: 14px; height: 14px; }
   .rr-row-dot { flex: none; }
 }
 
-/* CHANGED (v3.49): icon back on the status line (v3.47 layout), always with its 14px slot */
+/* icon on the status line, always with its 14px slot */
 @media (min-width: 900px) { .rr-row-status { display: flex; align-items: center; gap: 6px; } }
 
-/* CHANGED (v3.50): red dot = same diameter as the check circle (~12px at 14px); approved check dimmed so red is the only loud colour in the list */
+/* red dot = same diameter as the check circle; approved check dimmed so red is the only loud colour in the list */
 @media (min-width: 900px) {
   .rr-row-dot { width: 12px; height: 12px; }
   .rr-row-ic svg { display: block; }
   .rr-row-ic svg circle[fill="rgb(var(--success))"], .rr-row-ic svg circle[fill*="--success"] { opacity: .6; }
 }
 
-/* CHANGED (v3.51): red dot 10px (was 12px): still the only saturated colour, less heavy next to the 14px icons */
+/* red dot 10px: still the only saturated colour, less heavy next to the 14px icons */
 @media (min-width: 900px) { .rr-row-dot.rr-row-dot { width: 10px; height: 10px; } }
 
-/* CHANGED (v3.52): phone: status icons on the thumbnails 14px (was 16px), so they cover less of the picture */
+/* phone: status icons on the thumbnails 14px, so they cover less of the picture */
 @media (max-width: 899px) { .rr-glyph.rr-glyph { width: 14px; height: 14px; } }
 
-/* CHANGED (v3.53): the controls (toggle, Hoy, arrows, status pill) are pinned at the top of the left column and never scroll; only the day list scrolls under them. */
+/* the controls (toggle, Hoy, arrows, status pill) are pinned at the top of the left column and never scroll; only the day list scrolls under them. */
 @media (min-width: 900px) {
   .rr-side-col { overflow: hidden; }
   .rr-side-head { flex: none; }
   .rr-day-list { flex: 1 1 0; min-height: 0; overflow-y: auto; margin-right: -6px; padding-right: 6px; }
 }
 
-/* CHANGED (v3.54): Mes top row: same left / top padding as the Semana column (16px), so the toggle + Hoy stay exactly where they are in Semana */
+/* Mes top row: same left / top padding as the Semana column (16px), so the toggle + Hoy stay exactly where they are in Semana */
 @media (min-width: 900px) { .rr-desk-bar.rr-mes-bar { padding: 16px 16px 8px; } }
 
-/* CHANGED (v3.55): the Mes top row of v3.54 is gone again (Mes uses the left column; see MonthWaitingList in js/screens/main.js) */
 
-/* CHANGED (v3.56): desktop Mes: the weekday labels line up with their columns (the scrollbar made the calendar narrower than the label row, so they drifted: hidden here,
-   scrolling still works) and the row starts 16px from the top, like the controls in the left column. */
+/* Desktop Mes: the weekday labels line up with their columns (a visible scrollbar made the calendar narrower than the label row, so it is
+   hidden here; scrolling still works) and the row starts 16px from the top, like the controls in the left column. */
 @media (min-width: 900px) {
   .rr-month-scroll { scrollbar-width: none; }
   .rr-month-scroll::-webkit-scrollbar { display: none; }
   .rr-mes-days.rr-mes-days { padding-top: 16px; padding-bottom: 0; }
 }
 
-/* CHANGED (v3.57): the selected Semana / Mes segment is pure black, like the video stage (was the page background) */
+/* the selected Semana / Mes segment is pure black, like the video stage */
 .rr-toggle-on.rr-toggle-on { background-color: #000; }
 
-/* CHANGED (v3.61): the reel title sits INSIDE the black stage (top-left, 24px from its edges); the stage's own top padding reserves the room, so the reel column
-   (sized from the stage's content box) never goes under it. The stage's outer margins are 24px on every side again. */
+/* The reel title sits INSIDE the black stage (top-left, 24px from its edges); the stage's own top padding reserves the room, so the reel column
+   (sized from the stage's content box) never goes under it. */
 @media (min-width: 900px) {
   .rr-stage { position: relative; box-sizing: border-box; }
-  /* CHANGED (v3.63): header + reel are one sliding layer (.rr-stage-in); --rr-head = the room the header takes (16px top + 44px + 8px gap), smaller than v3.61's 76px */
+  /* header + reel are one sliding layer (.rr-stage-in); --rr-head = the room the header takes (16px top + 44px + 8px gap) */
   .rr-stage:has(.rr-reel-header-in) { --rr-head: 68px; }
   .rr-stage-in { position: absolute; inset: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding-top: var(--rr-head, 0px); }
   .rr-reel-header.rr-reel-header-in { position: absolute; top: 16px; left: 24px; right: 24px; padding: 0; z-index: 1; display: flex; align-items: center; gap: 16px; }
-  /* NEW (v3.79): Aprobar + trash live in the header (44px high = the header), right-aligned; the picture column no longer reserves the 60px bar under it */
+  /* Aprobar + trash live in the header (44px high = the header), right-aligned; the picture column doesn't reserve a bar under it */
   .rr-reel-header.rr-reel-header-in .rr-desk-actions { flex: none; width: auto; padding: 0; }
   .rr-reel-header.rr-reel-header-in .rr-desk-actions > * { height: 44px; }
   .rr-reel-header.rr-reel-header-in .rr-desk-actions > .rr-approve-desk { width: auto; padding: 0 16px; white-space: nowrap; }
   .rr-reel-header.rr-reel-header-in .rr-desk-actions > button:not(.rr-approve-desk) { width: 44px; }
   .rr-side-col { position: relative; flex: none; }
-  /* CHANGED (v3.66): back to the plain column (v3.65's black card is reverted); only the border line's color is removed (width kept, so nothing shifts) */
+  /* the plain column; only the border line's color is removed (width kept, so nothing shifts) */
   .rr-side-col { border-right-color: transparent; }
   .rr-side-grip { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; cursor: col-resize; z-index: 5; touch-action: none; outline: none; }
   .rr-side-grip::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 2px; background: transparent; transition: background-color .15s; }
-  /* CHANGED (v3.78): on Reels (Semana) both handles sit exactly on the black stage's side edges (the stage has a 16px margin), so the stage feels like the thing being resized */
+  /* on Reels (Semana) both handles sit exactly on the black stage's side edges (the stage has a 16px margin), so the stage feels like the thing being resized */
   .rr-split:has(.rr-stage) .rr-side-col { overflow: visible; }
   .rr-split:has(.rr-stage) .rr-side-grip { right: -20px; top: 16px; bottom: 16px; }
   .rr-split:has(.rr-stage) .rr-side-grip::after { right: 2px; }
   .rr-content:has(.rr-stage) .rr-panel-grip { right: calc(var(--rr-pw) + 12px); }
-  /* NEW (v3.79): Diseño › Por aprobar: header holds Aprobar + trash (right-aligned, fixed 72px so the stage starts at 88px); handles on the stage's side edges (24px margins) */
+  /* Diseño › Por aprobar: header holds Aprobar + trash (right-aligned, fixed 72px so the stage starts at 88px); handles on the stage's side edges (24px margins) */
   .rr-d-head { height: 72px; box-sizing: border-box; }
   .rr-d-head .rr-dreview-actions { flex: none; width: auto; max-width: none; padding: 0; }
   .rr-d-head .rr-dreview-actions > * { height: 44px; }
@@ -694,7 +688,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-side-grip:hover::after, .rr-side-grip:focus-visible::after, .rr-side-grip.is-dragging::after { background: rgb(var(--foreground) / .45); }
 }
 
-/* NEW (v3.85): desktop only: Música / Voz rows are separated by tone, not by a border (tonal ladder: card --surface < row --surface-2 < play button --surface-3).
+/* desktop only: Música / Voz rows are separated by tone, not by a border (tonal ladder: card --surface < row --surface-2 < play button --surface-3).
    The selectable cue stays on the control (the 1.5px radio ring + green check), the playable cue is the lighter play circle. Selected = one more step up
    (--surface-3) plus the check and the "EN EL REEL" badge. Keyboard focus keeps a visible outline. Phone keeps its bordered rows. */
 @media (min-width: 900px) {
@@ -706,7 +700,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-audio-row:focus-visible { outline: 2px solid rgb(var(--foreground) / .5); outline-offset: 2px; }
 }
 
-/* NEW (v3.86): desktop only: "Tus cambios" is ONE surface card like the library accordion; the individual change cards lose their own fill / shadow
+/* desktop only: "Tus cambios" is ONE surface card like the library accordion; the individual change cards lose their own fill / shadow
    and are separated by inset hairlines. Phone keeps separate cards. */
 @media (min-width: 900px) {
   .rr-cm-list { margin: 0 16px; gap: 0; border-radius: 16px; background: rgb(var(--surface)); }
@@ -717,23 +711,23 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm-list .rr-cm:only-child { border-radius: 16px; }
 }
 
-/* NEW (v3.87): desktop only (hover-capable): the "⋮" button of each change is transparent until the card is hovered / focused / its menu is open.
+/* desktop only (hover-capable): the "⋮" button of each change is transparent until the card is hovered / focused / its menu is open.
    It is NOT hidden (opacity only), so the layout never jumps and it stays reachable by keyboard. Touch screens always show it. */
 @media (min-width: 900px) and (hover: hover) {
   .rr-cm .rr-cm-dots { opacity: 0; transition: opacity .15s; }
   .rr-cm:hover .rr-cm-dots, .rr-cm:focus-within .rr-cm-dots, .rr-cm .rr-cm-dots.is-open { opacity: 1; }
 }
-/* NEW (v3.87): desktop: the visible resize line stops 24px short of the container's top and bottom (the hit area keeps its full height), so it does not run into the rounded corners */
+/* desktop: the visible resize line stops 24px short of the container's top and bottom (the hit area keeps its full height), so it does not run into the rounded corners */
 @media (min-width: 900px) {
   .rr-panel-grip::after, .rr-side-grip::after { top: 24px; bottom: 24px; border-radius: 2px; }
 }
 
-/* NEW (v3.88): desktop: the right panel's scroll area reserves its scrollbar space, so the content width (and the photo grid) does not change when a library opens and the scrollbar appears */
+/* desktop: the right panel's scroll area reserves its scrollbar space, so the content width (and the photo grid) does not change when a library opens and the scrollbar appears */
 @media (min-width: 900px) { .rr-panel .overflow-y-auto { scrollbar-gutter: stable; } }
 
-/* NEW (v3.90): desktop: the panel's scrollbar is a slim 10px one flush with the panel's right edge, and the boxes below the text box (library accordion,
-   "Tus cambios") give back the part of their 16px right margin the scrollbar already takes (16 - 10 = 6px), so their right edge lines up with the text box above
-   (before, the scrollbar pushed them ~15px short of it). Same in Diseño. */
+/* Desktop: the panel's scrollbar is a slim 10px one flush with the panel's right edge, and the boxes below the text box (library accordion,
+   "Tus cambios") give back the part of their 16px right margin the scrollbar already takes (16 - 10 = 6px), so their right edge lines up
+   with the text box above. Same in Diseño. */
 @media (min-width: 900px) {
   .rr-panel .overflow-y-auto::-webkit-scrollbar { width: 10px; }
   .rr-panel .overflow-y-auto::-webkit-scrollbar-track { background: transparent; }
@@ -745,10 +739,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   @media (min-width: 900px) { .rr-panel .overflow-y-auto { scrollbar-width: thin; } .rr-panel .rr-acc-card, .rr-panel .rr-cm-card { margin-right: 8px; } }
 }
 
-/* CHANGED (v3.92): desktop change cards: row 1 = tags + time chip on the left, "hace X min" on the right; row 2 = the written text on the left and the "⋮" on the right
-   (under the time), so the text column always stops before the button, even while the button is transparent. The card itself is the grid; its first row (.rr-cm-row)
-   is "display: contents" so its children join it. Changes with no tags (text only): the text spans both rows, time on top, button below. Replies: text left, time + button stacked on the right.
-   Phone is unchanged (time and button side by side on the first row). */
+/* Desktop change cards: the card itself is a grid; its first row (.rr-cm-row) is "display: contents" so its children join it,
+   and the text column always stops before the "⋮" button, even while the button is transparent (rows rearranged further below).
+   Phone: time and button side by side on the first row. */
 @media (min-width: 900px) {
   .rr-cm-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
   .rr-cm-row > :first-child { grid-column: 1; grid-row: 1 / span 2; }
@@ -766,18 +759,18 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm > .rr-cm-row > .rr-cm-dots > button { height: 28px; }
 }
 
-/* NEW (v3.93): desktop only polish round.
+/* Desktop only.
    - Diseño's top bar: the search box (40px) keeps 8px of air under it (the bar's hairline), the tabs still touch the hairline.
    - Text inputs of the right panels and the search are one step darker than the panel (the player's dark, not pure black).
    - Semana / Mes toggle: dark track (--player), lighter selected segment (--surface-2).
    - Main navigation: the open section is a lighter fill without the inset outline.
-   - Less space between the list column, the stage and the right panel (Reels + Diseño): 8px gaps; resize lines follow the new stage edges. */
+   - 8px gaps between the list column, the stage and the right panel (Reels + Diseño); resize lines follow the stage edges. */
 @media (min-width: 900px) {
   .rr-dbar { align-items: flex-end; }
   .rr-dbar .rr-dslot { align-items: flex-start; }
   .rr-dbar .rr-dslot > div { height: 40px; }
   .rr-dbar .rr-search-input.rr-search-input { height: 40px; }
-  /* CHANGED (v3.94): inputs are --surface (one step above the panel, same as the cards below), no border until focused (was --player + border) */
+  /* inputs are --surface (one step above the panel, same as the cards below), no border until focused */
   .rr-input.rr-input { background-color: rgb(var(--surface)); border-color: transparent; }
   .rr-input.rr-input:focus-within { border-color: rgb(var(--foreground) / .5); }
   .rr-toggle.rr-toggle { background-color: rgb(var(--player)); }
@@ -793,7 +786,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-d-head.rr-d-head { padding-left: 8px; padding-right: 8px; }
 }
 
-/* NEW (v3.94): desktop: ONE slim scrollbar style everywhere (was only inside the right panels). Low specificity on purpose: the places that hide their
+/* Desktop: ONE slim scrollbar style everywhere. Low specificity on purpose: the places that hide their
    scrollbar (.rr-month-scroll, chip rows) keep winning. Chrome/Safari use the ::-webkit rules; Firefox the standard properties (kept inside @supports
    because Chrome ignores ::-webkit-scrollbar once scrollbar-width is set). */
 @media (min-width: 900px) {
@@ -807,20 +800,20 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   @media (min-width: 900px) { * { scrollbar-width: thin; scrollbar-color: rgb(var(--foreground) / .25) transparent; } }
 }
 
-/* NEW (v3.95): desktop: (1) the changes card list: .gap-2.5 (tailwind.css loads later) was still adding 10px between changes on top of the card padding, so a change with
-   another below it had more space under it than the last one; the hairline now sits evenly between two paddings. (2) Mes preview panel: room under the player controls. */
+/* Desktop: (1) the changes card list: .gap-2.5 (tailwind.css loads later) would add 10px between changes on top of the card padding;
+   the hairline sits evenly between two paddings. (2) Mes preview panel: room under the player controls. */
 @media (min-width: 900px) {
   .rr-cm-list.rr-cm-list { gap: 0; }
   .rr-panel .rr-prev-controls { padding-bottom: 16px; }
 }
 
-/* NEW (v3.97): desktop: the text of a change is a soft off-white (85% of the foreground), not the near-white of the headings; tags / times keep their own colours. */
+/* desktop: the text of a change is a soft off-white (85% of the foreground), not the near-white of the headings; tags / times keep their own colours. */
 @media (min-width: 900px) {
   .rr-cm .rr-cm-body:not(.text-muted), .rr-cm .wrap-any:not(.text-muted) { color: rgb(var(--foreground) / .85); }
 }
 
-/* NEW (v3.98): desktop: "Tus cambios" is the title INSIDE its card (Spotify-style); the card (not the list) carries the surface, margins and radius, the list inside is transparent.
-   The library accordion's caption sits closer to the text box (14px -> 4px of top padding). */
+/* desktop: "Tus cambios" is the title INSIDE its card; the card (not the list) carries the surface, margins and radius, the list inside is transparent.
+   The library accordion's caption sits closer to the text box (4px of top padding). */
 @media (min-width: 900px) {
   .rr-cm-card { margin: 0 16px; border-radius: 16px; background: rgb(var(--surface)); }
   .rr-cm-card .rr-cm-list { margin: 0; background: transparent; border-radius: 0; }
@@ -831,20 +824,19 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-panel .rr-acc-head { padding-top: 4px; }
 }
 
-/* CHANGED (v3.100): desktop: 32px between the library accordion and the "Tus cambios" card. v4.0's margin-bottom on the card did nothing: a last child's bottom margin collapses
-   into its parent's (the wrapper's mb-4), so it stayed 16px. Padding on the wrapper does not collapse. */
+/* desktop: 32px between the library accordion and the "Tus cambios" card. Padding on the wrapper, because a last child's bottom margin
+   collapses into its parent's (the wrapper's mb-4). */
 @media (min-width: 900px) { .rr-acc-wrap { padding-bottom: 16px; } }
 
-/* NEW (v3.101): desktop (hover-capable): the zoom icon on the character photos shows only while the photo is hovered (or the icon has keyboard focus). Opacity only, so it stays
+/* desktop (hover-capable): the zoom icon on the character photos shows only while the photo is hovered (or the icon has keyboard focus). Opacity only, so it stays
    clickable / focusable and nothing moves. Phones and touch screens always show it. */
 @media (min-width: 900px) and (hover: hover) {
   .rr-char .rr-zoom { opacity: 0; transition: opacity .15s; }
   .rr-char:hover .rr-zoom, .rr-char .rr-zoom:focus-visible { opacity: 1; }
 }
 
-/* NEW (v3.103): desktop "Pedir cambios" accordion restyled: no card and no hairlines, rows sit directly on the panel and line up with the text box's edges;
-   label (bold) + "· value" (muted) on the left, chevron on the right. On hover-capable screens the chevron only shows while the row is hovered (or has keyboard
-   focus): opacity only, so nothing moves. Touch screens >= 900px always show it. Phones don't use this panel. Doubled selectors: tailwind.css loads later. */
+/* Desktop "Pedir cambios" accordion: no card and no hairlines, rows sit directly on the panel and line up with the text box's edges;
+   label (bold) + "· value" (muted). Doubled selectors: tailwind.css loads later. */
 @media (min-width: 900px) {
   .rr-acc-card.rr-acc-card { background: transparent; border-radius: 0; }
   .rr-acc-card .rr-acc-row + .rr-acc-row::before { display: none; }
@@ -857,7 +849,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-acc-btn:hover .rr-acc-chev, .rr-acc-btn:focus-visible .rr-acc-chev { opacity: 1; }
 }
 
-/* NEW (v3.104): Figma-style accordion (desktop). The open section is one tinted surface (header + library) and its header is sticky: it stays pinned to the top of
+/* Figma-style accordion (desktop). The open section is one tinted surface (header + library) and its header is sticky: it stays pinned to the top of
    the panel's scroll area while the library scrolls, so it can always be collapsed. Rows extend 8px past the text edges (negative margin + same padding) so the tint
    has room around the text and nothing shifts when a row opens. The card must not clip (overflow: visible), or the header would stick to the card instead of the scroll area.
    The chevron of the open header stays visible (hover-only is for closed rows). */
@@ -865,17 +857,17 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-acc-card.rr-acc-card { overflow: visible; }
   .rr-acc-row.rr-acc-row { margin: 0 -8px; padding: 0 8px; border-radius: 14px; }
   .rr-acc-row.rr-acc-open { background: rgb(var(--surface)); padding-bottom: 8px; }
-  .rr-acc-row.rr-acc-open > .rr-acc-btn { position: sticky; top: 0; z-index: 3; background: rgb(var(--surface)); border-radius: 14px 14px 0 0; }   /* CHANGED (v3.133): no hairline under the open header */
+  .rr-acc-row.rr-acc-open > .rr-acc-btn { position: sticky; top: 0; z-index: 3; background: rgb(var(--surface)); border-radius: 14px 14px 0 0; }   /* no hairline under the open header */
   .rr-acc-btn[aria-expanded="true"] .rr-acc-chev { opacity: 1; }
 }
 
-/* NEW (v3.105): desktop: hovering a closed section's header paints it with the same surface as an expanded section (--surface, same radius). Closed rows are only their
+/* desktop: hovering a closed section's header paints it with the same surface as an expanded section (--surface, same radius). Closed rows are only their
    header, so hovering the row = hovering the header. The "· value" stays in the header while the section is open (see changes.js). */
 @media (min-width: 900px) and (hover: hover) {
-  .rr-acc-row.rr-acc-row:not(.rr-acc-open):hover { background: rgb(var(--foreground) / .05); }   /* CHANGED (v3.116): swapped with the changes' hover tone (was --surface) */
+  .rr-acc-row.rr-acc-row:not(.rr-acc-open):hover { background: rgb(var(--foreground) / .05); }   /* hover tone of a closed header */
 }
 
-/* NEW (v3.106): desktop "Tus cambios" reads as a history, not a card: no surface behind it (title + entries sit directly on the panel, aligned with the text box edges;
+/* desktop "Tus cambios" reads as a history, not a card: no surface behind it (title + entries sit directly on the panel, aligned with the text box edges;
    hairlines between entries stay). The text of a change is --foreground at 70% (~9:1 on the panel background, well above the 4.5:1 AA minimum) in 14px: clearly readable,
    but one step quieter than the headings and the library, so the history does not compete with them. Tags, times and "hace X" keep their own colours. */
 @media (min-width: 900px) {
@@ -886,19 +878,17 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm .rr-cm-body:not(.text-muted), .rr-cm .wrap-any:not(.text-muted) { color: rgb(var(--foreground) / .7); font-size: 14px; }
 }
 
-/* NEW (v3.107): desktop.
+/* Desktop.
    - A hairline separates "Tus cambios" from the library accordion above it (top border of its card; the 32px gap above stays).
-   - An open library gets 14px of air between its header and its content (was 4px).
-   - Each change: the "hace X min" time now leads (top row, left) and the "⋮" menu sits on that same row at the right; tags + time chip / the written text come
-     on the row below, then the replies. Same grid as v3.92, only the rows moved: row 1 = time + menu, row 2 = tags (or the text when there are no tags),
-     row 3 = text. Replies keep their own layout (text left, time + menu stacked). */
+   - An open library gets 14px of air between its header and its content.
+   - Change rows: see the next block. */
 @media (min-width: 900px) {
   .rr-cm-card.rr-cm-card { border-top: 0; border-radius: 0; position: relative; }
   .rr-cm-card .rr-cm-title { padding-top: 16px; }
   .rr-acc-open > .drawer-in.drawer-in { padding-top: 14px; }
 
-  /* CHANGED (v3.122): the time moves down to the first content row, flush right, with the "⋮" button to its LEFT:
-     row 1 = tags (or the text when there are no tags) + "⋮" + time; row 2 = the text under the tags. Same on Diseño (text only). */
+  /* Each change: row 1 = tags (or the text when there are no tags) + "⋮" + time (flush right, the "⋮" to its LEFT); row 2 = the text under the tags.
+     Same on Diseño (text only). */
   .rr-cm.rr-cm { row-gap: 6px; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 4px; }
   .rr-cm.rr-cm > .rr-cm-row > :first-child { grid-column: 1; grid-row: 1; }
   .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots { grid-column: 2; grid-row: 1; align-self: start; margin: -3px 0 0 !important; }
@@ -909,13 +899,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm.rr-cm > .rr-cm-body { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
 }
 
-/* NEW (v3.108): desktop.
-   1. Pinned accordion header: the open row's own surface kept filling the corners behind the pinned header (its rounded corners had scrolled away), so it looked square.
-      Now the header is square and two small "inverted corner" masks painted in the panel colour sit on its top corners (at the row's edges, 8px outside the button),
-      so the pinned header is rounded exactly like the open row at rest (where the mask is invisible: same colour as the panel).
-   2. Music / voice rows: no fill at rest (row and play button); the tint only shows on hover and on the selected row (same tones as before).
-   3. The divider above "Tus cambios" runs edge to edge of the scroll area: a pseudo-element wider than the card, clipped at the scroll area edges by overflow-x hidden (the
-      scrollbar's space is already outside the content). */
+/* Desktop.
+   1. Pinned accordion header: the open row's own surface would fill the corners behind the pinned header (its rounded corners scrolled away),
+   so it looked square. So the header is square and two small "inverted corner" masks painted in the panel colour sit on its top corners
+   (at the row's edges, 8px outside the button): the pinned header is rounded exactly like the open row at rest (where the mask is invisible).
+   2. Music / voice rows: no fill at rest (row and play button); the tint only shows on hover and on the selected row.
+   3. The divider above "Tus cambios" runs edge to edge of the scroll area: a pseudo-element wider than the card, clipped at the scroll area edges by
+   overflow-x hidden (the scrollbar's space is already outside the content). */
 @media (min-width: 900px) {
   .rr-acc-row.rr-acc-open > .rr-acc-btn { border-radius: 0; }
   .rr-acc-row.rr-acc-open > .rr-acc-btn::before, .rr-acc-row.rr-acc-open > .rr-acc-btn::after { content: ''; position: absolute; top: 0; width: 14px; height: 14px; pointer-events: none; }
@@ -931,10 +921,10 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm-card.rr-cm-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: rgb(var(--foreground) / .12); pointer-events: none; }
 }
 
-/* NEW (v3.109): desktop only.
-   - No hairlines between individual changes; each one is told apart by its own breathing room (12px above and below, 24px between two) instead.
-   - Music / voice rows: the play / pause circle has a default tone (foreground 8%), one step up on row hover (12%) and on the selected row (16%). The row itself
-     stays unfilled (v3.108). */
+/* Desktop only.
+   - No hairlines between individual changes; each one is told apart by its own breathing room (12px above and below, 24px between two).
+   - Music / voice rows: the play / pause circle has a default tone (foreground 8%), one step up on row hover (12%) and on the selected row (16%).
+   The row itself stays unfilled. */
 @media (min-width: 900px) {
   .rr-cm-card .rr-cm-list .rr-cm + .rr-cm::before { display: none; }
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm { padding-top: 12px; padding-bottom: 12px; }
@@ -944,16 +934,16 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   @media (hover: hover) { .rr-audio-row.rr-audio-row:not(.rr-sel-border):hover .rr-audio-play { background: rgb(var(--foreground) / .12); } }
 }
 
-/* NEW (v3.110): desktop.
-   1. Quoted comment in the "Respondiendo" dialog: .rr-panel-box .bg-background is transparent (v3.64), which also removed the quote's box that the phone shows.
-      .rr-quote brings back the same box (--background fill, rounded, muted text). Only inside the panel card, so the phone is untouched.
-   2. Each change and each reply has a subtle hover surface (foreground 5%), extended 8px past the text (negative margin + padding, so nothing moves). While a reply is
-      hovered the parent change does not highlight, and the parent's "⋮" stays hidden: each "⋮" only shows for the item under the cursor.
-   3. The "⋮" buttons are round (28px circles; they were 32x24 pills).
-   4. Panel scroll area: it now runs 16px past the card's right edge (the panel wrapper's padding) up to the viewport edge, so the divider above "Tus cambios" reaches the
-      viewport's right edge and the card's left edge. The scrollbar keeps the distance it had: its track is 16px wider, with the extra 16px as transparent right border of the
-      thumb. The card stops clipping with overflow (the scroll area rounds its own bottom-left corner instead). Content width is unchanged (extra 16px margin = extra
-      16px of scrollbar). Firefox's thin scrollbar sits at the viewport edge (no inset possible there). */
+/* Desktop.
+   1. Quoted comment in the "Respondiendo" dialog: .rr-panel-box .bg-background is transparent, which also removes the quote's box that the phone shows.
+   .rr-quote brings back the same box (--background fill, rounded, muted text). Only inside the panel card, so the phone is untouched.
+   2. Each change and each reply has a subtle hover surface, extended 8px past the text (negative margin + padding, so nothing moves). While a reply is
+   hovered the parent change does not highlight, and the parent's "⋮" stays hidden: each "⋮" only shows for the item under the cursor.
+   3. The "⋮" buttons are round (28px circles).
+   4. Panel scroll area: it runs 16px past the card's right edge (the panel wrapper's padding) up to the viewport edge, so the divider above "Tus cambios"
+   reaches the viewport's right edge and the card's left edge. The scrollbar keeps its distance: its track is 16px wider, with the extra 16px as
+   transparent right border of the thumb. The card doesn't clip with overflow (the scroll area rounds its own bottom-left corner instead). Content width
+   is unchanged (extra 16px margin = extra 16px of scrollbar). Firefox's thin scrollbar sits at the viewport edge (no inset possible there). */
 .rr-panel-box .rr-quote.rr-quote { background-color: rgb(var(--background)); }
 @media (min-width: 900px) {
   .rr-cm-card .rr-cm-list.rr-cm-list { gap: 2px; }
@@ -963,8 +953,8 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm.rr-cm > .rr-cm-row > .rr-cm-dots > button { width: 28px; height: 28px; }
 }
 @media (min-width: 900px) and (hover: hover) {
-  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: rgb(var(--surface)); }   /* CHANGED (v3.118): back to the v3.116 surface; the parent keeps it while a reply is hovered */   /* CHANGED (v3.116): tone swapped with the library's hover (was foreground 5%); the parent keeps it while a reply is hovered */
-  .rr-cm .rr-reply:hover { box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); }   /* NEW (v3.116): the reply lifts one step above its parent's surface and gets a hairline ring */
+  .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: rgb(var(--surface)); }   /* the parent keeps this surface while a reply is hovered */
+  .rr-cm .rr-reply:hover { box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); }   /* the reply lifts one step above its parent's surface and gets a hairline ring */
   .rr-cm .rr-reply .rr-cm-dots:not(.is-open) { opacity: 0; }
   .rr-cm .rr-reply:hover .rr-cm-dots, .rr-cm .rr-reply:focus-within .rr-cm-dots { opacity: 1; }
   .rr-cm:has(.rr-reply:hover) > .rr-cm-row > .rr-cm-dots:not(.is-open) { opacity: 0; }
@@ -976,15 +966,15 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-panel-box > .rr-panel > .overflow-y-auto::-webkit-scrollbar-thumb { border-width: 3px 19px 3px 3px; }
 }
 
-/* NEW (v3.111): desktop accordion: the chevron leads the label and is ALWAYS visible (replaces the hover-only chevron of v3.103): light, small, muted at 55%,
+/* Desktop accordion: the chevron leads the label and is ALWAYS visible: light, small, muted at 55%,
    a touch stronger (85%) while the row is hovered or open. Fixed 12px box so labels line up whether the chevron points right or down. */
 @media (min-width: 900px) {
   .rr-acc-btn .rr-acc-chev.rr-acc-chev { opacity: .55; width: 12px; text-align: center; transition: opacity .15s; }
   .rr-acc-btn:hover .rr-acc-chev.rr-acc-chev, .rr-acc-btn[aria-expanded="true"] .rr-acc-chev.rr-acc-chev, .rr-acc-btn:focus-visible .rr-acc-chev.rr-acc-chev { opacity: .85; }
 }
 
-/* NEW (v3.112): GitHub-style diff of an edited script (desktop): green added lines, red removed lines, stronger tint on the changed words */
-.rr-diff { font-size: 15px; line-height: 1.6; border-radius: 10px; overflow: hidden; }   /* CHANGED (v3.113): no border */
+/* GitHub-style diff of an edited script (desktop): green added lines, red removed lines, stronger tint on the changed words */
+.rr-diff { font-size: 15px; line-height: 1.6; border-radius: 10px; overflow: hidden; }   /* no border */
 .rr-diff-sum { padding: 6px 10px; font-size: 12px; color: rgb(var(--muted)); background: rgb(var(--surface-2)); }
 .rr-diff-add-t { color: rgb(74 222 128); font-weight: 600; }
 .rr-diff-del-t { color: rgb(var(--danger)); font-weight: 600; }
@@ -998,41 +988,40 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-diff-add { background: rgb(74 222 128 / .35); color: inherit; border-radius: 3px; }
 .rr-diff-del { background: rgb(var(--danger) / .35); color: inherit; border-radius: 3px; text-decoration: line-through; text-decoration-thickness: 1px; }
 
-/* NEW (v3.115): desktop script text: 15px, 80% foreground (about 11:1 on the dark surface; muted was dimmer and 14px); diff text matches */
+/* desktop script text: 15px, 80% foreground (about 11:1 on the dark surface); diff text matches */
 .rr-script-text { font-size: 15px; color: rgb(var(--foreground) / .8); }
-/* NEW (v3.115): the script editor slides in from the right */
+/* the script editor slides in from the right */
 .rr-edit-in { animation: rr-from-right 260ms cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .rr-edit-in { animation: none; } }
 
-/* NEW (v3.116): the editor slides back out to the right (reverse of rr-edit-in) when it is cancelled or sent */
+/* the editor slides back out to the right (reverse of rr-edit-in) when it is cancelled or sent */
 @keyframes rr-to-right { from { transform: translateX(0); } to { transform: translateX(100%); } }
 .rr-edit-out { animation: rr-to-right 240ms cubic-bezier(.4,0,.8,.2) forwards; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .rr-edit-out { animation: none; } }
 
-/* NEW (v3.117): desktop "Tus cambios": the divider above it lines up with the content edges (was 24px wider each side); 24px between divider and title,
+/* Desktop "Tus cambios": the divider above it lines up with the content edges; 24px between divider and title,
    12px more between the title and the first change. Hover on a change or a reply only draws a hairline ring (no fill); while a reply is hovered only the reply has it. */
 @media (min-width: 900px) {
   .rr-cm-card .rr-cm-title.rr-cm-title { padding-top: 24px; padding-bottom: 12px; }
 }
 
-/* NEW (v3.118): a hovered reply only changes its border (no fill; the parent's surface stays). Balanced spacing around the "Tus cambios" divider:
-   the library used to sit ~32px above it (16 margin + 16 padding) against 24px below. */
+/* A hovered reply only changes its border (no fill; the parent's surface stays). Balanced spacing around the "Tus cambios" divider. */
 @media (min-width: 900px) {
   .rr-acc-wrap.rr-acc-wrap { margin-bottom: 0; padding-bottom: 8px; }
 }
 
-/* NEW (v3.119): the reel's current item in an accordion header while it is being replaced (tailwind.css has no line-through class) */
+/* the reel's current item in an accordion header while it is being replaced (tailwind.css has no line-through class) */
 .rr-acc-from { text-decoration: line-through; }
 
-/* NEW (v3.120): "Tus cambios · n" uses the same spacing as "Personaje · name" in the accordion (8px each side of the dot); the strike keeps the default thickness */
+/* "Tus cambios · n" uses the same spacing as "Personaje · name" in the accordion (8px each side of the dot); the strike keeps the default thickness */
 .rr-cm-title { display: flex; align-items: baseline; gap: 8px; }
 .rr-cm-count { display: inline-flex; align-items: baseline; gap: 8px; }
 .rr-acc-from { text-decoration-thickness: auto; }
 
-/* NEW (v3.123): desktop: heading above Mes' filtered list ("Por aprobar este mes") */
+/* desktop: heading above Mes' filtered list ("Por aprobar este mes") */
 .rr-list-title { margin: 4px 4px 0; font-size: 13px; font-weight: 500; color: rgb(var(--muted)); }
 
-/* NEW (v3.124): desktop. Side pill ("N por aprobar"): as wide as its content, aligned left; without a decision to jump to it is plain muted text, no fill.
+/* desktop. Side pill ("N por aprobar"): as wide as its content, aligned left; without a decision to jump to it is plain muted text, no fill.
    Arrow badge: the count sits inside the red dot (phone keeps the plain 8px dot: font-size 0). */
 .rr-arrow-dot.rr-arrow-dot { font-size: 0; }
 @media (min-width: 900px) {
@@ -1042,7 +1031,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
     font-size: 10px; font-weight: 600; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px rgb(var(--background)); }
 }
 
-/* CHANGED (v3.125): desktop side pill as a quiet secondary button: hairline border, no fill at rest (soft fill on hover), 28px tall, number emphasised. */
+/* desktop side pill as a quiet secondary button: hairline border, no fill at rest (soft fill on hover), 28px tall, number emphasised. */
 @media (min-width: 900px) {
   .rr-side-head > .rr-side-pill:not(.is-plain) { background: transparent; box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); min-height: 28px; height: 28px; padding: 0 12px; gap: 5px; }
   .rr-side-head > .rr-side-pill:not(.is-plain):hover { background: rgb(var(--foreground) / .06); }
@@ -1050,13 +1039,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-pill-rest { color: rgb(var(--muted)); }
 }
 
-/* NEW (v3.127): desktop side column: the Semana / Mes switch fills the row's width (shares it with "Hoy" in Mes when that shows), each half centred and equal. */
+/* desktop side column: the Semana / Mes switch fills the row's width (shares it with "Hoy" in Mes when that shows), each half centred and equal. */
 @media (min-width: 900px) {
   .rr-side-head .rr-toggle { flex: 1 1 0; min-width: 0; }
   .rr-side-head .rr-toggle > button { flex: 1 1 0; text-align: center; }
 }
 
-/* NEW (v3.128): desktop hover states with a short transition (.15s, same as the rest of the panel).
+/* desktop hover states with a short transition (.15s, same as the rest of the panel).
    Semana / Mes switch: the unselected half brightens its text and gets a soft fill. Day lists: the row fill fades in / out.
    Month calendar: the thumbnail gets a hairline ring and the date brightens (the selected day keeps its own ring). */
 @media (min-width: 900px) {
@@ -1071,11 +1060,11 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-mcell:hover .rr-date.text-muted { color: rgb(var(--foreground)); }
 }
 
-/* NEW (v3.130): desktop "Pedir cambios" panel, three hierarchy fixes.
+/* Desktop "Pedir cambios" panel hierarchy.
    1. Each change is its own card: same --surface fill and 16px corners as the "Escribe tu comentario" box, so changes read as "things you wrote" and the
-      accordion options stay flat. Hover = hairline ring (a fill would be invisible on the card); 8px between cards.
+   accordion options stay flat. Hover = hairline ring (a fill would be invisible on the card); 8px between cards.
    2. "O cambia algo específico" and "Tus cambios" share one section-title style (12px, uppercase, wide tracking, muted) so neither can be mistaken for an option.
-   3. More air between sections than inside them: 24px under the library + 24px above the title, with the hairline in between (48px total, was ~32px). */
+   3. More air between sections than inside them: 24px under the library + 24px above the title, with the hairline in between (48px total). */
 @media (min-width: 900px) {
   .rr-cm-card .rr-cm-list.rr-cm-list { gap: 8px; }
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm { margin: 0; padding: 12px 14px; border-radius: 16px; background: rgb(var(--surface)); }
@@ -1093,9 +1082,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-acc-wrap.rr-acc-wrap { padding-bottom: 24px; }
 }
 
-/* CHANGED (v3.131): desktop section titles in sentence case: 13px, medium weight, the same muted grey as the date under the reel title; the "· n" is one step dimmer.
+/* Desktop section titles in sentence case: 13px, medium weight, the same muted grey as the date under the reel title; the "· n" is one step dimmer.
    No hairline above "Tus cambios" (the space and the cards do that job); a hovered change card has no ring (only a hovered reply keeps its own);
-   tags and text inside a change sit closer (row gap 6px -> 2px). */
+   tags and text inside a change sit closer (row gap 2px). */
 @media (min-width: 900px) {
   .rr-panel .rr-acc-head.rr-acc-head, .rr-cm-card .rr-cm-title.rr-cm-title {
     font-size: 13px; font-weight: 500; text-transform: none; letter-spacing: 0; color: rgb(var(--muted)); }
@@ -1105,9 +1094,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm.rr-cm { row-gap: 2px; }
 }
 
-/* CHANGED (v3.132): desktop "Pedir cambios" hierarchy.
+/* Desktop "Pedir cambios" hierarchy.
    - "Tus cambios": white, semibold, 16px (above the accordion options, below the 22px panel title); "O cambia algo específico" keeps the quiet 13px grey.
-   - The text box reads as an input: hairline border one step lighter than its fill (was transparent until focus; focus keeps the stronger ring).
+   - The text box reads as an input: hairline border one step lighter than its fill (focus keeps the stronger ring).
    - Change cards are lighter than the box: halfway between --surface and --background, so the box is the heaviest thing in the panel. */
 @media (min-width: 900px) {
   .rr-cm-card .rr-cm-title.rr-cm-title { font-size: 16px; font-weight: 600; color: rgb(var(--foreground)); }
@@ -1118,13 +1107,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm:hover { background: color-mix(in srgb, rgb(var(--surface)) 50%, rgb(var(--background))); }
 }
 
-/* CHANGED (v3.137): v3.136 reverted (chevron leads the label again, always visible: .55 at rest, .85 on hover / open). The row hover now fades (.15s) instead of switching at once. */
+/* The chevron leads the label, always visible (.55 at rest, .85 on hover / open). The row hover fades (.15s). */
 @media (min-width: 900px) {
   .rr-acc-row.rr-acc-row { transition: background-color .15s; }
   .rr-acc-btn .rr-acc-chev.rr-acc-chev { transition: opacity .15s; }
 }
 
-/* NEW (v3.138): PINS (points marked on a design; js/pins.js). Look from drafts/pines-en-diseno.png.
+/* PINS (points marked on a design or a reel frame; js/pins.js). Look from drafts/pines-en-diseno.png.
    Geometry: .rr-pin is a 0×0 anchor placed exactly AT the marked point (the stored point is the TIP, not the centre).
    .rr-pin-drop is a 28px square with one sharp corner (bottom-left), turned -45° so that corner points straight down: after the turn
    the corner sits 14·√2 = 19.8px below the square's centre, so the square's centre is put 19.8px above the anchor and the tip lands
@@ -1151,7 +1140,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-cm.is-pin-dim { opacity: .55; }
 .rr-cm.rr-cm.is-pin-on { box-shadow: inset 0 0 0 1px rgb(var(--current) / .6); }
 .rr-cm { transition: opacity .15s; }
-/* Desktop panel cards have a long chain of hover rules (v3.118–v3.132); same chain + the state, placed later, so the ring shows while hovered */
+/* Desktop panel cards have a long chain of hover rules; same chain + the state, placed later, so the ring shows while hovered */
 @media (min-width: 900px) {
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm { transition: background-color .15s, opacity .15s; }
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm.is-pin-on,
@@ -1163,5 +1152,5 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .rr-pin-drop, .rr-cm { transition: none; } }
 
-/* NEW (v3.139): pins on a reel (desktop Semana). The hint sits inside the narrow reel frame, so it may use almost all of its width. */
+/* pins on a reel (desktop Semana). The hint sits inside the narrow reel frame, so it may use almost all of its width. */
 .rr-pin-hint.rr-pin-hint-reel { max-width: calc(100% - 24px); bottom: 12px; }

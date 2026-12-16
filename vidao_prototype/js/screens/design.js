@@ -1,5 +1,5 @@
 /* =====================================================================
-   NEW (v2.0): "DISEÑO" SECTION
+   "DISEÑO" SECTION
    A library of the client's design assets (posters, banners, business cards...) and a "Por aprobar" tab
    where new designs are reviewed. The review reuses the reels patterns on purpose (same bottom bar states,
    same "Pedir cambios" look), without video: a design is a still image.
@@ -7,7 +7,7 @@
    - RR.DesignScreen   the section itself: header, tabs, chips, grid
    - DesignDetail      tap a design in the library: big image (tap to zoom, swipe to the next one) + details
    - DesignReview      tap a design in "Por aprobar": Aprobar / Pedir cambios / Rehacer, like a reel
-   - DesignChanges     "Pedir cambios" for a design: plain written comments (no element chips, no time)
+   - DesignChanges     "Pedir cambios" for a design: written comments, optionally with a pin (no element chips, no time)
    ===================================================================== */
 (function () {
   const { useState, useRef, useEffect } = React;
@@ -16,11 +16,11 @@
   const tabLabel = (id) => (RR.DESIGN_TABS.find((t) => t.id === id) || {}).label;
   const chipLabel = (tab, id) => ((RR.DESIGN_CHIPS[tab] || []).find((c) => c.id === id) || {}).label;
   const metaLine = (d) => [d.format, d.size, chipLabel(d.tab, d.cat)].filter(Boolean).join(' · ');
-  // CHANGED (v2.2): "Aprobado hace 2 h" / "Aprobado ayer" / "Aprobado el 7 de noviembre" (was "Actualizado hace N días")
+  // "Aprobado hace 2 h" / "Aprobado ayer" / "Aprobado el 7 de noviembre"
   const approvedText = (d) => (d.approvedAt ? `Aprobado ${RR.dateStamp(d.approvedAt)}` : 'Aprobado recientemente');
 
   /* Library of one tab: designs approved in "Por aprobar" first (newest), then the rest from RR.DESIGNS */
-  // CHANGED (v2.2): each design carries approvedAt (a time), for the "Aprobado …" line
+  // each design carries approvedAt (a time), for the "Aprobado …" line
   RR.designLibrary = (state, tab) => [
     ...RR.DESIGN_REVIEW.filter((d) => d.tab === tab && state.designs[d.id] && state.designs[d.id].approved)
       .map((d) => ({ ...d, approvedAt: state.designs[d.id].approvedAt })).sort((a, b) => (b.approvedAt || 0) - (a.approvedAt || 0)),
@@ -28,16 +28,15 @@
   ];
 
   /* ---------- Swipe + zoom image (shared by the detail screen and the review) ----------
-     CHANGED (v2.1): real zoom instead of a 2.5× scrolling copy of the image.
      - Not zoomed: left / right swipe = next / previous design (the image follows the finger).
      - Tap, or the round button: zoom to 2.5× on that spot / zoom back out. The button shows "+" or "−" so zooming out
-       is never hidden behind a gesture.
+     is never hidden behind a gesture.
      - Pinch with two fingers: zoom anywhere between 1× and 4× around the fingers; letting go near 1× snaps back.
      - Zoomed: one finger drags the image around (it can't be dragged past its own edges).
      The parent only knows "zoomed or not" (for the phone's Back key: it zooms out first). */
   const Z_TAP = 2.5, Z_MAX = 4;
   const NO_ZOOM = { s: 1, x: 0, y: 0 };
-  /* NEW (v3.138): onPick(clientX, clientY) = desktop pin mode (Diseño › Por aprobar while the panel accepts changes): a click without
+  /* onPick(clientX, clientY) = desktop pin mode (Diseño › Por aprobar while the panel accepts changes): a click without
      dragging calls it instead of zooming (zoom stays on the +/− button); zoomed in, dragging still moves the image. The <img> carries
      data-rr-media so the pin layer (js/pins.js) can find it. */
   function SwipeImage({ src, alt, onPrev, onNext, zoomed, setZoomed, onPick = null }) {
@@ -62,7 +61,7 @@
     const zoomAt = (p, s) => { const c = rel(p); setView({ s, x: c.x - ((c.x - view.x) / view.s) * s, y: c.y - ((c.y - view.y) / view.s) * s }); };
 
     const onDown = (e) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;   // NEW (v3.138): a right / middle click never zooms or marks a point
+      if (e.pointerType === 'mouse' && e.button !== 0) return;   // a right / middle click never zooms or marks a point
       e.currentTarget.setPointerCapture(e.pointerId);
       const pts = g.current.pts;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -110,7 +109,7 @@
       g.current.start = null; setLive(false);
       if (drag && drag.dx < -60 && onNext) onNext();
       else if (drag && drag.dx > 60 && onPrev) onPrev();
-      else if (!st.moved && onPick) onPick(e.clientX, e.clientY);   // NEW (v3.138): any click length (a mouse click can be slow)
+      else if (!st.moved && onPick) onPick(e.clientX, e.clientY);   // any click length (a mouse click can be slow)
       else if (!st.moved && Date.now() - st.t < 400) {
         if (view.s > 1) setView(NO_ZOOM); else zoomAt({ x: e.clientX, y: e.clientY }, Z_TAP);
       }
@@ -125,14 +124,14 @@
 
     const tx = view.x + (drag ? drag.dx : 0);
     return html`<div class="absolute inset-0 overflow-hidden">
-      ${/* CHANGED (v3.138): pin mode: crosshair on the design itself, plain arrow on the empty bands (a click there does nothing) */''}
+      ${/* pin mode: crosshair on the design itself, plain arrow on the empty bands (a click there does nothing) */''}
       <div ref=${boxRef} class="absolute inset-0 flex items-center justify-center p-4" style=${{ touchAction: 'none', cursor: view.s > 1 ? 'grab' : onPick ? 'default' : 'zoom-in' }}
         onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onCancel}>
         <img src=${RR.src(src)} alt=${alt} draggable="false" data-rr-media=""
           style=${{ transform: `translate(${tx}px, ${view.y}px) scale(${view.s})`, transition: live ? 'none' : 'transform 220ms ease-out', cursor: onPick ? 'crosshair' : undefined }}
           class="max-h-full max-w-full select-none rounded-lg object-contain" />
       </div>
-      ${/* CHANGED (v2.1): a real button (was a decorative icon), "+" to zoom in and "−" to zoom out. Dark fill with a
+      ${/* A real button, "+" to zoom in and "−" to zoom out. Dark fill with a
            thin light outline and a shadow, so it stays visible over white and black designs alike. */''}
       <button type="button" onClick=${onButton} aria-label=${view.s > 1 ? 'Alejar' : 'Acercar'}
         class="rr-zoom-btn absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-white">
@@ -151,7 +150,7 @@
   }
 
   /* Top bar of the full-screen views: back arrow, name, "2 de 9" */
-  // CHANGED (v3.13): optional `action` (e.g. the download button) on the right
+  // Optional `action` (e.g. the download button) on the right
   function TopBar({ title, index, total, onBack, action = null }) {
     return html`<div class="flex shrink-0 items-center gap-1 px-2 py-1">
       <${IconButton} icon="arrow-left" label="Volver" onClick=${onBack} />
@@ -169,7 +168,7 @@
     const slide = useSlide(index);
     const d = items[index];
     const go = (i) => { setZoomed(false); setIndex(i); };
-    // NEW (v3.5): desktop page: left / right arrow keys move between designs too
+    // desktop page: left / right arrow keys move between designs too
     useEffect(() => {
       if (!page) return undefined;
       const h = (e) => {
@@ -180,7 +179,7 @@
       window.addEventListener('keydown', h);
       return () => window.removeEventListener('keydown', h);
     }, [index]);
-    /* NEW (v3.4): desktop: a dedicated page (not a modal) that covers the tabs, chips and the other designs: back arrow + the name
+    /* Desktop: a dedicated page (not a modal) that covers the tabs, chips and the other designs: back arrow + the name
        as a real title, its details under it, the actions on the right, the design on a dark card. No "2 de 9" counter. */
     if (page) return html`<div class="absolute inset-0 z-30 flex flex-col bg-background slide-up">
       <div class="flex shrink-0 items-center gap-3 px-6 pb-4 pt-5">
@@ -199,7 +198,7 @@
           <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed}
             onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < items.length - 1 ? () => go(index + 1) : null} />
         </div>
-        ${/* NEW (v3.5): previous / next arrows (hidden at the ends) */''}
+        ${/* previous / next arrows (hidden at the ends) */''}
         ${index > 0 && html`<button type="button" onClick=${() => go(index - 1)} aria-label="Diseño anterior"
           class="rr-zoom-btn absolute left-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white"><${Icon} name="chevron-left" class="text-[16px]" /></button>`}
         ${index < items.length - 1 && html`<button type="button" onClick=${() => go(index + 1)} aria-label="Diseño siguiente"
@@ -232,9 +231,9 @@
   function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason, onDownload, desk = false }) {
     const n = d.comments.length;
     const wrap = (children) => html`<div class=${desk ? 'rr-dreview-actions' : 'rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
-    // CHANGED (v3.8): desktop: only "Aprobar diseño" + trash sit under the picture; the other states are shown in the side panel (see DesignReview)
+    // desktop: only "Aprobar diseño" + trash sit under the picture; the other states are shown in the side panel (see DesignReview)
     if (desk) {
-      // CHANGED (v3.14): the download button moved to the stage's top-right corner (see DesignReview); no "regular" download icon exists in the free Font Awesome (it showed an exclamation mark)
+      // The download button sits in the stage's top-right corner (see DesignReview). No "regular" download icon exists in the free Font Awesome (it showed an exclamation mark): use the solid one.
       if (d.status === 'discarded' || d.status === 'approved' || n > 0) return null;
       return wrap(html`
         <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
@@ -292,10 +291,10 @@
     const [reasonSheet, setReasonSheet] = useState(false);
     const stateRef = useRef(state);
     stateRef.current = state;
-    RR.useBack(!inline, () => (zoomed ? setZoomed(false) : onClose()));   // CHANGED (v3.3): not when inline (nothing to close)
+    RR.useBack(!inline, () => (zoomed ? setZoomed(false) : onClose()));   // not when inline (nothing to close)
     const slide = useSlide(index);
     const d = RR.getDesign(state, list[index].id);
-    /* NEW (v3.138): pins (desktop). The point not sent yet lives here because the stage (where it is placed) and the panel (its
+    /* Pins (desktop). The point not sent yet lives here because the stage (where it is placed) and the panel (its
        "Punto N" chip) both need it. One per design, kept per design like the text draft (RR.designPinDrafts next to
        RR.designDrafts), so moving to another design and back keeps it. Placing it is NOT a decision: nothing in the store changes. */
     const [newPins, setNewPinsRaw] = useState(() => ({ ...RR.designPinDrafts }));
@@ -308,7 +307,7 @@
     // The panel accepts changes (DesignChanges is shown, see the panel below): only then a click marks a point
     const editable = d.status !== 'discarded' && !(d.status === 'approved' && d.comments.length === 0);
     const newPin = inline && editable ? newPins[d.id] || null : null;
-    // CHANGED (v3.139): + the numbers that exist, so deleting the highlighted change lets go of the highlight (fix of step 1)
+    // + the numbers that exist, so deleting the highlighted change lets go of the highlight
     const pinFocus = RR.usePinFocus(d.comments.filter((c) => c.pin).map((c) => c.pin.n));
     const [pinTick, setPinTick] = useState(0);   // +1 = put the cursor in the text box (a point was just placed)
     const stageRef = useRef(null);
@@ -339,13 +338,13 @@
     const sentPins = d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }));
     const layerPins = !inline || !editable ? [] : newPin ? [...sentPins, { key: 'new', n: newPin.n, x: newPin.x, y: newPin.y, state: 'new' }] : sentPins;
     const stripRef = useRef(null);
-    // NEW (v3.3): inline: keep the open design's thumbnail in view
+    // inline: keep the open design's thumbnail in view
     useEffect(() => {
       const el = inline && stripRef.current && stripRef.current.children[index];
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, [index]);
 
-    // CHANGED (v3.11): being on screen no longer clears the red dot (was "seen" after 1.5 s); it clears when the user decides
+    // Being on screen does not clear the red dot; it clears when the user decides
     useEffect(() => { setApproving(false); setReasonSheet(false); }, [d.id]);
 
     const go = (i) => { setZoomed(false); setIndex(i); };
@@ -377,9 +376,9 @@
         setApproving(false);
       }, 600);
     };
-    // NEW (v3.13): no real files in the prototype: it only confirms with a toast (same as the library's Descargar)
+    // no real files in the prototype: it only confirms with a toast (same as the library's Descargar)
     const download = () => showToast({ icon: 'download', text: 'Descargando', sub: `${d.name}.${d.format.toLowerCase()}` });
-    const share = () => showToast({ icon: 'link', text: 'Enlace copiado' });   // NEW (v3.81): same confirmation as the library's "Compartir"
+    const share = () => showToast({ icon: 'link', text: 'Enlace copiado' });   // same confirmation as the library's "Compartir"
     const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
 
     const dialogs = html`<${React.Fragment}>
@@ -401,15 +400,13 @@
         onClose=${() => setReasonSheet(false)}
         onSave=${(val) => { setReasonSheet(false); dispatch({ type: 'D_DISCARD', id: d.id, reason: val }); }} />`}
     <//>`;
-    /* NEW (v3.3): desktop "Por aprobar" is a page, not a modal. Same idea as the reels: a strip with every design on top (always
-       visible: the thumbnails share the width and shrink to fit; past 64px each they scroll sideways), the design on the dark stage,
-       the action buttons under it, and the comments in the resizable panel on the right. */
+    /* Desktop "Por aprobar" is a page, not a modal: a left column with a vertical list (thumbnail + name + status text), the design
+       on the dark stage to its right, and the comments in the resizable panel on the right. */
     if (inline) {
       const todo = list.filter((x) => RR.isPending(RR.getDesign(state, x.id).status)).length;
-      // CHANGED (v3.43): same layout as Reels › Semana: a left column with a vertical list (thumbnail + name + status text), the design on the dark stage to its right
       const STATUS_TXT = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Se rehará' };
       return html`<div class="rr-dsplit flex min-h-0 flex-1">
-        ${/* CHANGED (v3.59): with a single design the list column is not needed */''}
+        ${/* with a single design the list column is not needed */''}
         ${list.length > 1 && html`<${RR.SideCol} label="Diseños por aprobar">
           ${todo === 0 && html`<div class="rr-side-head"><span class="inline-flex h-8 shrink-0 items-center self-start whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span></div>`}
           <div ref=${stripRef} class="rr-day-list">
@@ -436,8 +433,8 @@
           </div>
         <//>`}
         <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-          ${/* CHANGED (v3.60): title + details above the stage, left-aligned, same type as the library detail page (22px title, 14px muted details) */''}
-          ${/* CHANGED (v3.79): "Aprobar diseño" + trash moved from under the picture to this header, right-aligned (fixed 72px high so the resize handles can match the stage's edges, see .rr-d-head) */''}
+          ${/* title + details above the stage, left-aligned, same type as the library detail page (22px title, 14px muted details) */''}
+          ${/* "Aprobar diseño" + trash in this header, right-aligned (fixed 72px high so the resize handles can match the stage's edges, see .rr-d-head) */''}
           <div class="rr-d-head flex shrink-0 items-center gap-4 px-6 pt-5">
             <div class="min-w-0 flex-1">
               <h1 class="truncate text-[22px] font-semibold leading-tight tracking-tight" title=${d.name}>${d.name}</h1>
@@ -447,7 +444,7 @@
               onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }} onDownload=${download} />
           </div>
           <div ref=${stageRef} style=${{ margin: '16px 8px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
-            ${/* CHANGED (v3.14): download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
+            ${/* download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
             <button type="button" onClick=${share} aria-label="Compartir" title="Compartir"
               class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
             <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
@@ -458,12 +455,12 @@
                   onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < list.length - 1 ? () => go(index + 1) : null} />
               </div>
             </div>
-            ${/* NEW (v3.138): the pins sit on the stage (not inside the clipped picture), so a point at the top edge still shows its whole drop */''}
+            ${/* the pins sit on the stage (not inside the clipped picture), so a point at the top edge still shows its whole drop */''}
             <${RR.PinLayer} pins=${layerPins} focusN=${pinFocus.on} getMedia=${stageMedia} clipRef=${clipRef} onPinClick=${pinFocus.jumpTo} />
             ${editable && !newPin && !zoomed && html`<span class="rr-pin-hint"><${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinHint}</span>`}
           </div>
         </div>
-        ${/* CHANGED (v3.6): same rules as the reels' panel; the status and its buttons live here (the bar under the picture is gone) */''}
+        ${/* same rules as the reels' panel; the status and its buttons live here */''}
         <${RR.PanelWrap}>${d.status === 'discarded'
           ? html`<${RR.RedoPanel} key=${d.id + (d.redoReason || '')} reason=${d.redoReason} editable=${true} noun="diseño"
               onUndo=${() => dispatch({ type: 'D_RESTORE', id: d.id })}
@@ -496,7 +493,7 @@
         onDiscard=${() => { setRedoReason(''); setConfirmRedo(true); }}
         onRestore=${() => dispatch({ type: 'D_RESTORE', id: d.id })}
         onOpenChanges=${() => {
-          /* NEW (v2.3): "Pedir cambios" (no changes yet) opens with the keyboard up, because the text box is the only
+          /* "Pedir cambios" (no changes yet) opens with the keyboard up, because the text box is the only
              thing to do there. "Ver cambios" (changes already sent) doesn't: the person came to read the list.
              primeKeyboard must run here, inside the tap (iPhone workaround, see js/ui.js). */
           const typeNow = d.comments.length === 0;
@@ -511,8 +508,8 @@
 
   /* ---------- "Pedir cambios" for a design ----------
      Same layout as the reels' version (image on top, "Tus cambios" list, composer docked at the bottom),
-     but a comment is only text: no element chips, no libraries, no time stamp. Comments are saved right away. */
-  /* CHANGED (v2.5): also used to answer a change ("Responder") and to edit an answer, like the reels' EditSheet.
+     but a comment is only text (plus an optional pin on desktop): no element chips, no libraries, no time stamp. Comments are saved right away. */
+  /* Also used to answer a change ("Responder") and to edit an answer, like the reels' EditSheet.
      mode: 'edit' | 'reply' | 'editReply'; quote = the change being answered (shown above the text box) */
   function EditCommentSheet({ text: start, mode = 'edit', quote, onSave, onClose }) {
     const [title, action, hint] = {
@@ -545,10 +542,10 @@
     <//>`;
   }
 
-  /* NEW (v3.3): what was typed but not sent, per design (the panel stays on screen while the person moves between designs) */
+  /* what was typed but not sent, per design (the panel stays on screen while the person moves between designs) */
   RR.designDrafts = {};
-  RR.designPinDrafts = {};   // NEW (v3.138): the point not sent yet, per design (see DesignReview)
-  /* CHANGED (v3.138): pins. pin = the point not sent yet (desktop panel), sent with the text; onClearPin removes it (chip ✕);
+  RR.designPinDrafts = {};   // the point not sent yet, per design (see DesignReview)
+  /* Pins. pin = the point not sent yet (desktop panel), sent with the text; onClearPin removes it (chip ✕);
      pinTick changes when a point was just placed (focus the text box); pinFocus = the highlight shared with the stage (the phone
      version keeps its own). Cards of changes with a pin show its number; hovering / clicking one highlights its pin. */
   function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false, headerAction = null, pin = null, onClearPin = null, pinFocus = null, pinTick = 0 }) {
@@ -558,23 +555,23 @@
     useEffect(() => () => { if (panel) RR.designDrafts[d.id] = textRef.current; }, []);
     const [menu, setMenu] = useState(null);       // { id, replyId?, top, left }: the change (or answer) whose "⋮" menu is open, and where
     const composerRef = useRef(null);
-    const [edit, setEdit] = useState(null);       // CHANGED (v2.5): { mode: 'edit' | 'reply' | 'editReply', c, r? }
+    const [edit, setEdit] = useState(null);       // { mode: 'edit' | 'reply' | 'editReply', c, r? }
     const [dialog, setDialog] = useState(null);
     const [flashId, setFlashId] = useState(null);
     const inputRef = useRef(null);
     const listRef = useRef(null);
-    const ownFocus = RR.usePinFocus(d.comments.filter((c) => c.pin).map((c) => c.pin.n));   // CHANGED (v3.139): see DesignReview
+    const ownFocus = RR.usePinFocus(d.comments.filter((c) => c.pin).map((c) => c.pin.n));   // see DesignReview
     const pf = pinFocus || ownFocus;
     const imgRef = useRef(null);
     const imgBoxRef = useRef(null);
-    // NEW (v3.138): a point was just placed on the design: the cursor goes to the text box (desktop: no keyboard to open)
+    // a point was just placed on the design: the cursor goes to the text box (desktop: no keyboard to open)
     useEffect(() => {
       if (!pinTick || !inputRef.current) return;
       const el = inputRef.current;
       el.focus({ preventScroll: true });
       try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* ignore */ }
     }, [pinTick]);
-    // NEW (v3.138): a pin was clicked on the design: bring its card into view and flash it
+    // a pin was clicked on the design: bring its card into view and flash it
     useEffect(() => {
       if (!pf.jump || !listRef.current) return;
       const el = listRef.current.querySelector(`[data-pin-n="${pf.jump.n}"]`);
@@ -583,7 +580,7 @@
       if (c) setFlashId(c.id);
     }, [pf.jump]);
     RR.useAutosize(inputRef, text, 72);   // max 3 rows, then it scrolls inside
-    // NEW (v2.3): opened from "Pedir cambios": put the cursor in the text box (the keyboard was opened during the tap)
+    // opened from "Pedir cambios": put the cursor in the text box (the keyboard was opened during the tap)
     useEffect(() => { if (typeNow && !panel) RR.takeKeyboard(inputRef.current); }, []);
     const tryClose = () => {
       if (!text.trim()) { onClose(); return; }
@@ -595,7 +592,7 @@
         ],
       });
     };
-    RR.useBack(!panel, tryClose);   // CHANGED (v3.3): not in the desktop panel
+    RR.useBack(!panel, tryClose);   // not in the desktop panel
     const prevCount = useRef(d.comments.length);
     useEffect(() => {
       // A new comment: scroll it into view and give it the same "pop" as in the reels
@@ -606,25 +603,25 @@
       }
       prevCount.current = d.comments.length;
     }, [d.comments.length]);
-    // CHANGED (v3.138): the point not sent yet (if any) goes with the text; the text is still required
+    // the point not sent yet (if any) goes with the text; the text is still required
     const send = () => {
       if (!text.trim()) return;
       dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: text.trim(), pin: pin || undefined });
       setText('');
       if (pin && onClearPin) onClearPin();
     };
-    /* NEW (v2.4): the "⋮" menu is placed with exact screen coordinates (position: fixed), like the reels' menu in
-       js/screens/changes.js. Before, it hung inside the scrolling list, so the list cut it off and the composer covered it.
+    /* The "⋮" menu is placed with exact screen coordinates (position: fixed), like the reels' menu in
+       js/screens/changes.js: inside the scrolling list, the list would cut it off and the composer would cover it.
        It opens below the button, or upwards when there's no room, and never covers the composer. */
     const openMenu = (e, c, reply) => {
       if (menu && menu.id === c.id && menu.replyId === (reply ? reply.id : undefined)) { setMenu(null); return; }
       const r = e.currentTarget.getBoundingClientRect();                 // the "⋮" button
       const area = listRef.current.getBoundingClientRect();              // top edge = bottom of the design
       const floor = panel ? window.innerHeight : composerRef.current ? composerRef.current.getBoundingClientRect().top : area.bottom;
-      const h = (reply ? 2 : 3) * 44 + 10;                                    // menu height (rows + padding + border); CHANGED (v2.5): 3 rows on a change
+      const h = (reply ? 2 : 3) * 44 + 10;                                    // menu height (rows + padding + border); 3 rows on a change
       let top = r.bottom + 4;
       if (top + h > floor) top = r.top - h - 4;
-      // CHANGED (v2.5): it may rise over the design (a still image, nothing to hide there), so a short list never pushes it onto the composer
+      // it may rise over the design (a still image, nothing to hide there), so a short list never pushes it onto the composer
       top = Math.max(8, Math.min(top, floor - h - 4));
       const left = Math.max(8, Math.min(r.right - 176, window.innerWidth - 176 - 8));   // w-44 = 176px, right edge on the button
       setMenu({ id: c.id, replyId: reply ? reply.id : undefined, top, left });
@@ -644,7 +641,7 @@
       });
     };
 
-    /* CHANGED (v2.5): the "⋮" menu of a change now has Responder / Editar / Eliminar, like a reel's change; answers show
+    /* The "⋮" menu of a change has Responder / Editar / Eliminar, like a reel's change; answers show
        under the change with a gray line on the left and their own Editar / Eliminar menu (same look as js/screens/changes.js) */
     const menuList = (items) => html`<div role="menu" style=${{ top: menu.top, left: menu.left }} class="fixed z-20 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in">
       ${items.map((it) => html`<button key=${it.label} type="button" role="menuitem" onClick=${it.onClick}
@@ -653,7 +650,7 @@
     </div>`;
     const card = (c) => {
       const replies = c.replies || [];
-      /* NEW (v3.138): a change with a pin: its number leads the text; hover (mouse) or click highlights its pin and dims the others.
+      /* A change with a pin: its number leads the text; hover (mouse) or click highlights its pin and dims the others.
          Clicks on the card's own buttons (⋮, replies' menus) are left alone. */
       const pn = c.pin ? c.pin.n : null;
       const pinCls = pn != null && pf.on != null ? (pf.on === pn ? 'is-pin-on' : 'is-pin-dim') : pf.on != null ? 'is-pin-dim' : null;
@@ -710,14 +707,14 @@
         }} />`}
       ${dialog && html`<${RR.Dialog} ...${dialog} onClose=${() => setDialog(null)} />`}
     <//>`;
-    /* NEW (v3.3): desktop panel: title + text box pinned on top, the changes list scrolls under them (same order as the reels' panel) */
+    /* Desktop panel: title + text box pinned on top, the changes list scrolls under them (same order as the reels' panel) */
     if (panel) return html`<aside aria-label="Pedir cambios" class="rr-panel flex h-full flex-col bg-background">
       <div class="flex min-h-[40px] shrink-0 items-center justify-between gap-2 px-4 pb-3 pt-5">
         <h2 class="rr-panel-title min-w-0 font-semibold tracking-tight">Pedir cambios</h2>${headerAction}
       </div>
       <div ref=${composerRef} class="shrink-0 px-4 pb-4">
         <div class="rr-input rounded-2xl border border-border bg-background focus-within:border-foreground/50">
-          ${/* NEW (v3.138): "Punto N" chip while a point waits to be sent (its ✕ removes the point, so does Esc) */''}
+          ${/* "Punto N" chip while a point waits to be sent (its ✕ removes the point, so does Esc) */''}
           ${pin && html`<div class="flex gap-1.5 px-3 pt-3"><${RR.PinChip} key=${pin.n} n=${pin.n} onRemove=${onClearPin} /></div>`}
           <textarea ref=${inputRef} data-rr-composer rows="2" value=${text} placeholder=${pin ? RR.DESIGN_WORDS.pinPlaceholder : RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
             onChange=${(e) => setText(e.target.value)}
@@ -728,12 +725,12 @@
           </div>
         </div>
       </div>
-      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="min-h-0 flex-1 overflow-y-auto overscroll-contain">   ${/* CHANGED (v3.58): no "Aún no hay cambios" text while there are no changes */''}
+      <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="min-h-0 flex-1 overflow-y-auto overscroll-contain">   ${/* no "Aún no hay cambios" text while there are no changes */''}
         ${d.comments.length > 0
           ? html`<div class="pb-6">
-            ${/* CHANGED (v3.87): same as the reels' panel: caption outside, one surface card, inset hairlines (no count icon, no top line) */''}
+            ${/* same as the reels' panel: caption outside, one surface card, inset hairlines (no count icon, no top line) */''}
             <div class="rr-cm-card"><h3 class="rr-cm-title">Tus cambios <span class="rr-cm-count">· ${d.comments.length}</span></h3>
-            <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* CHANGED (v3.95): desktop panel: newest change on top (reversed copy) */''}${[...d.comments].reverse().map(card)}</div></div>
+            <div class="rr-cm-list flex min-w-0 flex-col gap-2.5">${/* desktop panel: newest change on top (reversed copy) */''}${[...d.comments].reverse().map(card)}</div></div>
           </div>`
           : null}
       </div>
@@ -746,11 +743,11 @@
           class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10">
           <${Icon} name="xmark" class="text-[18px]" />
         </button>
-        ${/* NEW (v2.3): tapping the design closes the keyboard, so the image gets its full size back */''}
+        ${/* Tapping the design closes the keyboard, so the image gets its full size back */''}
         <div class="flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${() => { if (inputRef.current) inputRef.current.blur(); }}>
           <img ref=${imgRef} src=${RR.src(d.img)} alt=${d.name} draggable="false" class="max-h-full max-w-full rounded-lg object-contain" />
         </div>
-        ${/* NEW (v3.138): phone: sent pins are shown read-only on the same spot (no new pins here yet; tapping the design still only closes the keyboard) */''}
+        ${/* phone: sent pins are shown read-only on the same spot (no new pins here; tapping the design only closes the keyboard) */''}
         <${RR.PinLayer} pins=${d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }))}
           focusN=${pf.on} getMedia=${() => imgRef.current} clipRef=${imgBoxRef} />
       </div>
@@ -794,7 +791,7 @@
       <span class="mt-1.5 w-full truncate text-[13px] leading-tight">${d.name}</span>
     </button>`;
   }
-  // CHANGED (v3.0): "rr-dgrid" turns into as many columns as fit on desktop (css/theme.css); still 3 on a phone
+  // "rr-dgrid" turns into as many columns as fit on desktop (css/theme.css); 3 on a phone
   const grid = (children) => html`<div class="rr-dgrid grid grid-cols-3 gap-x-3 gap-y-4 px-4">${children}</div>`;
 
   function Empty({ icon, title, body }) {
@@ -805,7 +802,7 @@
     </div>`;
   }
 
-  /* ---------- NEW (v2.2): search ----------
+  /* ---------- Search ----------
      Searches the whole Diseño section (Imprimibles, Identidad and Por aprobar), not only the open tab.
      It matches the name, the category, the tab, the size and the format; accents and capitals don't matter
      ("tipografia" finds "Tipografía"). */
@@ -881,16 +878,16 @@
             onKeyDown=${(e) => { if (e.key === 'Enter') run(query); }}
             placeholder="Buscar en Diseño" aria-label="Buscar en Diseño"
             class="rr-input rr-search-input h-11 w-full rounded-xl border border-border bg-surface pl-3 pr-11 text-[16px] text-foreground outline-none placeholder:text-muted focus:border-foreground/50" />
-          ${/* CHANGED (v3.58): desktop already has the close X beside the box, so the inner clear button is phone only (two X's) */''}
+          ${/* desktop already has the close X beside the box, so the inner clear button is phone only (two X's) */''}
           ${query && !desk && html`<button type="button" aria-label="Borrar búsqueda" onMouseDown=${(e) => e.preventDefault()}
             onClick=${() => { setQuery(''); if (inputRef.current) inputRef.current.focus(); }}
             class="absolute right-0 top-0 inline-flex h-11 w-11 items-center justify-center text-muted"><${Icon} name="circle-xmark" class="text-[16px]" /></button>`}
         </div>`;
-    // NEW (v3.2): desktop: the tabs row stays where it is. The search box takes the place of the search button (right side of
+    // Desktop: the tabs row stays where it is. The search box takes the place of the search button (right side of
     // that row, through `slot`) and only the results area is replaced, so the layout never changes between states.
     if (desk) return html`<${React.Fragment}>
       ${slot && ReactDOM.createPortal(html`<div class="flex items-center gap-1">${field}<${IconButton} icon="xmark" label="Cerrar búsqueda" onClick=${onClose} /></div>`, slot)}
-      ${/* CHANGED (v3.4): opening the search only swaps the button for the box; the screen underneath stays as it is. The results
+      ${/* Opening the search only swaps the button for the box; the screen underneath stays as it is. The results
            cover it only once something is typed (the recent searches / shortcuts of the phone are not used on desktop). */''}
       ${q && html`<div class="absolute inset-0 z-20 flex flex-col bg-background fade-in">
         ${total > 0 && html`<p class="shrink-0 px-6 pt-3 text-[13px] text-muted">${total} ${total === 1 ? 'resultado' : 'resultados'}</p>`}
@@ -911,14 +908,14 @@
   RR.DesignScreen = function DesignScreen({ state, dispatch, showToast, hideToast, openMenu }) {
     const [tab, setTab] = useState('imprimibles');
     const [chips, setChips] = useState({});          // chosen chip per tab (none = "Todas")
-    const [search, setSearch] = useState(false);     // CHANGED (v2.2): full-screen search (was a filter on the open tab)
+    const [search, setSearch] = useState(false);     // full-screen search
     const [detail, setDetail] = useState(null);      // { items, index }
     const [review, setReview] = useState(null);      // id of the design opened in "Por aprobar"
-    const [reviewSel, setReviewSel] = useState(null);  // NEW (v3.3): desktop: design chosen in the inline "Por aprobar" page
-    const [changes, setChanges] = useState(null);    // design in "Pedir cambios": { id, typeNow } (CHANGED v2.3, was the id)
+    const [reviewSel, setReviewSel] = useState(null);  // desktop: design chosen in the inline "Por aprobar" page
+    const [changes, setChanges] = useState(null);    // design in "Pedir cambios": { id, typeNow }
     const chipRowRef = useRef(null);
-    const [slot, setSlot] = useState(null);   // NEW (v3.2): where the desktop search box goes (right side of the tabs row)
-    const desk = RR.useDesktop();   // NEW (v3.0): the sidebar replaces the hamburger
+    const [slot, setSlot] = useState(null);   // where the desktop search box goes (right side of the tabs row)
+    const desk = RR.useDesktop();   // the sidebar replaces the hamburger
     RR.useChipPeek(chipRowRef);
     const pending = RR.designsPending(state);
     const chip = chips[tab] || null;
@@ -929,12 +926,10 @@
       const todo = all.filter((d) => RR.isPending(d.status));
       const done = all.filter((d) => !RR.isPending(d.status));
       const tiles = (list) => grid(list.map((d) => html`<${Tile} key=${d.id} d=${d} status=${d.status} onClick=${() => setReview(d.id)} />`));
-      /* CHANGED (v2.2): the count is a pill like the reels' "1 de 6 reels aprobados" (was the text "Para revisar (N)").
-         It says what's left ("3 por aprobar"), not "N of N", because designs have no batch to finish and send.
-         When nothing is left it turns into "Todo revisado" (replaces the big empty state). It isn't tappable: unlike
-         the reels pill, there is no summary sheet behind it. */
+      /* The count says what's left ("3 por aprobar"), not "N of N", because designs have no batch to finish and send.
+         When nothing is left it turns into "Todo revisado". It isn't tappable: unlike the reels pill, there is no summary sheet behind it. */
       body = html`<div class="pb-8 pt-3">
-        ${/* CHANGED (v3.13): the "N por aprobar" pill is gone on the phone too (the tab badge shows the count); "Todo revisado" stays */''}
+        ${/* no "N por aprobar" pill on the phone (the tab badge shows the count); "Todo revisado" stays */''}
         ${!todo.length && html`<div class="px-4 pb-3">
           <span class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span>
           <p class="mt-2 text-[14px] leading-relaxed text-muted">${RR.DESIGN_WORDS.allDoneBody}</p>
@@ -946,7 +941,7 @@
       const items = RR.designLibrary(state, tab).filter((d) => !chip || d.cat === chip);
       const chipBtn = (id, label) => html`<button key=${id || 'all'} type="button" aria-pressed=${chip === id} onClick=${() => setChips({ ...chips, [tab]: id })}
         class=${cx('rr-chip peek-chip inline-flex h-9 shrink-0 items-center justify-center rounded-xl px-3.5 text-[14px] font-medium', chip === id && 'is-selected')}>${label}</button>`;
-      // CHANGED (v2.1): chips sized by RR.useChipPeek (same as Pedir cambios), so when they don't all fit,
+      // Chips sized by RR.useChipPeek (same as Pedir cambios), so when they don't all fit,
       // the last visible one is always cut through the middle (a cue that the row scrolls)
       body = html`<div class="pb-8">
         <div ref=${chipRowRef} class="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-3 pt-3">
@@ -966,7 +961,7 @@
                 ${t.id === 'review' && pending > 0 && html`<span class="rr-dtab-badge rr-notify">${pending}</span>`}
               </span>
             </button>`);
-    // CHANGED (v3.2): desktop: no "Diseño" title, the whole width is used, tabs are small and sit on the left (like Gmail's),
+    // Desktop: no "Diseño" title, the whole width is used, tabs are small and sit on the left (like Gmail's),
     // and the search button is on the same row, on the right. Searching keeps this row (see SearchScreen).
     if (desk) return html`<div class="rr-design relative flex h-full flex-col">
       <h1 class="sr-only">Diseño</h1>
@@ -997,7 +992,7 @@
             <div class="flex items-center">
               ${!desk && html`<button type="button" onClick=${openMenu} aria-label="Abrir menú" class="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
                 <${Icon} name="bars" class="text-[18px]" />
-                ${/* CHANGED (v2.1): the dot only shows when another section (Reels) has something waiting */''}
+                ${/* the dot only shows when another section (Reels) has something waiting */''}
                 ${RR.reelsPending(state) > 0 && html`<span class="absolute right-2 top-2.5 h-2 w-2 rounded-full rr-notify ring-2 ring-background"></span>`}
               </button>`}
               <h1 class="ml-1 text-[22px] font-semibold tracking-tight">Diseño</h1>
