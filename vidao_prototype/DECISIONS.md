@@ -44,6 +44,18 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - Two layouts only: under 900px = phone, 900px and up = desktop (`RR.DESKTOP_MIN` in `js/ui.js` must match the `@media (min-width: 900px)` rules in `css/theme.css`).
 - When a request says "desktop only", put the visual change inside the 900px media query (or behind `RR.useDesktop()`). Logic changes (what counts, when a dot clears, wording) apply to both.
 
+### iPad and narrow desktop windows (900–1199 px, v3.144, pins step 3c)
+- **List drawer**: from 900px up to `RR.LIST_DRAWER_MAX` (1200px, `js/ui.js`; same 1199px in `css/theme.css`) the list column (`RR.SideCol`: Reels
+  days / month list, Diseño › Por aprobar designs) is a drawer over the content, opened by a list button where the header starts. The button
+  carries the usual red count (`badge`, computed by the caller with `RR.needsDecision` / `RR.isPending`, §1). Scrim, Esc / Back or choosing an
+  item close it. Measured at 1024×768: reel 208×370 → 308×548, design ~176 → 524 px wide. From 1200px nothing changes (column, its grip,
+  `rr.sideW`). In that range the panel is capped at 400px / 42% (CSS only; the saved `rr.panelW` is untouched).
+- **Keyboard**: `--app-h` follows `visualViewport` **only below 900px** (phones: the composer and sheets stay above the keyboard). From 900px
+  the app keeps the window height and the keyboard covers its lower part, so placing a pin (which opens the keyboard on purpose) no longer
+  shrinks the reel. Decided by width, not `RR.isTouch`. The text boxes of "Pedir cambios" and the design comments sit at the top of the panel.
+- **Focus after removing a pin** (desktop): the chip ✕ or Esc on a point not sent yet lets go of the text box if it is empty
+  (`RR.releaseEmptyField`, `js/pins.js`), so Space plays / pauses the reel again (§8); with text in it the focus stays. Same rule in Diseño. (Reels, v3.145: the box next to the point closes and the focus goes back to "Señalar en el video", §8.)
+
 ## 4. Components and libraries
 
 - **Reuse before building**: use the shared pieces in `js/ui.js` (`Button`, `IconButton`, `Dialog`, sheets, toast, `RR.PendingDot`, `RR.PanelEmpty`, `RR.StatusGlyph`) instead of writing a one-off copy.
@@ -98,17 +110,63 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **Deleting the highlighted change** lets go of the highlight (v3.139 fix): `RR.usePinFocus(alive)` drops a number that no longer exists, so
   nothing stays dimmed.
 
-### Reels (v3.139, step 2: desktop)
-- **Where it lives**: Reels › Semana, desktop. The video is `Player` (`js/screens/main.js`), the panel is `RR.ChangesScreen` (`js/screens/changes.js`);
-  they only share `videoRef`. The point not sent yet is one per reel in `RR.reelPinDrafts` (`js/pins.js`, shared with the phone, see step 3b);
-  `RR.MainScreen` reads it with `RR.useReelPinDrafts`. Placing it changes nothing in the store (§1).
-- **Click = pin + pause** while the panel takes changes (same rules that show an editable `ChangesScreen`: week not sent, reel not "se rehará",
-  not approved without changes): a click on the picture pauses the reel and marks a point on that frame (green, next number); another click moves
-  it (same number) and takes the new moment; Esc or the ✕ of "Punto N" removes it. Crosshair over the picture, plain arrow on the empty bands
-  (a click there does nothing). When the panel doesn't take changes, the click plays / pauses as before.
-- **No big play icon over the desktop video** any more (the loading spinner stays): play / pause is the controls' button, and **Space** (desktop
-  only, never while focus is in a text field, on a button or on anything editable, so it never clashes with typing or pressing a button).
-  Hint "Haz clic en el video para marcar un punto" while paused and taking changes (gone once a point is placed). Phones unchanged.
+### Reels on desktop (v3.139 step 2, redesigned in v3.145 step 3d-1)
+- **Box layout rules**: library tags sit ABOVE the text, like the general box; the text uses the same size as the general box (15 px) and
+  the placeholder is one line so the box does not change height when typing starts. The leave warning draws each unsent box like the saved
+  change it will become (the thread's card: point number, tags, moment, then text), with no label such as "Comentario general": the app never
+  uses the word "comentario", and "general" is ambiguous.
+- **Cards with a pin (reels)**: only the number and the moment are buttons (they highlight the pin and jump to its frame). The card has no
+  hover ring, pointer or dimming of its neighbours: it looks like any card.
+- **iPad: keyboard** (v3.146): the box is lifted above the keyboard using `visualViewport` (no arrow while lifted).
+- **iPad: turning the screen — DELIBERATE, do not simplify** (v3.146–v3.148). Turning an iPad between landscape (≥ 900 px, desktop layout) and
+  portrait (< 900 px, phone layout) rebuilds the whole screen. The person must not lose what they were doing:
+  1. **Nothing is discarded by the turn.** The point, the box's text and tags and the general box's text survive. The cleanups that drop a point
+     (`RR.MainScreen`) and save the general draft (`RR.ChangesScreen`) read the width themselves (`matchMedia('(min-width: 900px)')`), because
+     the unmounting render still holds the old layout.
+  2. **Intent opens the changes view.** Landscape → portrait lands on the phone's changes view of that reel, not on the home screen, when the
+     person had shown intent: a point, any text, a tag, or having touched a text box or opened a library (`RR.panelDrafts[key].intent`). With no
+     intent it lands on the home screen. The decision is in an effect in `js/app.js`. Going back to landscape clears that view (`changes`), so a
+     later turn never reopens an old reel after the person moved to another one.
+  3. **The cursor follows.** If a text box had the cursor (or lost it < 1.5 s before the turn, because the turn rebuilt it), the new layout's box
+     takes it back (landscape: the point's box, else the general one; portrait: the general one). iOS may refuse a `focus()` outside a tap, so the
+     keyboard reopening is best effort.
+  4. The phone view reads the panel draft once and hands it back if the iPad returns to landscape with that view open.
+- **Where it lives**: Reels › Semana, desktop (≥ 900 px: computer and iPad). The video is `Player` (`js/screens/main.js`), the panel is
+  `RR.ChangesScreen` (`js/screens/changes.js`); `RR.MainScreen` owns the mode and the draft and connects them. The point not sent yet is one per
+  reel in `RR.reelPinDrafts` (`js/pins.js`, shared with the phone, see step 3b): `{ tok, pin, text, tags }`. On desktop that draft IS the open
+  box next to the point (it exists while the box is open). Placing it changes nothing in the store (§1).
+- **A click on the video always plays / pauses.** No big play icon over the desktop video (nothing covers the frame); Space also plays / pauses
+  (never while focus is in a text field, on a button or on anything editable; the exception is the "Señalar en el video" button, which carries
+  `data-space-plays`: Space plays, Enter presses it, so the focus can go back to it after a box closes and Space keeps working).
+- **"Señalar en el video" mode**: a button under the general text box of "Pedir cambios", only while the reel takes changes (`RR.reelTakesPins`: week
+  not sent, reel not "se rehará", not approved without changes; the same rule as comments). On: the reel pauses, a white frame surrounds the
+  picture, the cursor is a crosshair on the picture (arrow on the empty bands), a fixed banner on top says "Haz clic sobre lo que quieres cambiar ·
+  Esc para salir", the button looks active with a ✕. A click on the picture places the point on that frame and **turns the mode off**; a click
+  on the empty bands does nothing; Esc or the button leave the mode. Fullscreen has the same button (it leaves fullscreen and starts the mode on
+  the normal view); that needs the frame (not the `<video>`) to be the fullscreen element, which `Player` does whenever the reel takes changes.
+  A `<video>` in native fullscreen (iPhone `webkitEnterFullscreen`) takes no buttons of ours; it is not forced.
+- **Words, icon and click are in one place** so step 4 ("Seleccionar elemento") can swap them: `RR.REEL_PIN_WORDS` (`js/data.js`) and `pick` in `Player`.
+- **The box next to the point** (`PointBox`, role "dialog", "Punto N"): "Punto N · 0:04" + ✕, a text box (the cursor goes there by itself), the
+  library tags chosen for this point, "Eliminar" and "Enviar cambio". An arrow points at the point; the box opens below it when the point is in the
+  top half of the video and above it otherwise, and stays inside the video's frame (sideways it slides, the arrow keeps pointing). One box at a time.
+  "Enviar cambio" uses the same rule as the general box (`canSend`: text, or a library choice that counts). The general box and this one are
+  **independent**: the point no longer adds a chip to the general box, and each keeps its own content. Sending puts the change in "Tus cambios"
+  as before ("En 0:04", number, same editing rules) and is still the only decision (§1).
+- **Library**: the box has none of its own. While a box is open, what is chosen in the panel's library goes into it as a tag and the library says
+  "Se agregará al Punto N"; otherwise it goes to the general box. Using the library does not close the box (the script editor is always the
+  general box's).
+- **When the box closes**: **empty** (no text, no tags): any click outside it (the library counts as inside), Esc, ✕, playing the reel or moving the
+  scrubber; its point disappears. **With content**: it never closes by itself; only sending, or discarding (✕, Esc, "Eliminar"). It can stay open
+  while the reel plays or the library / general box are used, and its point stays visible at any second while it is open. Pressing "Señalar en
+  el video" with a box that has content creates no second point: the cursor returns to that box and it flashes. When a box closes, the focus
+  goes back to the button. No box survives leaving the reel or the Semana view.
+- **Leaving with something unsent** (either box): "¿Salir sin enviar tu cambio?" only when leaving the reel: another day, week, month, another
+  section (`RR.guardedDispatch` in `js/app.js` → `RR.pendingDraft.askLeave`, `js/screens/changes.js`); not for clicks inside the same reel. A
+  pending point is named ("Punto 2 · 0:04: «…»"); with both boxes pending both are shown. "Enviar y salir" sends both, "Salir sin enviar"
+  drops both (and the point). Closing or reloading the page uses the browser's own `beforeunload` (its text cannot be changed); it also fires for the box.
+- **Numbers** never come back (`RR.nextPinN`, `pinSeq`); discarding an unsent point does not use its number.
+- **Ctrl / ⌘ + Enter sends** from the box next to the point, the general "Pedir cambios" box (desktop and phone) and the design comment boxes,
+  only when that box's "Enviar" is on. Enter alone is still a line break.
 - **What a video pin stores** (same object as a design pin, schema 1, design fields unchanged): `t` = `currentTime` when placed, 3 decimals (the
   reel is then seeked to exactly that `t`, so the frame on screen is the stored one); `frame` = `Math.round(t × fps)` (`fps` per file in
   `RR.VIDEOS`, measured with ffprobe; `t` is what to seek to, `frame` is a label); `snapshot` = JPEG data URL of that frame, ~240 px wide,
@@ -120,6 +178,9 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **When a pin shows**: a sent pin only within **±0.5 s** of its `t` (`RR.pinNear`), playing or paused; the point not sent yet always.
   Cards with a pin show its number; hover or click highlights its pin and dims the others; the click also jumps the reel to `t` and pauses it.
   Clicking a sent pin brings its card into view.
+- **iPad (≥ 900 px, finger)**: the same, with taps. The tap that places the point calls `RR.primeKeyboard()` synchronously and the box's text
+  box takes the focus with `RR.takeKeyboard` (see `AGENTS.md`). Turning the iPad to phone width keeps the draft (point, text and tags); the phone
+  shows the point as its chip and ignores the box's text and tags until it turns back.
 - **Phones (< 900 px)**: see "Phones and iPad, step 3b" below.
 - **Samsung canvas mode**: the pin is measured on the `<canvas>` copy with the video's size (see `AGENTS.md`); the workaround is unchanged.
 - `RR.exportPins()` also lists reel changes with a pin (`kind: 'reel'`, reel key and title, date, text, tags, the whole pin).
@@ -164,5 +225,5 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **Storage quota**: if saving fails, `save()` (`js/store.js`) saves again without the snapshots not stored yet (then without any) and warns
   in the console; the change is never lost. The snapshot stays in memory and is saved later if there is room.
 - **iPad (≥ 900 px)**: the desktop layout with the finger: a tap places / moves the point and opens the keyboard; the hint says "Toca…".
-  The size of the reel in that layout (list + panel leave it small, the keyboard shrinks the app) is step 3c.
+  The reel's size there (list drawer, keyboard that doesn't shrink the app): see §3 "iPad and narrow desktop windows".
 

@@ -37,10 +37,17 @@ on screen, so measure the **canvas** but with the **video's** size: `RR.mediaMap
 (`RR.PinLayer` takes it as `getNatural`). Never use the canvas bitmap's own size (it is 300×150 until the video's metadata loads). A video pin
 also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`, `RR.seekAndSnap`). Don't touch the canvas workaround itself.
 The reel point not sent yet lives in `RR.reelPinDrafts` (`js/pins.js`), shared by the desktop player (`RR.MainScreen`) and the phone
-"Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.placeReelDraft` so both layouts follow.
+"Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.patchReelDraft` / `RR.placeReelDraft` so both layouts follow.
+On desktop (v3.145) the draft is also the open box next to the point (`{ tok, pin, text, tags }`, drawn by `PointBox` in `js/screens/main.js`, sent through
+`RR.panelApi`); a click on the video plays / pauses and only the "Señalar en el video" mode places a point (`DECISIONS.md` §8).
 
 ## Other things that break easily
 
+- iPad rotation keeps the person's point / text, opens the phone changes view when intent was shown and moves the cursor to the new layout's box:
+  `DECISIONS.md` §8 "iPad: turning the screen" (effect in `js/app.js`). Don't "simplify" it away.
+
+- `--app-h` (app height) follows the keyboard only on phones (< 900 px); from 900 px it is not set (`js/app.js`, `DECISIONS.md` §3).
+  Code that needs the keyboard height on the desktop layout must read `visualViewport` itself.
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles
   in `css/theme.css` (or check the class exists in `css/tailwind.css` first).
 - On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1` (e.g., `v3.0` → `v3.1`). There is no change log file to update

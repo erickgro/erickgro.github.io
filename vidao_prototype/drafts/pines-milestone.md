@@ -37,7 +37,8 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 2 | Pines en Reels (escritorio): t, frame, snapshot, #canvas, Espacio | **Hecho y verificado** (v3.139) |
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
-| 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Siguiente**: prompt en `drafts/pines-prompt-paso-3c.md` (v3.144) |
+| 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
+| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148, probado a mano por el usuario; commit junto con el 3c). **Siguiente: 3d-2** (arrastrar, flechas, ±1 s, marcas, "Mostrar puntos", Tab/Enter; v3.149): prompt en `drafts/pines-prompt-paso-3d2.md`. Después 3d-3 (lo mismo en Diseño, con el menú contextual pospuesto del 3d-1) |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -71,6 +72,39 @@ Observaciones:
 - A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Paso 3c (2026-12-18) · aprobado
+Revisión dirigida del código (`RR.releaseEmptyField`, `RR.useListDrawer` / `RR.LIST_DRAWER_MAX = 1200`, `--app-h` solo < 900 px).
+El usuario hizo **todas** las pruebas de `drafts/pines-pruebas-paso-3c.md` y pasaron. No puede editar esos archivos: las listas
+futuras van **sin columna ✅/❌**, numeradas, y el usuario responde en el chat con lo que falló.
+
+## Paso 3d-1 (2026-12-18) · aprobado
+- v3.148 (el implementador subió varias veces la versión al corregir tras las pruebas del usuario). Revisión de código del orquestador: correcta; Esc descarta una caja con contenido, como pidió el usuario.
+- El commit del 3c nunca se hizo: 3c y 3d-1 van en un solo commit v. 3.148.
+- Añadidos que no estaban en el prompt y se quedan: el aviso al salir también existe en escritorio (un `dispatch` envuelto en `js/app.js`) y salta también con solo la caja global; giro del iPad documentado en DECISIONS §8; `RR.PinBadge` como etiqueta con ícono.
+- Pendiente de comprobar en aparatos reales: teclado y giro del iPad, Samsung, pantalla completa.
+
+## Decisiones para el Paso 3d-2 (usuario, 2026-12-18)
+- Mover un pin enviado se guarda al soltar (sin Guardar/Cancelar) y no mueve puntos rojos ni contadores.
+- Clic en una marca de la línea de tiempo: salta al segundo en pausa y resalta el pin y su tarjeta (como el número de la tarjeta); no abre caja.
+
+## Decisiones para el Paso 3d (usuario, 2026-12-18)
+Rediseño de pines en escritorio pedido por el usuario. Detalle completo en `drafts/pines-prompt-paso-3d1.md`.
+- El clic en el video vuelve a reproducir o pausar. Un botón "Señalar en el video" (debajo de la caja global) activa el modo:
+  borde blanco, cruz, aviso fijo y ✕. Colocar el pin apaga el modo. También está en pantalla completa (sale de ella con el
+  modo activo). En el Paso 4 el botón será "Seleccionar elemento".
+- Caja contextual junto al pin (flecha; hacia abajo o hacia arriba según la mitad), independiente de la caja global (sin chip).
+  La librería se agrega a la caja abierta ("Se agregará al Punto N"). Solo una caja a la vez.
+- Al cerrar, una caja vacía se va con cualquier clic fuera, Esc, ✕, al reproducir o al mover la línea de tiempo, y el pin
+  desaparece. Una caja con contenido solo se va al enviar o al descartarla.
+- "¿Salir sin enviar?" solo al salir del reel, y dice de qué punto se trata. Al recargar, el aviso genérico del navegador (aceptado).
+- Bloqueo: los reels o diseños que ya no aceptan comentarios ni ediciones tampoco aceptan pines nuevos ni moverlos (la misma
+  regla que los comentarios).
+- Ctrl/⌘ + Enter envía en todas las cajas de Reels y Diseño.
+- 3d-2: arrastrar (umbral de 4 px; sigue la caja), flechas a 1 % (con Shift a 5 %), ±1 s y pines discretos al reproducir, marcas en
+  la línea de tiempo, interruptor "Mostrar puntos", Tab/Enter y foco de vuelta.
+- 3d-3: lo mismo en Diseño (confirmado).
+- **El teléfono no cambia en el 3d**: sigue con "Marcar punto" y el chip. Tendrá su propio paso después (caja como hoja inferior).
 
 ## Verificación del Paso 3b (orquestador, 2026-12-16) · aprobado
 Con clics reales y el banco, en el servidor del usuario.
@@ -164,4 +198,11 @@ Reparto: 3a (Diseño) usa 1, 2, 6, 8 y las dos decisiones añadidas. 3b (Reels) 
 - Navegador integrado: antes del primer clic o tecla en una pantalla, toma una captura pequeña, porque el control de permisos la exige. Las coordenadas de clic usan el marco que indica la captura (a 1440 px de ancho es 800×500), no los px de la página. Prefiere clics por `ref` (de `find`).
 - Guardar y restaurar el `localStorage` del origen usado (`rr-prototype-v1`). Servidor del usuario: http://127.0.0.1:5500/vidao_prototype/
 - Reportes de ≤ 60 líneas con secciones fijas: Qué se hizo · Archivos · Decisiones/desviaciones · Verificación · No comprobado · Preguntas.
-- El orquestador verifica con `git diff --stat`, lectura dirigida de los cambios clave, el banco de pruebas y 1–2 capturas.
+- **Pruebas manuales (desde el paso 3c)**: para gastar menos, el implementador hace solo una comprobación automática mínima
+  (lo que el usuario no puede hacer a mano: medidas, teclado simulado, `PC.check()`, consola) y deja una lista de pruebas en
+  lenguaje sencillo en `drafts/pines-pruebas-paso-N.md` (prueba, qué hacer, qué debe pasar, prioridad). El usuario las hace y
+  anota ✅ / ❌ en ese archivo; el orquestador lee esas marcas al verificar y solo repite en el navegador lo marcado ❌ o dudoso.
+- **El orquestador tampoco prueba en el navegador** (regla del usuario, 2026-12-18): verifica con `git diff --stat`, lectura
+  dirigida de los cambios clave y las marcas del usuario. Solo usa el navegador si algo es crítico y el usuario no puede
+  comprobarlo a mano; si puede, se lo deja en la lista. Los planes se explican en lenguaje sencillo (qué se agrega, qué cambia,
+  qué se queda igual) y se espera su aprobación antes de programar.

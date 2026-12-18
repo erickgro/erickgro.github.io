@@ -110,6 +110,22 @@
     }, []);
     return on;
   };
+  /* Narrow desktop (900px up to RR.LIST_DRAWER_MAX, e.g. an iPad held sideways): the list column of Reels and of Diseño › Por aprobar
+     becomes a drawer, so the reel or the design gets that width (RR.SideCol in js/app.js; the same 1199px in the @media rules of css/theme.css). */
+  RR.LIST_DRAWER_MAX = 1200;
+  RR.useListDrawer = () => {
+    const q = `(min-width: ${RR.DESKTOP_MIN}px) and (max-width: ${RR.LIST_DRAWER_MAX - 1}px)`;
+    const mq = window.matchMedia ? window.matchMedia(q) : null;
+    const [on, setOn] = React.useState(!!(mq && mq.matches));
+    React.useEffect(() => {
+      if (!mq) return undefined;
+      const h = () => setOn(mq.matches);
+      h();
+      mq.addEventListener ? mq.addEventListener('change', h) : mq.addListener(h);
+      return () => { mq.removeEventListener ? mq.removeEventListener('change', h) : mq.removeListener(h); };
+    }, []);
+    return on;
+  };
   RR.inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 
   /* Remembers what the viewer last chose on the main player (manual pause / mute),

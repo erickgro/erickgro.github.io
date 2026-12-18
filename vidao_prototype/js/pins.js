@@ -154,9 +154,10 @@
 
   /* ---------- The reel point not sent yet (one per reel) ----------
      Shared by the desktop player (RR.MainScreen, js/screens/main.js) and the phone "Pedir cambios" (RR.ChangesScreen), so it
-     survives closing "Pedir cambios" and turning an iPad between layouts. Key = reel key (weekId-day); value = { tok, pin }
-     (tok matches the snapshot to the placement it belongs to). UI state only: never saved in progress, and placing it changes
-     nothing in the store (DECISIONS.md §1, §8). */
+     survives closing "Pedir cambios" and turning an iPad between layouts. Key = reel key (weekId-day); value = { tok, pin, text, tags }
+     (tok matches the snapshot to the placement it belongs to; text / tags = what the desktop box next to the point holds, the phone
+     ignores them: its text goes in the composer). On desktop the draft IS the open box: it exists while the box is open. UI state
+     only: never saved in progress, and placing it changes nothing in the store (DECISIONS.md §1, §8). */
   RR.reelPinDrafts = {};
   RR.setReelPinDraft = (key, fn) => {
     const old = RR.reelPinDrafts[key] || null;
@@ -167,17 +168,23 @@
     RR.reelPinDrafts = next;
     window.dispatchEvent(new Event('rr-reel-pins'));
   };
+  // changes the text / tags of the open box (no effect when there is none)
+  RR.patchReelDraft = (key, patch) => RR.setReelPinDraft(key, (old) => (old ? { ...old, ...(typeof patch === 'function' ? patch(old) : patch) } : old));
+  // the box has something in it (text, or at least one library tag): it stays open until sent or discarded
+  RR.reelDraftHasContent = (d) => !!d && (((d.text || '').trim().length > 0) || (d.tags || []).length > 0);
+  // the same rule as the general box's "Enviar cambio": text, or a library choice that counts
+  RR.reelDraftCanSend = (d) => !!d && (((d.text || '').trim().length > 0) || (d.tags || []).some((p) => p.kind === 'swap' || p.kind === 'script'));
   RR.useReelPinDrafts = () => {
     const [, bump] = useState(0);
     useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-reel-pins', h); return () => window.removeEventListener('rr-reel-pins', h); }, []);
     return RR.reelPinDrafts;
   };
-  /* Places (or moves: same number, same createdAt) the reel's point not sent yet; returns the token for its snapshot.
+  /* Places (or moves: same number, same createdAt, same box content) the reel's point not sent yet; returns the token for its snapshot.
      at = { x, y, t, w, h }: file coordinates, the rounded instant and the video's size. */
   RR.placeReelDraft = (video, at) => {
     const key = video.key; const media = video.media;
     const tok = Date.now() + Math.random();
-    RR.setReelPinDraft(key, (old) => ({ tok, pin: RR.makePin({
+    RR.setReelPinDraft(key, (old) => ({ ...(old || {}), tok, pin: RR.makePin({
       n: old ? old.pin.n : RR.nextPinN(video), x: at.x, y: at.y, t: at.t, fps: media.fps, createdAt: old && old.pin.createdAt,
       media: { id: key, src: media.file, w: at.w, h: at.h } }) }));
     return tok;
@@ -225,6 +232,15 @@
     return hasNew ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
   }
 
+  /* Removing the point not sent yet (chip ✕ or Esc) on the desktop layout: placing it had moved the focus to the text box, and while
+     a field has the focus Space does not play / pause the reel (DECISIONS §8). So if the box is still empty, let go of the focus;
+     with text in it the person is writing, and the focus stays. Phones keep the focus (closing the keyboard there would be a surprise). */
+  RR.releaseEmptyField = () => {
+    if (window.innerWidth < RR.DESKTOP_MIN) return;
+    const el = document.activeElement;
+    if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') && !String(el.value || '').trim()) el.blur();
+  };
+
   /* "Punto N" in the text box. RR.TagBadge is not reused: it is built around the reels' library categories (RR.category /
      RR.tagLabel need a cat from RR.CATEGORIES), so this copies its "staged" look (.rr-tag-staged / .rr-tag-accent) instead. */
   RR.PinChip = function PinChip({ n, onRemove }) {
@@ -234,9 +250,16 @@
         class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
     </span>`;
   };
-  /* The pin's number on a change card */
-  RR.PinBadge = function PinBadge({ n }) {
-    return html`<span class="rr-pin-badge" aria-label=${RR.DESIGN_WORDS.pinLabel(n)} title=${RR.DESIGN_WORDS.pinLabel(n)}>${n}</span>`;
+  /* The pin's number on a change card: a chip shaped like the card's tags (same height, fill and icon weight) with the pin's own icon.
+     With onClick it is a button (the card itself is not): it highlights the pin and shows its moment; onHover(true / false)
+     follows the mouse so the pin on the picture lights up too. */
+  RR.PinBadge = function PinBadge({ n, onClick, onHover }) {
+    const label = RR.DESIGN_WORDS.pinLabel(n);
+    const inner = html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span>`;
+    const cls = 'rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-xs text-foreground';
+    if (!onClick) return html`<span class=${cls} aria-label=${label} title=${label}>${inner}</span>`;
+    return html`<button type="button" class=${cls + ' is-btn hover:bg-surface-2/70'} aria-label=${label} title=${label} onClick=${onClick}
+      onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}>${inner}</button>`;
   };
 
   /* ---------- The layer ----------

@@ -103,25 +103,30 @@
     const p = RR.pendingDraft;
     return p && p.key === key && p.active ? p : null;
   };
-  /* pins (js/pins.js). The point not sent yet is one per reel, in RR.reelPinDrafts (shared by both layouts). Desktop panel: pin
-     comes from RR.MainScreen (placed on the player); onPin(null) removes it (chip ✕, "Salir sin enviar"), onPin(pin) puts it back
-     after "Deshacer"; pinTick changes when a point was just placed (cursor to the text box); pinFocus = the highlight shared with
-     the player. Phone: this screen reads and writes the draft itself and places it with "Marcar punto" (see marking below).
-     Cards of changes with a pin show its number; hovering one highlights its pin, clicking it also jumps the reel to the pin's
-     moment and pauses it. */
+  /* pins (js/pins.js). The point not sent yet is one per reel, in RR.reelPinDrafts (shared by both layouts).
+     Desktop panel: the point has its own box next to it on the player (the draft IS the open box: ctx = its text and tags, drawn by
+     RR.MainScreen's Player). This panel owns what sending needs: the general box and the box next to the point are independent,
+     each keeps its own text and tags. The library adds its choices to the box next to the point while one is open (libStaged),
+     otherwise to the general box. `aim` = { on, start, stop, btnRef, flash } is the "Señalar en el video" mode owned by RR.MainScreen;
+     pinFocus = the highlight shared with the player. RR.panelApi[key] hands the player the box's "Enviar cambio".
+     Phone: this screen reads and writes the draft itself and places it with "Marcar punto" (see marking below); its point is a
+     chip in the one composer. Cards of changes with a pin show its number; hovering one highlights its pin, clicking it also
+     jumps the reel to the pin's moment and pauses it. */
+  RR.panelApi = {};
   RR.ChangesScreen = function ChangesScreen({ video, dispatch, startTime = 0, onClose, panel = false, videoRef: panelVideo = null, headerAction = null,
-    pin: panelPin = null, onPin: panelOnPin = null, pinFocus = null, pinTick = 0 }) {
+    pinFocus = null, aim = null }) {
     const readOnly = video.locked;
     const comments = video.comments;
     const key = video.key;
     const ownFocus = RR.usePinFocus(comments.filter((c) => c.pin).map((c) => c.pin.n));
     const pf = pinFocus || ownFocus;
     const drafts = RR.useReelPinDrafts();
-    const takesPins = !panel && RR.reelTakesPins(video);   // phone: "Marcar punto" only where desktop would take a click
-    const ownPin = takesPins && drafts[key] ? drafts[key].pin : null;
-    const pin = panel ? panelPin : ownPin;
-    const onPin = panel ? panelOnPin
-      : (p) => RR.setReelPinDraft(key, p ? { tok: 0, pin: { ...p, n: RR.nextPinN(video) } } : null);
+    const takesPins = RR.reelTakesPins(video);   // the same rule for the phone's "Marcar punto" and the desktop's "Señalar en el video"
+    const ownPin = !panel && takesPins && drafts[key] ? drafts[key].pin : null;
+    const ctx = panel && takesPins && drafts[key] ? drafts[key] : null;   // the open box next to the point (desktop)
+    const pin = ownPin;   // phone: the chip in the composer; on desktop the general box never carries the point
+    const onPin = (p) => RR.setReelPinDraft(key, p ? { tok: 0, pin: { ...p, n: RR.nextPinN(video) } } : null);
+    const ctxCanSend = RR.reelDraftCanSend(ctx);
     // opening on a reel with a point not sent yet: show that frame, paused (only read on arrival)
     const startAt = useRef(!panel && ownPin ? ownPin.t : startTime).current;
     const [marking, setMarking] = useState(false);   // phone "Marcar punto" mode (see startMark)
@@ -139,7 +144,9 @@
     const musicPreview = useRef(false);
 
     /* ----- Composer state (Zone 4) ----- */
-    const draft = (panel && RR.panelDrafts[key]) || null;   // the draft this reel had when the panel was last on it
+    /* the draft this reel had when the panel was last on it. The phone view picks it up once (an iPad turned to portrait, js/app.js) and
+       hands it back if the iPad is turned to landscape again while this view is open (see the unmount below). */
+    const draft = RR.panelDrafts[key] || null;
     const [text, setText] = useState(draft ? draft.text : '');
     const [staged, setStaged] = useState(draft ? draft.staged : []);           // pills waiting to be sent
     const [stagedScript, setStagedScript] = useState(draft ? draft.stagedScript : null);
@@ -151,7 +158,13 @@
     const rootRef = useRef(null);
     const latestDraft = useRef(null);
     latestDraft.current = { text, staged, stagedScript, tsOn };
-    useEffect(() => () => { if (panel) RR.panelDrafts[key] = latestDraft.current; }, []);
+    /* intent = the person already touched the boxes or a library on this reel (even with nothing typed yet): turning an iPad to
+       portrait then takes them to this reel's changes view (RR.App, js/app.js) instead of the home screen */
+    const intentRef = useRef(!!(draft && draft.intent));
+    useEffect(() => { if (!panel) delete RR.panelDrafts[key]; }, []);
+    useEffect(() => () => {
+      if (panel || window.matchMedia('(min-width: 900px)').matches) RR.panelDrafts[key] = { ...latestDraft.current, intent: intentRef.current };
+    }, []);
     /* panel mode follows the main screen's video (time and length) */
     useEffect(() => {
       const v = panel ? vRef.current : null;
@@ -163,19 +176,13 @@
     }, []);
     const savedScroll = useRef(0);
     const inputRef = useRef(null);
-    // a point was just placed on the reel: the cursor goes to the text box
-    useEffect(() => {
-      if (!pinTick || !inputRef.current) return;
-      const el = inputRef.current;
-      el.focus({ preventScroll: true });
-      try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { /* ignore */ }
-    }, [pinTick]);
     const vBoxRef = useRef(null);   // the phone's video frame (pins are clipped to it)
     RR.useAutosize(inputRef, text, 72);   // max 3 rows (24px each), then it scrolls inside
     const composerRef = useRef(null);
 
     /* ----- Workspace state ----- */
     const [libCat, setLibCat] = useState(null);         // open library (Mode 2B)
+    useEffect(() => { if (focused || libCat) intentRef.current = true; }, [focused, libCat]);
     const [scriptEdit, setScriptEdit] = useState(null); // { target: 'stage' | commentId, text }
     const [menu, setMenu] = useState(null);             // { commentId, replyId?, up }
     const [sheet, setSheet] = useState(null);           // edit / reply sheet
@@ -205,10 +212,15 @@
     /* which staged choices replace an earlier one still in force (one per element per reel).
        Worked out on every redraw so the text box, the "leave" sheet and Send all agree. */
     const undoMode = RR.REPLACE_MODE !== 'sheet';
-    const conflictsNow = staged.filter(isAssetPill).map((pill) => {
+    const conflictsOf = (list) => list.filter(isAssetPill).map((pill) => {
       const comment = comments.find((c) => c.tags.some((tg) => tg.cat === pill.cat && isLiveAsset(tg)));
       return comment ? { pill, comment, oldTag: comment.tags.find((tg) => tg.cat === pill.cat && isLiveAsset(tg)) } : null;
     }).filter(Boolean);
+    const conflictsNow = conflictsOf(staged);
+    /* where the library's choices go: into the open box next to the point, otherwise the general box (the script is always the general one's) */
+    const libStaged = ctx ? (ctx.tags || []) : staged;
+    const setLibStaged = (fn) => (ctx ? RR.patchReelDraft(key, (d) => ({ tags: fn(d.tags || []) })) : setStaged(fn));
+    const libText = ctx ? (ctx.text || '') : text;
     const aheadText = (cf) => (cf.pill.kind === 'script' ? RR.REPLACE.aheadScript : RR.REPLACE.ahead(RR.tagLabel(cf.oldTag)));
     /* The line starts with the element's own icon (person, music note…),
        so with two waiting tags it's clear which one each line belongs to. Wording: RR.REPLACE.ahead ("En lugar de Ximena"). */
@@ -384,11 +396,11 @@
     }), []);
     // Warn before leaving the page with unsent changes (a lone category tag with nothing to send doesn't count)
     useEffect(() => {
-      if (!canSend) return;
+      if (!canSend && !ctxCanSend) return;
       const h = (e) => { e.preventDefault(); e.returnValue = ''; };
       window.addEventListener('beforeunload', h);
       return () => window.removeEventListener('beforeunload', h);
-    }, [canSend]);
+    }, [canSend, ctxCanSend]);
     // Put the comments list back exactly where the user left it after the keyboard closes
     useLayoutEffect(() => {
       const sc = scrollRef.current;
@@ -506,15 +518,15 @@
     };
 
     /* ----- Pills ----- */
-    const upsertPill = (pill) => setStaged((s) => {
+    const upsertPill = (pill) => (pill.kind === 'script' ? setStaged : setLibStaged)((s) => {
       const i = s.findIndex((p) => p.cat === pill.cat);
       if (i < 0) return [...s, pill];
       const n = [...s]; n[i] = pill; return n;
     });
-    const addCatPill = (cat) => setStaged((s) => (s.some((p) => p.cat === cat) ? s : [...s, { kind: 'cat', cat }]));
+    const addCatPill = (cat) => setLibStaged((s) => (s.some((p) => p.cat === cat) ? s : [...s, { kind: 'cat', cat }]));
     const unstageSwap = (cat) => {
-      if (text.trim()) upsertPill({ kind: 'cat', cat });
-      else setStaged((s) => s.filter((p) => p.cat !== cat));
+      if (libText.trim()) upsertPill({ kind: 'cat', cat });
+      else setLibStaged((s) => s.filter((p) => p.cat !== cat));
     };
     const removePill = (pill) => {
       if (pill.kind === 'script') setStagedScript(null);
@@ -528,7 +540,7 @@
        - tapping any other item -> it becomes the new pick
        With an earlier choice, the item EN EL REEL can be picked to go back to it ("→ Sofía", "En lugar de Valentina"). */
     const pickAsset = (cat, asset) => {
-      const current = staged.find((p) => p.cat === cat && p.kind === 'swap');
+      const current = libStaged.find((p) => p.cat === cat && p.kind === 'swap');
       const base = logged[cat] || RR.libraryFor(cat)[0].id;   // what the reel uses without a new pick
       if (asset.id === base || (current && current.assetId === asset.id)) { if (current) unstageSwap(cat); return; }
       upsertPill({ kind: 'swap', cat, assetId: asset.id });
@@ -543,7 +555,7 @@
       skipDrawerAnim.current = false;
       if (libCat === cat) { closeLibrary(); return; }
       setLibCat(cat);
-      if (text.trim()) addCatPill(cat);
+      if (libText.trim()) addCatPill(cat);
       if (focused && inputRef.current) inputRef.current.blur();
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
     };
@@ -561,17 +573,22 @@
     };
     const onType = (val) => {
       setText(val);
-      if (libCat && val.trim().length > 0) addCatPill(libCat);
+      if (libCat && val.trim().length > 0) setStaged((s) => (s.some((p) => p.cat === libCat) ? s : [...s, { kind: 'cat', cat: libCat }]));
     };
 
     /* ----- Send (1 send = 1 change card) ----- */
     const toTag = (p) => (p.kind === 'script' ? { kind: 'script', cat: 'guion', text: stagedScript } : { ...p });
-    const resetComposer = () => { setText(''); setStaged([]); setStagedScript(null); setTsOn(false); };
+    const resetComposer = () => { setText(''); setStaged([]); setStagedScript(null); setTsOn(false); intentRef.current = false; };
+    /* opts.ctx = send the box next to the point (its own text and tags, its point) instead of the general box */
     const send = (opts = {}) => {
-      const body = text.trim();
-      if (!canSend) return;
+      const fromCtx = !!opts.ctx && !!ctx;
+      const src = fromCtx
+        ? { text: ctx.text || '', staged: ctx.tags || [], ok: ctxCanSend, pin: ctx.pin, script: null, conflicts: conflictsOf(ctx.tags || []) }
+        : { text, staged, ok: canSend, pin, script: stagedScript, conflicts: conflictsNow };
+      const body = src.text.trim();
+      if (!src.ok) return;
       // Single-override rule: one replacement per category per video (only choices still in force count)
-      const conflicts = conflictsNow;   // worked out once per redraw (see conflictsNow above)
+      const conflicts = src.conflicts;   // worked out once per redraw (see conflictsNow above)
       /* ONE rule for every replacement: the newest choice always goes on its own NEW comment card
          (with the text just written, or with the gray sentence "Cambiar el personaje por Valentina" if there's none).
          The earlier comment:
@@ -626,7 +643,7 @@
       }
       let flash = null;
       // a snapshot of everything as it was, for "Deshacer"
-      const before = { comments, script: video.script, text, staged, stagedScript, tsOn, pin };   // + the point
+      const before = { comments, script: video.script, text, staged, stagedScript, tsOn, pin, ctx: fromCtx ? RR.reelPinDrafts[key] : null };   // + the point (and its box)
       const earlierKept = [];
       groups.forEach(({ comment, items }) => {
         const replaces = (tg) => isLiveAsset(tg) && items.some((cf) => cf.pill.cat === tg.cat);
@@ -642,7 +659,7 @@
       // Every staged choice goes on the new comment
       /* a choice that replaces an earlier one remembers it ("prev"), so deleting this new comment later
          brings the earlier choice back (un-crossed, or its card restored if it had been removed). */
-      const rest = staged.map((p) => {
+      const rest = src.staged.map((p) => {
         const tag = toTag(p);
         const cf = conflicts.find((x) => x.pill === p);
         if (cf) tag.prev = { commentId: cf.comment.id, tag: cf.oldTag, kept: hasWords(cf.comment), time: cf.comment.time, createdAt: cf.comment.createdAt };
@@ -651,14 +668,18 @@
       if (body || rest.length) {
         const id = RR.newId('c');
         // + the point not sent yet (its number and its "En 0:04" are set by the store, see ADD_COMMENT)
-        dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn ? Math.floor(t) : null, tags: rest, pin: pin || undefined });
+        dispatch({ type: 'ADD_COMMENT', key, id, text: body, time: body && tsOn && !fromCtx ? Math.floor(t) : null, tags: rest, pin: src.pin || undefined });
         flash = id;
-        if (pin && onPin) onPin(null);
+        if (src.pin) RR.setReelPinDraft(key, null);
       }
-      if (stagedScript != null) dispatch({ type: 'SET_SCRIPT', key, text: stagedScript });
-      resetComposer();
-      setLibCat(null);
-      if (inputRef.current) inputRef.current.blur();
+      if (fromCtx) {
+        if (aim && aim.btnRef.current) aim.btnRef.current.focus({ preventScroll: true });   // the box closed: the focus goes back to its button
+      } else {
+        if (stagedScript != null) dispatch({ type: 'SET_SCRIPT', key, text: stagedScript });
+        resetComposer();
+        setLibCat(null);
+        if (inputRef.current) inputRef.current.blur();
+      }
       setFlashId(flash);
       /* 'undo' mode: highlight the earlier card(s) too and offer "Deshacer" (not when leaving the screen) */
       if (undoMode && conflicts.length && !opts.thenClose) {
@@ -669,9 +690,10 @@
           : one.pill.kind === 'script' ? W.doneScript : W.done(RR.tagLabel(one.oldTag), RR.tagLabel(one.pill));
         showToast({ text: msg, action: W.undo, undo: true, onAction: () => {
           dispatch({ type: 'RESTORE_COMMENTS', key, comments: before.comments, script: before.script });
-          setText(before.text); setStaged(before.staged); setStagedScript(before.stagedScript); setTsOn(before.tsOn);
-          if (before.pin && onPin) onPin(before.pin);   // the point comes back too (with the next free number)
-          seenPills.current = new Set(before.staged.map(pillKey));   // the tags come back without the "pop"
+          if (before.ctx) RR.setReelPinDraft(key, before.ctx);   // the box next to the point comes back as it was
+          else { setText(before.text); setStaged(before.staged); setStagedScript(before.stagedScript); setTsOn(before.tsOn); }
+          if (before.pin && onPin) onPin(before.pin);   // the phone's point comes back too (with the next free number)
+          if (!before.ctx) seenPills.current = new Set(before.staged.map(pillKey));   // the tags come back without the "pop"
         } });
       }
       // "Cambiar y editar comentario" -> once saved, open the earlier comment in the edit sheet
@@ -694,17 +716,29 @@
        on desktop it guards navigating away (day list, week / month, sidebar): proceed = the navigation to resume after "Enviar y salir" / "Salir sin enviar".
        Returns true when the alert was shown. */
     const leaveGuard = (proceed, mode) => {
-      // Only warn when there is something to send (a lone category tag is not worth a warning)
-      if (canSend && !readOnly) {
-        // Shows what is pending: the draft text and its tags
-        const pending = html`<div class="mt-3 flex flex-col gap-2 rounded-xl bg-background p-3">
-          ${staged.length > 0 && html`<div class="flex flex-wrap gap-1.5">${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} size="sm" staged=${true} />`)}</div>`}
-          ${/* "Enviar y salir" doesn't open a second sheet; this line says what gets replaced instead */''}
+      // Only warn when there is something to send (a lone category tag is not worth a warning), in either box
+      if ((canSend || ctxCanSend) && !readOnly) {
+        // the box next to the point: "Punto 2 · 0:04: «quitar la calabaza»" (or the gray sentence when it only has a replacement)
+        // each unsent box is drawn like the saved change it will become (the thread's card): its point's number, tags and moment on top, then its text
+        const pendingCard = (pn, tags, time, txt) => {
+          const hasHead = pn != null || tags.length > 0 || time != null;
+          const sentence = !txt && RR.swapSentence(tags);
+          return html`<div class="rr-cm-pending min-w-0 rounded-2xl px-3.5 py-3">
+            ${hasHead && html`<div class="flex flex-wrap items-center gap-1.5">
+              ${pn != null && html`<${RR.PinBadge} n=${pn} />`}
+              ${tags.map((tg) => html`<${TagBadge} key=${pillKey(tg)} tag=${tg} size="sm" />`)}
+              ${time != null && html`<${TimeBadge} time=${time} />`}
+            </div>`}
+            ${txt && html`<p class=${cx('wrap-any whitespace-pre-line text-[15px] leading-relaxed', hasHead && 'mt-1')} style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${txt}</p>`}
+            ${sentence && html`<p class=${cx('wrap-any text-[14px] italic leading-relaxed text-muted', hasHead && 'mt-1')}>${sentence}</p>`}
+          </div>`;
+        };
+        const ctxPending = ctxCanSend && pendingCard(ctx.pin.n, ctx.tags || [], Math.floor(ctx.pin.t || 0), (ctx.text || '').trim());
+        const generalPending = canSend && html`<div class="flex flex-col gap-2">
           ${undoMode && aheadLines(conflictsNow, '')}
-          ${text.trim() && html`<p class="wrap-any whitespace-pre-line text-[14px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${text.trim()}</p>`}
-          ${/* no text -> the same gray sentence a comment card shows, e.g. "Cambiar el personaje por Toño" */''}
-          ${!text.trim() && RR.swapSentence(staged) && html`<p class="wrap-any text-[14px] italic leading-relaxed text-muted">${RR.swapSentence(staged)}</p>`}
+          ${pendingCard(null, staged, tsOn && text.trim() ? Math.floor(t) : null, text.trim())}
         </div>`;
+        const pending = html`<div class="mt-3 flex flex-col gap-2">${ctxPending}${generalPending}</div>`;
         /* A bottom sheet, not a centred dialog. No "Seguir editando": tapping outside the
            sheet, dragging it down or the phone's Back key closes it and leaves everything as it was (the draft stays in
            the text box; the keyboard is NOT opened automatically). */
@@ -715,12 +749,18 @@
           extra: pending,
           actions: [
             /* approving: the main action sends the change (the reel then stays under review, so there is nothing to approve); the other discards it and approves */
-            { label: mode === 'approve' ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: () => { setDialog(null); send(mode === 'approve' ? {} : proceed ? { after: proceed } : { thenClose: true }); } },
+            { label: mode === 'approve' ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: () => {
+              setDialog(null);
+              const last = mode === 'approve' ? {} : proceed ? { after: proceed } : { thenClose: true };
+              // both boxes pending: the point's change goes first, then the general one (which then resumes the navigation)
+              if (ctxCanSend && canSend) { send({ ctx: true }); send(last); } else if (ctxCanSend) send({ ...last, ctx: true }); else send(last);
+            } },
             { label: mode === 'approve' ? 'Aprobar sin enviar' : 'Salir sin enviar', variant: 'dangerGhost', onClick: () => {
               setDialog(null);
               if (!proceed) { close(); return; }
               resetComposer(); delete RR.panelDrafts[key];   // desktop: the draft is dropped, then the navigation goes ahead
-              if (onPin) onPin(null);   // its point too
+              latestDraft.current = { text: '', staged: [], stagedScript: null, tsOn: false };   // (or unmounting would save it again)
+              if (onPin) onPin(null);   // its point and its box too
               proceed();
             } },
           ],
@@ -734,10 +774,17 @@
     /* tells the main screen whether this reel has an unsent change, so "Aprobar reel" can look disabled and ask first (RR.usePendingDraft) */
     useEffect(() => {
       if (!panel) return undefined;
-      RR.pendingDraft = { key, active: canSend && !readOnly, ask: (proceed) => guardRef.current(proceed, 'approve') };
+      RR.pendingDraft = { key, active: (canSend || ctxCanSend) && !readOnly, ask: (proceed) => guardRef.current(proceed, 'approve'),
+        askLeave: (proceed) => guardRef.current(proceed, 'leave') };   // askLeave: another day / week / month / section (RR.guardedDispatch, js/app.js)
       window.dispatchEvent(new Event('rr-pending'));
       return () => { RR.pendingDraft = null; window.dispatchEvent(new Event('rr-pending')); };
-    }, [canSend, readOnly, key]);
+    }, [canSend, ctxCanSend, readOnly, key]);
+    // the player's box sends through this (its text and tags live in the draft, the sending rules here)
+    useEffect(() => {
+      if (!panel) return undefined;
+      RR.panelApi[key] = { sendCtx: () => send({ ctx: true }) };
+      return () => { delete RR.panelApi[key]; };
+    });
     /* desktop: any click on the main menu or the day list / week / month controls asks first when there is an unsent change.
        Capture phase so it runs before the app's own handlers; the click is replayed (with the guard off) once the person decides. */
     useEffect(() => {
@@ -891,7 +938,7 @@
         class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10">
         <${Icon} name=${!marking && (libCat || scriptEdit) ? 'arrow-left' : 'xmark'} class="text-[18px]" />
       </button>
-      ${takesPins && !marking && !scriptEdit && html`<button type="button" onClick=${startMark}
+      ${!panel && takesPins && !marking && !scriptEdit && html`<button type="button" onClick=${startMark}
         class="rr-mark-btn absolute right-2 top-2 z-10 inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium text-white">
         <${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinMark}</button>`}
       <div class=${cx('relative flex', fz ? cx('min-h-0 flex-1 items-center justify-center', marking ? 'rr-cs-stage' : 'px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
@@ -974,31 +1021,23 @@
     /* Line breaks typed in the text box show on cards, replies and previews ("whitespace-pre-line" on those texts) */
     const card = (c) => {
       const menuOpen = menu && menu.commentId === c.id && !menu.replyId;
-      /* a change with a pin: its number leads the tags row; hover (mouse) highlights its pin and dims the others; a click
-         (not on the card's own buttons) highlights it too and shows its moment. Same classes as Diseño (css/theme.css). */
+      /* a change with a pin: its number leads the tags row. Only the number and the time are buttons (they highlight the pin and
+         show its moment); the card itself looks and acts like any other. */
       const pn = c.pin ? c.pin.n : null;
-      const pinCls = pn != null && pf.on != null ? (pf.on === pn ? 'is-pin-on' : 'is-pin-dim') : pf.on != null ? 'is-pin-dim' : null;
-      const pinProps = pn == null ? {} : {
-        'data-pin-n': pn,
-        onPointerEnter: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(pn); },
-        onPointerLeave: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(null); },
-        onClick: (e) => {
-          if (e.target.closest('button, [role="menu"]')) return;
-          const on = pf.selN === pn;
-          pf.toggle(pn);
-          if (!on && c.pin.t != null) showPinMoment(c.pin);
-        },
+      const goToPin = () => {
+        if (pf.selN !== pn) pf.toggle(pn);
+        if (c.pin.t != null) showPinMoment(c.pin);
       };
-      return html`<div key=${c.id} id=${'cm-' + c.id} ...${pinProps} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop', pn != null && 'has-pin', pinCls)}>
+      return html`<div key=${c.id} id=${'cm-' + c.id} data-pin-n=${pn == null ? undefined : pn} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
         ${/* no outline around the card; the lighter fill is enough */''}
         ${/* No author name ("Marco") on the client's own cards: the card starts with the change itself
              (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
         <div class="rr-cm-row flex items-start gap-2">
           ${hasHead(c)
             ? html`<div class="rr-cm-head flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                ${pn != null && html`<${RR.PinBadge} n=${pn} />`}
+                ${pn != null && html`<${RR.PinBadge} n=${pn} onClick=${goToPin} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`}
                 ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
-                ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
+                ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => (pn != null ? goToPin() : seek(c.time))} />`}
               </div>`
             : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
           <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
@@ -1057,7 +1096,7 @@
       // the chips row is drawn above the scrolling area (see "chipsAbove" in the layout below), not inside it
       middle = html`
         <div class="pt-2 drawer-in">
-          <${RR.LibraryPanel} cat=${libCat} staged=${staged} logged=${logged}
+          <${RR.LibraryPanel} cat=${libCat} staged=${libStaged} logged=${logged}
             onToggleAsset=${toggleAsset} onPreview=${preview}
             onZoom=${(i) => setLightbox({ mode: 'carousel', index: i })}
             scriptText=${latestScript} scriptEdited=${stagedScript != null || video.script != null}
@@ -1098,14 +1137,15 @@
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${(staged.length > 0 || pin) && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* desktop tags wrap; the carousel is phone only */''}
               ${/* the point not sent yet leads the tags ("Punto N", ✕ removes it) */''}
-              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => onPin && onPin(null)} />`}
+              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => { if (onPin) onPin(null); RR.releaseEmptyField(); }} />`}
               ${/* tapping a tag (not its "x") opens its element; see openFromTag */''}
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}
             ${/* says, before sending, which earlier choice this tag will replace (only in 'undo' mode) */''}
             ${undoMode && aheadLines(conflictsNow)}
             <textarea ref=${inputRef} data-rr-composer rows="1" value=${text} placeholder=${placeholder} aria-label="Describe los cambios"
-              onChange=${(e) => onType(e.target.value)} onFocus=${() => { setFocused(true); if (RR.isTouch && !panel) { kbSeen.current = false; setKbOpen(true); } }}
+              onChange=${(e) => onType(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (canSend) send(); } }}
+              onFocus=${() => { setFocused(true); if (RR.isTouch && !panel) { kbSeen.current = false; setKbOpen(true); } }}
               onBlur=${() => {
                 // Tapping the video player must not close the keyboard: put the cursor back in the box
                 if (keepKb.current) { const el = inputRef.current; if (el) setTimeout(() => el.focus({ preventScroll: true }), 0); return; }
@@ -1159,14 +1199,14 @@
         </div>`;
 
     const menuComment = sheet && comments.find((c) => c.id === sheet.commentId);
-    const stagedChar = staged.find((p) => p.cat === 'personaje' && p.kind === 'swap');
+    const stagedChar = libStaged.find((p) => p.cat === 'personaje' && p.kind === 'swap');
 
     /* desktop panel. Top to bottom: title, text box, "Comenta o cambia un elemento" accordion (one open at a time,
        same libraries as the phone), then the cards. While the script editor is open it takes the whole panel. */
     if (panel) {
       const valueOf = (cat) => {
         if (cat === 'guion') return (video.media && video.media.scriptName) || '';   // the script's name, like the other sections' selected item
-        const pick = staged.find((p) => p.cat === cat && p.kind === 'swap');
+        const pick = libStaged.find((p) => p.cat === cat && p.kind === 'swap');
         const a = RR.asset(cat, pick ? pick.assetId : (logged[cat] || (RR.libraryFor(cat)[0] || {}).id));
         return a ? a.name : '';
       };
@@ -1197,7 +1237,7 @@
             ${/* no count badge on the accordion rows (the header text already shows the change) */''}
           </button>
           ${open && html`<div class=${cx(!skipDrawerAnim.current && 'drawer-in', 'pt-1')}>
-            <${RR.LibraryPanel} cat=${c.id} staged=${staged} logged=${logged}
+            <${RR.LibraryPanel} cat=${c.id} staged=${libStaged} logged=${logged}
               onToggleAsset=${toggleAsset} onPreview=${preview}
               onZoom=${(i) => setLightbox({ mode: 'carousel', index: i })}
               scriptText=${latestScript} scriptBase=${RR.SCRIPT} scriptName=${video.media && video.media.scriptName} scriptEdited=${stagedScript != null || video.script != null}
@@ -1227,12 +1267,18 @@
                   </div>
                 </div>`}
                 <div ref=${composerRef}>${composerBox}</div>
+                ${/* desktop: "Señalar en el video" mode (RR.MainScreen owns it). Space still plays / pauses when this button has the focus (data-space-plays); Enter presses it */''}
+                ${aim && html`<button type="button" ref=${aim.btnRef} data-space-plays aria-pressed=${aim.on} aria-label=${aim.on ? RR.REEL_PIN_WORDS.aimExit : null}
+                  onClick=${aim.on ? aim.stop : aim.start} class=${cx('rr-aim-btn mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-medium', aim.on && 'is-on')}>
+                  <${Icon} name=${RR.REEL_PIN_WORDS.aimIcon} class="text-[13px]" />${RR.REEL_PIN_WORDS.aimButton}${aim.on && html`<${Icon} name="xmark" class="ml-auto text-[13px]" />`}
+                </button>`}
               </div>`}
             </div>
             ${/* the libraries area only takes the height it needs, so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks and scrolls */''}
             <div ref=${scrollRef} class="min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain" style=${{ flex: '1 1 auto' }}>
               ${/* the question is the header row of the list (same hairline above it, tight to the rows below) so it reads as the title of the accordion, not a loose caption */''}
-              ${!readOnly && html`<div class="rr-acc-wrap mb-4"><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}<span class="rr-colon">:</span></p><div class="rr-acc-card">${accordion}</div></div>`}
+              ${!readOnly && html`<div class="rr-acc-wrap mb-4" data-keep-ctx><p class="rr-acc-head text-[13px] font-medium text-muted">${RR.CHIPS_LABEL}<span class="rr-colon">:</span></p>
+                ${ctx && html`<p class="rr-acc-target"><${Icon} name="location-dot" />${RR.REEL_PIN_WORDS.libTarget(ctx.pin.n)}</p>`}<div class="rr-acc-card">${accordion}</div></div>`}
               ${readOnly && comments.length > 0 && html`<div class="flex min-w-0 flex-col gap-2.5 px-4 pb-6 pt-2">${comments.map(card)}</div>`}
               ${readOnly && comments.length === 0 && html`<p class="px-4 text-[14px] text-muted">No hay cambios enviados para este reel.</p>`}
               ${/* "Tus cambios" is a plain section always visible right below the accordion (no drawer, no sticky, no auto fold); it scrolls with the panel */''}

@@ -329,10 +329,10 @@
       setPinTick((t) => t + 1);
     };
     useEffect(() => { pinFocus.clear(); }, [d.id]);
-    // Esc removes the point not sent yet. A dialog / menu / sheet open on top handles Esc first (RR.backStack marks it handled).
+    // Esc removes the point not sent yet and lets go of an empty text box (RR.releaseEmptyField). A dialog / menu / sheet open on top handles Esc first (RR.backStack marks it handled).
     useEffect(() => {
       if (!newPin) return undefined;
-      const h = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) setNewPin(d.id, null); };
+      const h = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { setNewPin(d.id, null); RR.releaseEmptyField(); } };
       window.addEventListener('keydown', h);
       return () => window.removeEventListener('keydown', h);
     }, [!!newPin, d.id]);
@@ -408,7 +408,7 @@
       const STATUS_TXT = { approved: 'Aprobado', changes: 'Cambios solicitados', discarded: 'Se rehará' };
       return html`<div class="rr-dsplit flex min-h-0 flex-1">
         ${/* with a single design the list column is not needed */''}
-        ${list.length > 1 && html`<${RR.SideCol} label="Diseños por aprobar">
+        ${list.length > 1 && html`<${RR.SideCol} label="Diseños por aprobar" badge=${todo}>
           ${todo === 0 && html`<div class="rr-side-head"><span class="inline-flex h-8 shrink-0 items-center self-start whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium"><${Icon} name="check" class="mr-1.5 text-[11px]" />Todo revisado</span></div>`}
           <div ref=${stripRef} class="rr-day-list">
             ${list.map((x, i) => {
@@ -533,6 +533,7 @@
       <div class="min-h-0 shrink-0 px-4 pb-3">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           <textarea ref=${ref} value=${val} rows="3" onChange=${(e) => setVal(e.target.value)} placeholder=${hint} aria-label=${title}
+            onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (val.trim() && (mode === 'reply' || val.trim() !== start.trim())) onSave(val.trim()); } }}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           <div class="flex justify-end px-2 pb-2">
             <button type="button" disabled=${!val.trim() || (mode !== 'reply' && val.trim() === start.trim())} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
@@ -750,9 +751,9 @@
       <div ref=${composerRef} class="shrink-0 px-4 pb-4">
         <div class="rr-input rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           ${/* "Punto N" chip while a point waits to be sent (its ✕ removes the point, so does Esc) */''}
-          ${pin && html`<div class="flex gap-1.5 px-3 pt-3"><${RR.PinChip} key=${pin.n} n=${pin.n} onRemove=${onClearPin} /></div>`}
+          ${pin && html`<div class="flex gap-1.5 px-3 pt-3"><${RR.PinChip} key=${pin.n} n=${pin.n} onRemove=${() => { onClearPin(); RR.releaseEmptyField(); }} /></div>`}
           <textarea ref=${inputRef} data-rr-composer rows="2" value=${text} placeholder=${pin ? RR.DESIGN_WORDS.pinPlaceholder : RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
-            onChange=${(e) => setText(e.target.value)}
+            onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) send(); } }}
             class=${cx('block w-full resize-none bg-transparent px-3 pb-1 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted', pin ? 'pt-2' : 'pt-3')}></textarea>
           <div class="flex items-center justify-end px-2 pb-2">
             <button type="button" disabled=${!text.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${send}
@@ -803,7 +804,7 @@
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           ${ownPin && html`<div class="flex gap-1.5 px-3 pt-3"><${RR.PinChip} key=${ownPin.n} n=${ownPin.n} onRemove=${clearPin} /></div>`}
           <textarea ref=${inputRef} rows="1" value=${text} placeholder=${ownPin ? RR.DESIGN_WORDS.pinPlaceholder : RR.DESIGN_WORDS.hint} aria-label="Describe los cambios"
-            onChange=${(e) => setText(e.target.value)}
+            onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) send(); } }}
             class=${cx('block w-full resize-none bg-transparent px-3 pb-1 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted', ownPin ? 'pt-2' : 'pt-3')}></textarea>
           <div class="flex items-center justify-between gap-2 px-2 pb-2">
             ${editable ? html`<button type="button" onClick=${startMark}

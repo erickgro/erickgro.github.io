@@ -13,6 +13,8 @@
                       (paso 3b: también <video> y <canvas>, con el tamaño del video; x o y fuera de 0–1 = franja vacía)
      PC.reel()        paso 3b: estado de "Pedir cambios" de un reel en el teléfono (modo marcar, object-fit, tamaño, qué partes se ven)
      PC.quota(extra)  paso 3b: hace fallar localStorage.setItem cuando el valor crece más de `extra` caracteres; PC.quota(null) lo devuelve
+     PC.layout()      paso 3c: lista (px o "cajón abierto/cerrado"), botón y punto del cajón, medio, panel, --app-h, innerHeight, foco
+     PC.kb(px)        paso 3c: teclado simulado de `px` de alto (falsea visualViewport.height y dispara resize); PC.kb(0) lo quita
    Cálculo "independiente": no usa RR.mediaMap; toma el rect del elemento que se VE (img / video / canvas), su object-fit y el tamaño
    del archivo (naturalWidth o videoWidth; en modo canvas, el del <video> hermano). Supone sin borde ni padding en el medio.
    Creado por el orquestador en el paso 2 (v3.139). Cada paso lo amplía y anota el paso junto a cada función nueva. */
@@ -201,6 +203,29 @@
         if (String(k).startsWith('rr-prototype')) base = String(val).length;
       };
       return 'setItem falla por encima de ' + (base + extra) + ' car.';
+    },
+    // paso 3c: anchos de la lista (columna, o "cajón abierto/cerrado"), del medio que se ve (img / video / canvas) y del panel;
+    // --app-h, innerHeight y el foco. Sirve para medir antes y después y con el teclado simulado (PC.kb).
+    layout() {
+      const W = (el) => (el ? Math.round(el.getBoundingClientRect().width) : 0);
+      const col = document.querySelector('.rr-side-col');
+      const media = [...document.querySelectorAll('.rr-stage img, .rr-stage video, .rr-stage canvas, .rr-dstage img')].filter(visible)[0];
+      const r = media ? media.getBoundingClientRect() : null;
+      return { ancho: innerWidth, lista: !col ? 'no hay' : col.classList.contains('is-drawer') ? (col.classList.contains('is-open') ? 'cajón abierto' : 'cajón cerrado') : W(col) + 'px',
+        boton: !!document.querySelector('.rr-side-open'), punto: (document.querySelector('.rr-side-open .rr-dot') || {}).textContent ?? null,
+        medio: r ? Math.round(r.width) + '×' + Math.round(r.height) : null, panel: W(document.querySelector('.rr-panel-wrap')),
+        appH: getComputedStyle(document.documentElement).getPropertyValue('--app-h') || '(sin fijar)', innerHeight, shell: Math.round(document.querySelector('.app-shell').getBoundingClientRect().height),
+        foco: document.activeElement && document.activeElement.tagName };
+    },
+    // paso 3c: teclado simulado. El navegador integrado no abre uno: se falsea visualViewport.height (px = alto del teclado)
+    // y se dispara su evento resize, como hace Safari. PC.kb(0) lo quita.
+    kb(px) {
+      const vv = window.visualViewport;
+      if (!PC._vvH) PC._vvH = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(vv), 'height');
+      if (!px) delete vv.height;
+      else Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - px });
+      vv.dispatchEvent(new Event('resize'));
+      return PC.layout();
     },
     line(r) {
       if (!r) return 'sin resultado';

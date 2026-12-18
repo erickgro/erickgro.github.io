@@ -4,7 +4,7 @@
    bottom action bar (states A to E from the brief).
    ===================================================================== */
 (function () {
-  const { useState, useRef, useEffect } = React;
+  const { useState, useRef, useEffect, useLayoutEffect } = React;
   const { html, cx, Icon, Button, IconButton } = RR;
 
   /* ---------- Header: menu + title + Semana/Mes toggle ---------- */
@@ -548,13 +548,95 @@
       </div>`;
   }
 
+  /* The box next to a point (desktop): "Punto N · 0:04" + ✕, a text box, the library tags chosen for this point, "Eliminar" and
+     "Enviar cambio". Its text and tags live in the draft (RR.reelPinDrafts), the sending rules in RR.ChangesScreen (RR.panelApi).
+     It opens below the point when the point is in the top half of the video and above it otherwise, with an arrow to the point, and
+     is kept inside the video's frame (sideways too: only the arrow keeps pointing at the point). */
+  function PointBox({ box, pin, getPoint, wrapRef }) {
+    const elRef = useRef(null);
+    const taRef = useRef(null);
+    const d = box.draft;
+    const text = d.text || '';
+    const tags = d.tags || [];
+    const [flashing, setFlashing] = useState(false);
+    const place = () => {
+      const el = elRef.current, wrap = wrapRef.current;
+      if (!el || !wrap) return;
+      const pt = getPoint();
+      if (!pt) { el.style.visibility = 'hidden'; return; }
+      const wr = wrap.getBoundingClientRect();
+      const W = wrap.clientWidth, H = wrap.clientHeight;
+      const px = pt.x - wr.left, py = pt.y - wr.top;
+      const bw = Math.min(296, W - 16);
+      el.style.width = bw + 'px';
+      const bh = el.offsetHeight;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const down = pin.y < 0.5;
+      // the drop hangs 34px above the tip (css/theme.css .rr-pin-drop): below the point the arrow touches the tip, above it the top of the drop
+      const top = clamp(down ? py + 12 : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
+      let top2 = top;
+      // iPad keyboard: the layout does not shrink on this width, only the visual viewport does; lift the box so it stays above the keys
+      const vv = window.visualViewport;
+      if (vv && RR.isTouch) {
+        const room = vv.offsetTop + vv.height - 8 - wr.top;   // lowest point the box may reach, in the wrapper's coordinates
+        if (top2 + bh > room) top2 = Math.max(vv.offsetTop - wr.top + 8, room - bh);
+      }
+      const left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
+      el.style.left = left + 'px'; el.style.top = top2 + 'px';
+      el.style.setProperty('--arrow-x', clamp(px - left, 20, bw - 20) + 'px');
+      el.dataset.side = top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
+      el.style.visibility = '';
+    };
+    useLayoutEffect(place);
+    useEffect(() => {
+      const wrap = wrapRef.current;
+      if (!wrap) return undefined;
+      const ro = new ResizeObserver(place);
+      ro.observe(wrap);
+      window.addEventListener('resize', place);
+      const vv = window.visualViewport;
+      if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
+      return () => {
+        ro.disconnect(); window.removeEventListener('resize', place);
+        if (vv) { vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); }
+      };
+    }, []);
+    RR.useAutosize(taRef, text, 96);
+    // a point was just placed (or "Señalar en el video" was pressed with this box open): the cursor goes to the text box
+    useEffect(() => { if (box.focusTick) RR.takeKeyboard(taRef.current); }, [box.focusTick]);
+    useEffect(() => {
+      if (!box.flash) return undefined;
+      setFlashing(true);
+      const tm = setTimeout(() => setFlashing(false), 900);
+      return () => clearTimeout(tm);
+    }, [box.flash]);
+    const W = RR.REEL_PIN_WORDS;
+    const title = W.boxTitle(pin.n, RR.formatTime(Math.floor(pin.t || 0)));
+    return html`<div ref=${elRef} role="dialog" aria-label=${RR.DESIGN_WORDS.pinLabel(pin.n)} class=${cx('rr-ctx', flashing && 'is-flash')} style=${{ visibility: 'hidden' }}>
+      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${title}</span>
+        <button type="button" aria-label=${W.boxClose} title=${W.boxClose} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" class="text-[13px]" /></button></div>
+      ${tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${tags.map((tg) => html`<${RR.TagBadge} key=${tg.cat + tg.kind + (tg.assetId || '')} tag=${tg} size="sm" staged=${true} onRemove=${() => box.onRemoveTag(tg)} />`)}</div>`}
+      <textarea ref=${taRef} rows="1" value=${text} placeholder=${W.boxPlaceholder} aria-label=${'Comentario del ' + RR.DESIGN_WORDS.pinLabel(pin.n)}
+        onChange=${(e) => box.onText(e.target.value)}
+        onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (box.canSend) box.onSend(); } }}
+        class="rr-ctx-input"></textarea>
+      <div class="rr-ctx-actions">
+        <button type="button" onClick=${box.onDiscard} class="rr-ctx-del">${W.boxDelete}</button>
+        <button type="button" disabled=${!box.canSend} onClick=${box.onSend} class="rr-ctx-send rr-btn-fill">${RR.SAVE_LABEL}</button>
+      </div>
+    </div>`;
+  }
+
   /* pinMode (desktop only, null otherwise) = pins on this reel, from RR.MainScreen:
-     { accepts, pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token, onSnapshot(token, dataUrl), onPinClick(n) }.
-     accepts = the panel takes changes: then a click on the picture pauses the reel and marks a point on that frame (another click moves it);
-     otherwise the click plays / pauses. Play / pause also lives on the controls' button and on the Space key. */
+     { accepts, aiming, onAimStart, onAimStop(refocus), pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token,
+       onSnapshot(token, dataUrl), onPinClick(n), onActivity() (the reel played or was scrubbed), box (the open box next to the point, or null) }.
+     accepts = the panel takes changes. A click on the picture always plays / pauses (also the Space key and the controls' button); only
+     while `aiming` ("Señalar en el video", started from the panel's button or fullscreen) does a click mark a point on that frame
+     and end the mode. */
   function Player({ video, videoRef, autoPlay, actions = null, slideClass = '', pinMode = null, holdAt = null }) {
     const ref = useRef(null);
     const boxRef = useRef(null);   // the reel's frame, used for fullscreen in canvas mode
+    const wrapRef = useRef(null);   // positioned wrapper of the picture: the pin layer and the point's box live in it
     /* Samsung Internet only: show the reel through a canvas copy (RR.ReelCanvas in js/ui.js;
        read the note there before removing). Falls back to the plain <video> if the canvas gets no picture. */
     const [useCanvas, setUseCanvas] = useState(() => RR.CANVAS_VIDEO && !RR.canvasFailed);
@@ -595,12 +677,13 @@
       const v = ref.current; if (!v) return;
       if (v.paused) { prefs.paused = false; v.play().catch(() => {}); } else { prefs.paused = true; v.pause(); }
     };
-    const seek = (s) => { if (ref.current) { ref.current.currentTime = s; setT(s); } };
+    const seek = (s) => { if (ref.current) { ref.current.currentTime = s; setT(s); } if (pinMode && pinMode.onActivity) pinMode.onActivity(); };
     const fullscreen = () => {
       const v = ref.current; if (!v) return;
-      // in canvas mode the <video> is hidden, so the reel's frame (with the canvas) goes fullscreen
+      // in canvas mode the <video> is hidden, so the reel's frame (with the canvas) goes fullscreen; so does it when it takes changes,
+      // because the frame carries the "Señalar en el video" button (a <video> in native fullscreen takes no buttons of ours)
       const box = boxRef.current;
-      if (useCanvas && box && box.requestFullscreen) { box.requestFullscreen().catch(() => {}); return; }
+      if ((useCanvas || aims) && box && box.requestFullscreen) { box.requestFullscreen().catch(() => {}); return; }
       if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
     };
@@ -615,22 +698,28 @@
         if ((e.key !== ' ' && e.code !== 'Space') || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || RR.playerHold) return;
         const el = e.target;
         if (el && el.isContentEditable) return;
-        if (el && el.closest && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"], [role="textbox"]')) return;
+        if (el && el.closest && !el.closest('[data-space-plays]') && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"], [role="textbox"]')) return;
         e.preventDefault();
         toggle();
       };
+      // "Señalar en el video" keeps the focus after a box closes: Space plays / pauses (Enter presses it), so the keyup must not press it too
+      const up = (e) => { if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.closest && e.target.closest('[data-space-plays]')) e.preventDefault(); };
       window.addEventListener('keydown', h);
-      return () => window.removeEventListener('keydown', h);
+      window.addEventListener('keyup', up);
+      return () => { window.removeEventListener('keydown', h); window.removeEventListener('keyup', up); };
     }, [desk]);
 
     /* pins (desktop). The element on screen is the <video>, or in Samsung canvas mode the <canvas> copy (the <video> is
        hidden). Either way the coordinates refer to the VIDEO file, so its videoWidth / videoHeight are passed as the natural size. */
     const aims = !!(desk && pinMode && pinMode.accepts);
+    const aiming = aims && pinMode.aiming;
+    useEffect(() => { const v = ref.current; if (aiming && v && !v.paused) v.pause(); }, [aiming]);   // "Señalar en el video" pauses the reel (a manual pause is not remembered)
     const shownMedia = () => { const box = boxRef.current; if (!box) return null; return useCanvas ? box.querySelector('canvas') : ref.current; };
     const videoSize = () => { const v = ref.current; return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null; };
     const mapNow = () => { const el = shownMedia(); const nat = videoSize(); return el && nat ? RR.mediaMap(el, nat) : null; };
-    /* A click (or a tap on an iPad) on the picture: pause, mark the point on this frame (the empty bands do nothing). The reel is
-       then seeked to exactly the stored (rounded) t, so the frame on screen is the one the admin will see, and a still of it is kept. */
+    /* While aiming, a click (or a tap on an iPad) on the picture: pause, mark the point on this frame (the empty bands do nothing) and end
+       the mode. The reel is then seeked to exactly the stored (rounded) t, so the frame on screen is the one the admin will see, and a
+       still of it is kept. In step 4 ("Seleccionar elemento") this is where the click picks the element under the cursor instead. */
     const pick = (e) => {
       const map = mapNow();
       const at = map && map.toMedia(e.clientX, e.clientY);
@@ -641,6 +730,20 @@
       const tt = Math.round(v.currentTime * 1000) / 1000;
       const tok = pinMode.onPlace({ x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
       RR.seekAndSnap(v, tt, (snap) => pinMode.onSnapshot(tok, snap));
+      pinMode.onAimStop(false);   // the cursor goes to the point's box, not back to the button
+    };
+    // fullscreen has no panel: its own "Señalar en el video" leaves fullscreen and starts the mode on the normal view
+    const [isFs, setIsFs] = useState(false);
+    useEffect(() => {
+      const h = () => setIsFs(!!boxRef.current && (document.fullscreenElement === boxRef.current || document.webkitFullscreenElement === boxRef.current));
+      document.addEventListener('fullscreenchange', h); document.addEventListener('webkitfullscreenchange', h);
+      return () => { document.removeEventListener('fullscreenchange', h); document.removeEventListener('webkitfullscreenchange', h); };
+    }, []);
+    const aimFromFullscreen = (e) => {
+      e.stopPropagation();
+      const go = () => pinMode.onAimStart();
+      const exit = document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen && document.webkitExitFullscreen();
+      if (exit && exit.then) exit.then(go, go); else go();
     };
     // Crosshair on the picture itself, plain arrow on the empty bands (a click there does nothing)
     const aimCursor = (e) => {
@@ -669,27 +772,29 @@
     const picture = html`
         ${/* the frame has a ref + "rr-reel-box" (fullscreen look in canvas mode); in canvas mode the
              <video> gets "rr-video-hidden" and RR.ReelCanvas shows the picture. See the note in js/ui.js. */''}
-        ${/* desktop, panel taking changes: the click marks a point (pick) instead of playing / pausing */''}
-        <div ref=${boxRef} class=${cx('rr-reel-box relative overflow-hidden rounded-xl bg-surface', desk ? 'w-full aspect-[9/16]' : 'h-full max-w-full aspect-[9/16]')}
-          onClick=${aims ? pick : toggle} onMouseMove=${aims ? aimCursor : undefined} style=${aims ? null : { cursor: '' }}>
+        ${/* desktop: a click plays / pauses, except while "Señalar en el video" is on (pick marks the point) */''}
+        <div ref=${boxRef} class=${cx('rr-reel-box relative overflow-hidden rounded-xl bg-surface', desk ? 'w-full aspect-[9/16]' : 'h-full max-w-full aspect-[9/16]', aiming && 'is-aiming')}
+          onClick=${aiming ? pick : toggle} onMouseMove=${aiming ? aimCursor : undefined} style=${aiming ? null : { cursor: '' }}>
           <video ref=${setRef} src=${src} poster=${RR.src(video.media.poster)}
             playsInline=${true} preload="auto" class=${cx('h-full w-full object-contain', useCanvas && 'rr-video-hidden')}
             onLoadStart=${() => setBuffering(true)} onWaiting=${() => setBuffering(true)}
             onCanPlay=${() => setBuffering(false)} onPlaying=${() => setBuffering(false)} onError=${() => setBuffering(false)}
             onSuspend=${(e) => { if (e.target.readyState < 3) setBuffering(false); }}
             onCanPlayThrough=${() => RR.videoCache.release()}
-            onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
+            onPlay=${() => { setPlaying(true); if (pinMode && pinMode.onActivity) pinMode.onActivity(); }} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); }} onLoadedMetadata=${(e) => setDur(e.target.duration)}></video>
           ${useCanvas && html`<${RR.ReelCanvas} videoRef=${ref} poster=${RR.src(video.media.poster)} fit="contain" onFallback=${() => setUseCanvas(false)} />`}
           ${buffering && html`<span role="status" aria-label="Cargando reel" style=${{ animation: 'rr-fade 200ms ease-out 250ms both' }}
             class="pointer-events-none absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70">
             <span class="h-7 w-7 animate-spin rounded-full border-[3px] border-white/25 border-t-white"></span></span>`}
-          ${/* Desktop has no big play icon over the paused picture (a click there marks a point; play / pause is
-               the controls' button or Space). The loading spinner stays. Phones keep the icon. */''}
+          ${/* Desktop has no big play icon over the paused picture (nothing should cover the frame; play / pause is a click, the
+               controls' button or Space). The loading spinner stays. Phones keep the icon. */''}
           ${!playing && !buffering && !desk && html`<span class="absolute left-1/2 top-1/2 inline-flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/70 text-white">
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
-          ${/* same hint as Diseño, while paused and taking changes (gone once a point is placed); it never catches the click */''}
-          ${aims && !playing && !pinMode.hasNew && html`<span class="rr-pin-hint rr-pin-hint-reel"><${Icon} name="location-dot" />${RR.isTouch ? RR.REEL_PIN_WORDS.hintTouch : RR.REEL_PIN_WORDS.hint}</span>`}
+          ${/* the mode's banner, fixed at the top of the picture; it never catches the click */''}
+          ${aiming && html`<span role="status" class="rr-aim-banner"><${Icon} name=${RR.REEL_PIN_WORDS.aimIcon} />${RR.isTouch ? RR.REEL_PIN_WORDS.aimBannerTouch : RR.REEL_PIN_WORDS.aimBanner}</span>`}
+          ${/* fullscreen only (css/theme.css): the same button as the panel's */''}
+          ${aims && html`<button type="button" class="rr-fs-aim" onClick=${aimFromFullscreen}><${Icon} name=${RR.REEL_PIN_WORDS.aimIcon} />${RR.REEL_PIN_WORDS.aimButton}</button>`}
         </div>`;
 
     const controls = html`<${PlayerControls} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
@@ -714,8 +819,10 @@
         </header>`}
         ${/* the picture sits in a positioned wrapper with the pin layer, outside the clipped frame (a point at the top edge
              still shows its whole drop); pins whose tip leaves the frame are hidden (clipRef) */''}
-        <div class="rr-reel-col"><div class="relative">${picture}${pinMode && html`<${RR.PinLayer} pins=${layerPins} focusN=${pinMode.focusN}
-          getMedia=${shownMedia} getNatural=${videoSize} clipRef=${boxRef} onPinClick=${pinMode.onPinClick} />`}</div>${controls}</div>
+        <div class="rr-reel-col"><div ref=${wrapRef} class="relative">${picture}${pinMode && html`<${RR.PinLayer} pins=${layerPins} focusN=${pinMode.focusN}
+          getMedia=${shownMedia} getNatural=${videoSize} clipRef=${boxRef} onPinClick=${pinMode.onPinClick} />`}
+          ${aims && pinMode.box && html`<${PointBox} box=${pinMode.box} pin=${pinMode.box.draft.pin} wrapRef=${wrapRef}
+            getPoint=${() => { const m = mapNow(); return m ? m.fromMedia(pinMode.box.draft.pin) : null; }} />`}</div>${controls}</div>
       </div>
     </div>`;
     return html`<div class="flex min-h-0 flex-1 flex-col bg-player">
@@ -1079,40 +1186,82 @@
     useEffect(() => { setApproving(false); setReasonSheet(false); }, [video.key]);
 
     /* pins on reels. The point not sent yet is shared with the phone "Pedir cambios" (RR.reelPinDrafts in js/pins.js, one per
-       reel), so moving to another reel and back, closing "Pedir cambios" or turning an iPad between layouts keeps it. On desktop
-       it is placed on the player and sent from the panel (two components that only share videoRef). Placing it is NOT a
-       decision: nothing in the store changes, so no red dot or count can move (DECISIONS.md §1, §8). */
+       reel), so turning an iPad between layouts keeps it. On desktop the draft IS the open box next to the point: it is placed on the
+       player (after "Señalar en el video"), its text and tags live in the draft, and RR.ChangesScreen sends it (RR.panelApi). Placing
+       it is NOT a decision: nothing in the store changes, so no red dot or count can move (DECISIONS.md §1, §8). */
     const reelPins = RR.useReelPinDrafts();
-    const setReelPin = RR.setReelPinDraft;
     const takesPins = state.view === 'semana' && !renewOpen && RR.reelTakesPins(video);
-    // desktop: only while the panel takes changes does a click on the reel mark a point
+    // desktop: only while the panel takes changes can a point be marked
     const pinAccepts = desk && takesPins;
     const draftReelPin = takesPins && reelPins[video.key] ? reelPins[video.key].pin : null;
     const newReelPin = pinAccepts ? draftReelPin : null;
+    const boxDraft = pinAccepts && reelPins[video.key] ? reelPins[video.key] : null;
     const pinFocus = RR.usePinFocus(video.key ? video.comments.filter((c) => c.pin).map((c) => c.pin.n) : []);
-    const [pinTick, setPinTick] = useState(0);   // +1 = put the cursor in the text box (a point was just placed)
-    useEffect(() => { pinFocus.clear(); }, [video.key]);
-    // Esc removes the point not sent yet (a dialog / sheet on top handles Esc first and marks it handled)
+    const [aiming, setAiming] = useState(false);   // the "Señalar en el video" mode
+    const [boxTick, setBoxTick] = useState(0);     // +1 = the cursor goes into the box (a point was just placed)
+    const [boxFlash, setBoxFlash] = useState(0);   // +1 = highlight the open box
+    const aimBtnRef = useRef(null);                // the panel's "Señalar en el video" button: the focus goes back to it when a box closes
+    useEffect(() => { pinFocus.clear(); setAiming(false); }, [video.key]);
+    useEffect(() => { if (!pinAccepts) setAiming(false); }, [pinAccepts]);
+    /* no box survives leaving the reel or the "Semana" view (the leave warning, RR.guardedDispatch, asked first when it held something).
+       Turning an iPad to portrait also unmounts this screen: the screen is then still the phone's, so the point is kept (the cleanup
+       reads the width itself, because the render-time `desk` is already the old one). */
+    useEffect(() => () => { if (video.key && window.matchMedia('(min-width: 900px)').matches) RR.setReelPinDraft(video.key, null); }, [video.key]);
+    useEffect(() => { if (desk && !pinAccepts && video.key && RR.reelPinDrafts[video.key]) RR.setReelPinDraft(video.key, null); }, [desk, pinAccepts, video.key]);
+    const closeBox = (refocus) => {
+      RR.setReelPinDraft(video.key, null);
+      if (refocus && aimBtnRef.current) aimBtnRef.current.focus({ preventScroll: true });
+    };
+    const startAim = () => {
+      if (!pinAccepts) return;
+      const d = RR.reelPinDrafts[video.key];
+      if (RR.reelDraftHasContent(d)) { setBoxTick((k) => k + 1); setBoxFlash((k) => k + 1); return; }   // one box at a time: back to the open one
+      if (d) RR.setReelPinDraft(video.key, null);   // an empty box closes (and its point goes)
+      setAiming(true);
+    };
+    const stopAim = (refocus) => {
+      setAiming(false);
+      if (refocus && aimBtnRef.current) aimBtnRef.current.focus({ preventScroll: true });
+    };
+    // Esc: leaves the mode, or closes the box (discarding its point). A dialog / sheet on top handles Esc first and marks it handled.
     useEffect(() => {
-      if (!newReelPin) return undefined;
-      const key = video.key;
-      const h = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) setReelPin(key, null); };
+      if (!aiming && !boxDraft) return undefined;
+      const h = (e) => {
+        if (e.key !== 'Escape' || e.defaultPrevented) return;
+        if (aiming) stopAim(true); else closeBox(true);
+      };
       window.addEventListener('keydown', h);
       return () => window.removeEventListener('keydown', h);
-    }, [!!newReelPin, video.key]);
+    }, [aiming, !!boxDraft, video.key]);
+    // an empty box closes with any click outside it (the library, which fills it, counts as inside: data-keep-ctx), with Play and with the scrubber
+    const closeEmptyBox = () => { const d = RR.reelPinDrafts[video.key]; if (d && !RR.reelDraftHasContent(d)) RR.setReelPinDraft(video.key, null); };
+    useEffect(() => {
+      if (!boxDraft) return undefined;
+      const h = (e) => { if (!(e.target && e.target.closest && e.target.closest('.rr-ctx, [data-keep-ctx]'))) closeEmptyBox(); };
+      document.addEventListener('pointerdown', h, true);
+      return () => document.removeEventListener('pointerdown', h, true);
+    }, [!!boxDraft, video.key]);
     const placeReelPin = (at) => {
       const tok = RR.placeReelDraft(video, at);
       pinFocus.clear();
-      setPinTick((k) => k + 1);
+      setBoxTick((k) => k + 1);
       return tok;
     };
     const snapReelPin = (key) => (tok, snapshot) => RR.snapReelDraft(key, tok, snapshot);
     const sentReelPins = video.key && video.status !== 'discarded'
       ? video.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, t: c.pin.t, state: 'sent' })) : [];
     const reelPinMode = desk && video.key ? {
-      accepts: pinAccepts, hasNew: !!newReelPin, focusN: pinFocus.on, onPinClick: pinFocus.jumpTo,
+      accepts: pinAccepts, aiming: pinAccepts && aiming, onAimStart: startAim, onAimStop: stopAim, onActivity: closeEmptyBox,
+      hasNew: !!newReelPin, focusN: pinFocus.on, onPinClick: pinFocus.jumpTo,
       pins: newReelPin ? [...sentReelPins, { key: 'new', n: newReelPin.n, x: newReelPin.x, y: newReelPin.y, t: newReelPin.t, state: 'new' }] : sentReelPins,
       onPlace: placeReelPin, onSnapshot: snapReelPin(video.key),
+      box: boxDraft ? {
+        draft: boxDraft, focusTick: boxTick, flash: boxFlash, canSend: RR.reelDraftCanSend(boxDraft),
+        onText: (v) => RR.patchReelDraft(video.key, { text: v }),
+        onRemoveTag: (tag) => RR.patchReelDraft(video.key, (d) => ({ tags: (d.tags || []).filter((p) => p !== tag) })),
+        onSend: () => { const api = RR.panelApi[video.key]; if (api) api.sendCtx(); },
+        onDiscard: () => closeBox(true),
+      } : null,
     } : null;
 
     /* Slide direction: compare the new position with the previous one */
@@ -1262,12 +1411,9 @@
         const headerAction = pv.locked ? null
           : pv.status === 'approved' ? html`<${RR.PanelApproved} label="Reel aprobado" onUndo=${undoOk} />`
           : null;
-        // + the point not sent yet (pin, sent with the text; onPin(null) removes it, onPin(pin) puts it back after "Deshacer"),
-        // the highlight shared with the player (pinFocus) and pinTick (a point was just placed: cursor to the text box)
-        const pk = pv.key;
+        // + the highlight shared with the player (pinFocus) and the "Señalar en el video" mode (aim: button, state, where the focus returns to)
         inner = html`<${RR.ChangesScreen} key=${pv.key} panel=${true} videoRef=${videoRef} video=${pv} dispatch=${dispatch} headerAction=${headerAction} onClose=${() => {}}
-          pin=${newReelPin} pinFocus=${pinFocus} pinTick=${pinTick}
-          onPin=${(p) => setReelPin(pk, p ? { tok: 0, pin: { ...p, n: RR.nextPinN(stateRef.current.videos[pk]) } } : null)} />`;
+          pinFocus=${pinFocus} aim=${pinAccepts ? { on: aiming, start: startAim, stop: () => stopAim(true), btnRef: aimBtnRef } : null} />`;
       }
       panel = html`<${RR.PanelWrap} stage=${state.view === 'mes'}>${inner}<//>`;   // Mes: the panel has the stage's surface
     }
@@ -1287,7 +1433,9 @@
         ${!renewOpen && html`<${DayStrip} desk=${desk} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`}
       ${/* desktop Semana = two columns: week controls + day list on the left, the reel on the right */''}
       ${split ? html`<div class="rr-split">
-        <${RR.SideCol} label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'}>
+        <${RR.SideCol} label=${semana ? 'Días de la semana' : 'Reels por aprobar del mes'} badge=${semana
+          ? [...stats.approved, ...stats.changes, ...stats.discarded, ...stats.pending].filter((d) => RR.needsDecision(RR.getVideo(state, state.weekIdx, d))).length
+          : monthBadge(state, month).count}>
           ${semana
             ? html`<${WeekRow} desk=${true} side=${true} onView=${setView} state=${state} dispatch=${dispatch} onSummary=${openSummary} onJump=${jumpWaiting} renewOpen=${renewOpen} setRenewOpen=${setRenewOpen} />
               ${!renewOpen && html`<${DayStrip} desk=${true} list=${true} state=${state} dispatch=${dispatch} onRenew=${() => setRenewOpen(true)} />`}`

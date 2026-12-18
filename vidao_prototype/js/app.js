@@ -123,15 +123,23 @@
     </div>`;
   };
 
-  /* the left column of "Reels" (week controls + day list) and of "Por aprobar" (designs) is resizable.
-     Width unit = 8px: default 256px (32 units), steps of 8px, from 208px to 400px. Drag the strip on its right edge, use the arrow keys
-     (8px per press) or double-click it to go back to the default. The size is kept across visits (localStorage "rr.sideW"). */
+  /* the left column of "Reels" (week controls + day list) and of "Por aprobar" (designs).
+     From RR.LIST_DRAWER_MAX (1200px) it is a resizable column: width unit = 8px, default 256px, from 208px to 400px. Drag the strip on its
+     right edge, use the arrow keys (8px per press) or double-click it to go back to the default; kept across visits (localStorage "rr.sideW").
+     From 900px up to that width (iPad held sideways) the column would leave the reel or the design too small for a finger, so it is a drawer:
+     a list button (with the red "Por aprobar" dot: `badge`, counted by the caller with RR.needsDecision / RR.isPending) opens it OVER the
+     content, at the saved width; the scrim, Esc / Back (RR.useBack) or choosing an item (.rr-day-row) closes it. It stays mounted while
+     closed, so the list keeps its scroll. Positions of the button: .rr-side-drawer in css/theme.css. */
   const SIDE = { def: 256, min: 208, max: 400, unit: 8 };
   const snapSide = (w) => Math.min(SIDE.max, Math.max(SIDE.min, Math.round(w / SIDE.unit) * SIDE.unit));
   RR.sideWidth = RR.sideWidth || (loadNum('rr.sideW') != null ? snapSide(loadNum('rr.sideW')) : SIDE.def);
-  RR.SideCol = function SideCol({ label, children }) {
+  RR.SideCol = function SideCol({ label, badge = 0, children }) {
     const [w, setW] = useState(RR.sideWidth);
     const ref = useRef(null);
+    const drawer = RR.useListDrawer();
+    const [open, setOpen] = useState(false);
+    useEffect(() => { if (!drawer) setOpen(false); }, [drawer]);
+    RR.useBack(drawer && open, () => setOpen(false));
     const set = (v) => { const c = v == null ? SIDE.def : snapSide(v); RR.sideWidth = c; saveNum('rr.sideW', c === SIDE.def ? null : c); setW(c); };
     const drag = (e) => {
       const el = ref.current; if (!el) return;
@@ -149,6 +157,17 @@
       e.preventDefault();
       set(w + (e.key === 'ArrowRight' ? SIDE.unit : -SIDE.unit));
     };
+    if (drawer) {
+      const pick = (e) => { if (e.target.closest && e.target.closest('.rr-day-row')) setOpen(false); };
+      return html`<div class="rr-side-drawer">
+        <${RR.IconButton} icon="list" label=${label} class="rr-side-open" dot=${badge > 0 ? badge : false} aria-expanded=${open}
+          aria-label=${badge > 0 ? `${label} (${badge} por aprobar)` : label} title=${label} onClick=${() => setOpen(true)} />
+        ${open && html`<div class="rr-side-scrim fade-in" onClick=${() => setOpen(false)}></div>`}
+        <aside class=${cx('rr-side-col', 'is-drawer', open && 'is-open')} style=${{ width: w }} aria-label=${label} aria-hidden=${!open} onClick=${pick}>
+          ${children}
+        </aside>
+      </div>`;
+    }
     return html`<aside ref=${ref} class="rr-side-col" style=${{ width: w }} aria-label=${label}>
       ${children}
       <div role="separator" aria-orientation="vertical" aria-label="Ajustar el ancho de la lista" aria-valuenow=${w} aria-valuemin=${SIDE.min} aria-valuemax=${SIDE.max} tabIndex="0" class="rr-side-grip"
@@ -157,7 +176,19 @@
   };
 
   function App() {
-    const [state, dispatch] = RR.useStore();
+    const [state, storeDispatch] = RR.useStore();
+    /* Desktop leave warning: moving to another day, week, month or section while the Reels panel holds an unsent change (in its general
+       box or in the box next to a point) first asks "¿Salir sin enviar tu cambio?" (RR.pendingDraft, js/screens/changes.js), then
+       resumes the move. Everything else goes straight through. */
+    const dispatchRef = useRef(null);
+    dispatchRef.current = storeDispatch;
+    const dispatch = useRef((a) => {
+      const g = RR.pendingDraft, s = RR.lastState;
+      const leaves = !!s && ((a.type === 'SET_WEEK' && (a.weekIdx !== s.weekIdx || (a.day != null ? a.day : 0) !== s.day))
+        || (a.type === 'SET_DAY' && a.day !== s.day) || (a.type === 'SET_VIEW' && a.view !== s.view) || (a.type === 'SET_SECTION' && a.section !== s.section));
+      if (leaves && g && g.active && g.askLeave && g.askLeave(() => dispatchRef.current(a))) return;
+      dispatchRef.current(a);
+    }).current;
     const [changes, setChanges] = useState(null);   // which video Screen 2 shows
     const [summary, setSummary] = useState(false);
     const [menu, setMenu] = useState(false);
@@ -166,16 +197,19 @@
     const videoRef = useRef(null);
     const toastTimer = useRef(null);
 
-    /* Keep the app the size of the visible screen (keyboard aware) */
+    /* App height (--app-h / --app-top on .app-shell, css/theme.css).
+       - Phone layout (< RR.DESKTOP_MIN wide), top-level page: the app follows the visible screen, so it shrinks when the keyboard
+         opens and the composer and the sheets stay above it.
+       - Desktop layout (iPad held sideways included): the app keeps the window's height and the keyboard covers its lower part.
+         Shrinking left the reel ~40px tall exactly when a tap places a pin (that tap opens the keyboard on purpose); the text boxes
+         sit at the top of the panel, above the keyboard. Decided by width, not by RR.isTouch, so a touch laptop behaves like any other.
+       - Inside a frame (e.g. the shared link) nothing is measured: the CSS fills the frame (height: 100%); mixing the frame's size
+         with the visual viewport moved the screen. */
     useEffect(() => {
       const root = document.documentElement;
-      // Only the top-level page follows the visual viewport. Inside a frame (e.g. the shared
-      // link) the frame's own size is already right, and mixing the two moved the screen.
       const vv = RR.inFrame ? null : window.visualViewport;
-      // On the top-level page we follow the visible screen (keyboard aware). Inside a frame we do NOT
-      // measure anything: the CSS fills the frame (height: 100%), so it can never get out of step with it.
       const sync = () => {
-        if (vv) {
+        if (vv && window.innerWidth < RR.DESKTOP_MIN) {
           root.style.setProperty('--app-h', vv.height + 'px');
           root.style.setProperty('--app-top', vv.offsetTop + 'px');
         } else {
@@ -217,6 +251,38 @@
       requestAnimationFrame(() => { if (videoRef.current && time) videoRef.current.currentTime = time; });
     };
     const changesVideo = changes && RR.getVideo(state, changes.weekIdx, changes.day);
+    /* An iPad turned between landscape and portrait swaps the desktop layout for the phone one (or back), so everything on screen is
+       rebuilt. Two things carry over (DECISIONS.md §8, "iPad: turning the screen"):
+       - Intent: turned to portrait with intent shown on this reel (a point, text, a tag, or a box / library touched), the phone's changes
+         view opens instead of the home screen. `changes` is cleared when going back to landscape so a later turn never reopens an old reel.
+       - Typing: if a text box had the cursor (or lost it a moment ago, because the turn rebuilt it), the new layout's box gets it back. */
+    const wasDesk = useRef(desk);
+    const typing = useRef(0);   // last time a text box had the cursor
+    useEffect(() => {
+      const mark = (e) => { if (e.target && e.target.tagName === 'TEXTAREA') typing.current = Date.now(); };
+      document.addEventListener('focusin', mark); document.addEventListener('focusout', mark);
+      return () => { document.removeEventListener('focusin', mark); document.removeEventListener('focusout', mark); };
+    }, []);
+    useEffect(() => {
+      const was = wasDesk.current; wasDesk.current = desk;
+      if (was === desk) return undefined;
+      const wasTyping = Date.now() - typing.current < 1500 || (document.activeElement && document.activeElement.tagName === 'TEXTAREA');
+      if (desk) setChanges(null);
+      else if (state.section !== 'diseno' && state.view === 'semana') {
+        const v = RR.getVideo(state, state.weekIdx, state.day);
+        if (v && v.key && RR.reelTakesPins(v)) {
+          const pd = RR.panelDrafts[v.key];
+          const intent = !!RR.reelPinDrafts[v.key] || (pd && (pd.intent || pd.text || (pd.staged || []).length || pd.stagedScript));
+          if (intent) setChanges({ weekIdx: v.weekIdx, day: v.day, startTime: 0 });
+        }
+      }
+      if (!wasTyping) return undefined;
+      const tm = setTimeout(() => {
+        const el = document.querySelector(desk ? '.rr-ctx-input, [data-rr-composer]' : '[data-rr-composer]');
+        if (el) { el.focus(); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (e) { /* not a text field */ } }
+      }, 250);
+      return () => clearTimeout(tm);
+    }, [desk]);
 
     const hideToast = () => { clearTimeout(toastTimer.current); setToast(null); };
     // Menu → Reels / Diseño. Only the open section is on screen (leaving Reels stops the video).
