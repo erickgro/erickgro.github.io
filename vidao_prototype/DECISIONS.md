@@ -175,9 +175,44 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **Known limitation**: the video files have no hash in their name (`assets/video/1.mp4`), so `media.src` doesn't identify the VERSION of the
   reel the point refers to (a re-cut with the same name would silently move every point). In production `src` must identify the version
   (hashed name, or a version id next to it); `w` / `h` and `snapshot` help catch a mismatch meanwhile.
-- **When a pin shows**: a sent pin only within **±0.5 s** of its `t` (`RR.pinNear`), playing or paused; the point not sent yet always.
+- **When a pin shows** (v3.149): a sent pin only within **±1 s** of its `t` (`RR.pinNear`, `RR.PIN_WINDOW`), and only while "Mostrar puntos" is on; the
+  point not sent yet always. **While the reel plays** the sent pins are small and a little transparent (drop at 75 % size, 65 % opacity, shrunk around its
+  tip: `.rr-pin-layer.is-playing`); paused they are as before. The highlighted pin and the open box's point always look normal.
   Cards with a pin show its number; hover or click highlights its pin and dims the others; the click also jumps the reel to `t` and pauses it.
   Clicking a sent pin brings its card into view.
+- **"Mostrar puntos"** (v3.149): a button with `aria-pressed` in the player's controls (next to mute), only on a reel with at least one pin (sent or not sent).
+  It hides the sent pins on the video **while the reel plays or sits in an ordinary pause**; a pause made to add a point (the "Señalar en el video" mode on,
+  or its box open) shows them again, a change just sent turns the switch back on, and so does clicking a mark (a pin must never vanish the moment it is
+  added or asked for). The marks on the timeline stay, and so does the open box's point. On by default; the choice is kept while the
+  app is open for every reel (`RR.playerPrefs.showPins`), not saved on reload. Words / icon: `RR.REEL_PIN_WORDS`.
+- **Pin opacity follows the playhead** (v3.151): a sent pin is fully visible within 0.3 s of its second and fades out toward the edges of its ±1 s window
+  (`--near`, set every frame by `updateNear` in `Player`; the selected, hovered and open-box pins stay normal). On top of the 180 ms fade below.
+- **Two highlight states** (v3.151): *selected* (a card's label or a pin / mark clicked; it stays until another pin is selected) and *hover* (the mouse on a card's label).
+  Hovering another card no longer takes the selection away: the selected pin keeps its ring, the hovered one gets a fainter ring, the rest step back.
+  Only reels on desktop use both (`RR.PinLayer` `selN` / `hoverN`); Diseño and the phone still pass one `focusN`.
+- **Card label** (v3.151): a reel change with a pin has ONE label, "Punto 2 · 0:04" (`RR.PinBadge` with `time`; no separate time badge), also in the leave warning's cards.
+  It draws a thin ring that matches its pin's state (selected = firm, hover = faint). Designs keep the number-only badge.
+- **Marks, off look** (v3.151): default tone is the foreground at 55 %; with "Mostrar puntos" off (and not in an add-a-point pause) the circles fade and a diagonal line
+  crosses them. Marks exist on desktop only for now; the phone shows them in "Pedir / Ver cambios" only, in the phone update (with moving pins there).
+- **Pins fade** (v3.150): entering and leaving the picture takes 180 ms (`.rr-pin-layer.is-fade`; `RR.PinLayer` keeps a leaving pin for that long with `.is-leaving`).
+- **Marks on the timeline** (v3.149, circles in v3.150): every sent pin (and the unsent one while its box is open) has a mark above the scrubber at its second, always visible
+  (`ScrubMarks`, `js/screens/main.js`; own strip above the track so a scrubber drag is not caught). A click jumps there, paused, and highlights the pin and its
+  card (`pinFocus.jumpTo`; it opens no box); the unsent pin's mark takes the cursor to its box. 10 px circles (14 px highlighted). The strip above the track is always reserved on a reel's player, so the first mark never changes the height. Label
+  "Punto N, segundo 0:04", hit area 44 px tall and up to 22 px each side, but each button stops halfway to its neighbour (measured in JS) so two marks never
+  overlap and the nearest wins; marks closer than 10 px share one button that steps through them on each click ("Puntos 2, 3, segundo 0:04"). Enter on a mark
+  also moves the focus to its pin, so the arrow keys move it. The month preview's controls have no marks.
+- **Moving a pin** (v3.149): drag it (pointer events; touch too, no page scroll) or press the arrow keys while it has the focus (1 % of the picture, Shift 5 %).
+  A movement under 4 px is a click. Only `x` / `y` change: `t`, `frame`, `snapshot` and the number stay (the snapshot is NOT redrawn). The point never leaves
+  the file's content (clamped to 0–1, the empty bands do not count), measured on the canvas with the video's size in `#canvas`. Movable: the unsent pin while
+  its box is open (the box follows), and a sent pin while its change can still be edited (`RR.reelTakesPins`, same as the card's "Editar"); never while
+  "Señalar en el video" is on. A sent pin is saved on release / on each arrow press (`UPDATE_COMMENT` with the new pin), no Save / Cancel. Moving is not a decision (§1).
+- **The box next to a moved point** (v3.150) keeps its side (below / above) while it fits, so crossing the vertical middle does not make it jump; it changes side
+  only when it no longer fits, and then glides (`.is-flip`).
+- **Sample data**: two pins on `w47-1` (a week already sent) exist to try the lock (`RR.SEED` `c10`, `c11`); a saved progress needs "Reiniciar prototipo" to get them.
+- **Phones (< 900 px)** do not move pins and show no timeline marks yet: both belong to the phone update, which will show the marks only in "Pedir / Ver cambios".
+- **Keyboard** (v3.149): every visible pin is a button reachable with Tab ("Punto N, segundo 0:04"); Enter does what a click does (highlight pin and card, or the
+  cursor to the box for the unsent pin). Arrow keys on a pin never reach the video or the lists. Space still plays / pauses (`data-space-plays`, also on the marks).
+  The box only opens from "Señalar en el video", so closing it returns the focus to that button.
 - **iPad (≥ 900 px, finger)**: the same, with taps. The tap that places the point calls `RR.primeKeyboard()` synchronously and the box's text
   box takes the focus with `RR.takeKeyboard` (see `AGENTS.md`). Turning the iPad to phone width keeps the draft (point, text and tags); the phone
   shows the point as its chip and ignores the box's text and tags until it turns back.

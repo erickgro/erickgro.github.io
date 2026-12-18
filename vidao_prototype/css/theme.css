@@ -395,6 +395,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
   .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 24px - var(--rr-head, 0px)) * 9 / 16)); }
   .rr-reel-col .rr-controls { padding: 8px 0 0; }
+  .rr-reel-col .rr-controls.has-marks { padding-top: 34px; }   /* room for the pins' marks above the scrubber (inside the stage's spare room), reserved even with no pins */
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
   .rr-desk-actions { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 0 0; box-sizing: border-box; background: transparent; }   /* same width as the picture */
@@ -1121,19 +1122,40 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
    not sent yet), is-dim (another pin is highlighted), is-on (highlighted: ring in the "you are here" colour). */
 .rr-pin-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .rr-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
-.rr-pin.is-new, .rr-pin.is-on { z-index: 2; }
+.rr-pin.is-new, .rr-pin.is-on, .rr-pin.is-hover { z-index: 2; }
 .rr-pin-drop { position: absolute; left: -14px; top: -33.799px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg); display: flex; align-items: center; justify-content: center;
   background: rgb(var(--foreground)); color: rgb(var(--background)); font: 600 13px/1 var(--font-sans);
-  box-shadow: 0 0 0 2px rgb(var(--background)), 0 4px 10px rgb(0 0 0 / .45); transition: opacity .15s, box-shadow .15s; }
+  box-shadow: 0 0 0 2px rgb(var(--background)), 0 4px 10px rgb(0 0 0 / .45); transition: opacity .15s, box-shadow .15s, scale .15s, translate .15s; }
 .rr-pin-drop > span { transform: rotate(45deg); }
 .rr-pin-drop.is-click { pointer-events: auto; cursor: pointer; }
+/* hit area of 44px around the 28px drop; movable pins take the finger (no page scroll while dragging) */
+.rr-pin-layer.is-fade .rr-pin-drop { animation: rr-pin-fade 180ms ease-out; }
+.rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { opacity: 0 !important; transition: opacity 180ms ease-in; pointer-events: none; animation: none; }
+@keyframes rr-pin-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rr-pin-layer.is-fade .rr-pin-drop { animation: none; } .rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { transition: none; } }
+.rr-pin-drop.is-click::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+.rr-pin-drop.is-move { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rr-pin-drop.is-move:active { cursor: grabbing; }
+.rr-pin-drop:focus-visible { outline: 2px solid rgb(var(--current)); outline-offset: 3px; }
+/* while the reel plays the sent pins are small and a little transparent (75 %, 65 %); the drop shrinks around its tip, so it moves down 5px.
+   The highlighted pin and the open box's point stay normal. */
+.rr-pin-layer.is-playing .rr-pin:not(.is-new):not(.is-on) .rr-pin-drop { scale: .75; translate: 0 5px; }
+.rr-pin-layer.is-playing .rr-pin:not(.is-new):not(.is-on):not(.is-hover):not(.is-dim) { --k: .65; }
+/* a sent pin is fully visible at its own second and fades out toward the edges of its ±1 s window: --near (0–1) is set by the player on every frame
+   (updateNear in js/screens/main.js); --k is the state's own transparency (stepped back, playing). Selected, hovered and the open box's pin stay normal. */
+.rr-pin-layer.is-fade .rr-pin:not(.is-new):not(.is-on):not(.is-hover) .rr-pin-drop { opacity: calc(var(--near, 1) * var(--k, 1)); }
 .rr-pin.is-new .rr-pin-drop { background: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
 .rr-pin.is-new .rr-pin-drop::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgb(var(--selected) / .5); pointer-events: none; }
-.rr-pin.is-dim .rr-pin-drop { opacity: .45; }
+.rr-pin.is-dim { --k: .45; }
+.rr-pin.is-hover .rr-pin-drop { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--current) / .45), 0 4px 10px rgb(0 0 0 / .45); }
 .rr-pin.is-on .rr-pin-drop { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--current)), 0 4px 10px rgb(0 0 0 / .45); }
 /* Number on a change card */
 /* A card with a pin can be clicked (highlights its pin); the other cards step back while one is highlighted */
+/* the card's pin label shows the same state as its pin on the picture: selected = ring, hover = a fainter ring */
+.rr-pin-badge { transition: box-shadow .15s; }
+.rr-pin-badge.is-on { box-shadow: 0 0 0 1px rgb(var(--current) / .85); }
+.rr-pin-badge.is-hover { box-shadow: 0 0 0 1px rgb(var(--current) / .4); }
 .rr-pin-badge.is-btn { position: relative; border: 0; cursor: pointer; }
 .rr-pin-badge.is-btn::after { content: ''; position: absolute; inset: -10px -6px; }   /* 44px tap area */
 /* pending change in the leave warning: its own dark box (.rr-panel-box makes .bg-background transparent) */
@@ -1228,3 +1250,21 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
     visibility: hidden; transform: translateX(-100%); transition: transform .18s ease, visibility 0s linear .18s; }
   .rr-side-col.is-drawer.is-open { visibility: visible; transform: none; transition: transform .18s ease; }
 }
+
+/* The pins' marks above the scrubber (ScrubMarks in js/screens/main.js): a 26px strip above the track (always reserved on a reel's player,
+   so the first mark never changes the height); each mark a 10px circle (14px when highlighted) in a button whose width is set in JS
+   (up to 22px each side, stopping halfway to the neighbour; --cx = where the circle's centre is) and 44px tall (the strip + 8px above +
+   10px into the track's top). */
+.rr-marks { position: absolute; left: 0; right: 0; top: -26px; height: 26px; pointer-events: none; }
+.rr-mark { position: absolute; top: 0; height: 26px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+.rr-mark::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; bottom: -10px; }
+.rr-mark > span { position: absolute; left: var(--cx); bottom: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgb(var(--foreground) / .55); transition: transform .15s, background-color .15s, opacity .15s; transform-origin: 50% 100%; }
+.rr-mark.is-new > span { background: rgb(var(--selected)); }
+.rr-mark.is-on > span { background: rgb(var(--current)); transform: scale(1.4); }
+/* "Mostrar puntos" off: the circles are faded and crossed by a diagonal line, so it reads that their pins are hidden on the video */
+.rr-marks.is-off .rr-mark > span { opacity: .6; }
+.rr-marks.is-off .rr-mark > span::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 1.5px; margin-top: -.75px; border-radius: 1px; background: rgb(var(--foreground) / .85); transform: rotate(-45deg); }
+.rr-mark:hover > span { transform: scale(1.4); }
+.rr-mark:focus-visible { outline: 2px solid rgb(var(--current)); outline-offset: 0; border-radius: 6px; }
+.rr-pins-toggle:not(.is-on) { opacity: .5; }
+.rr-ctx.is-flip { transition: top .2s ease; }

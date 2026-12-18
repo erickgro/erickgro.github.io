@@ -195,8 +195,8 @@
   RR.reelTakesPins = (video) => !!video.key && !video.locked && video.status !== 'discarded'
     && !(video.status === 'approved' && video.comments.length === 0);
 
-  /* is a sent video pin on screen at time `now`? Only within ±0.5 s of its instant (playing or paused). */
-  RR.PIN_WINDOW = 0.5;
+  /* is a sent video pin on screen at time `now`? Only within ±1 s of its instant (playing or paused). */
+  RR.PIN_WINDOW = 1;
   RR.pinNear = (pin, now) => pin.t == null || Math.abs(now - pin.t) <= RR.PIN_WINDOW + 1e-6;
 
   /* ---------- Highlight: which pin is "on" (the rest are dimmed) ----------
@@ -226,10 +226,13 @@
   /* ---------- Visuals ---------- */
   /* The drop: a rounded square with one sharp corner, turned -45° so that corner points down. Its size is fixed in screen px
      (it lives outside the zoomed element), so it stays the same size at any zoom. Geometry in css/theme.css (.rr-pin). */
-  function pinClass(p, focusN, hasNew) {
+  /* Two states that do not replace each other: sel = the selected pin (stays until another is selected), hov = the one under the mouse
+     (a card's badge). The selected one keeps its ring while another is hovered; every other pin steps back. */
+  function pinClass(p, sel, hov, hasNew) {
     if (p.state === 'new') return 'is-new';
-    if (focusN != null) return p.n === focusN ? 'is-on' : 'is-dim';
-    return hasNew ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
+    if (p.n === sel) return 'is-on';
+    if (p.n === hov) return 'is-hover';
+    return sel != null || hov != null || hasNew ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
   }
 
   /* Removing the point not sent yet (chip ✕ or Esc) on the desktop layout: placing it had moved the focus to the text box, and while
@@ -253,10 +256,14 @@
   /* The pin's number on a change card: a chip shaped like the card's tags (same height, fill and icon weight) with the pin's own icon.
      With onClick it is a button (the card itself is not): it highlights the pin and shows its moment; onHover(true / false)
      follows the mouse so the pin on the picture lights up too. */
-  RR.PinBadge = function PinBadge({ n, onClick, onHover }) {
-    const label = RR.DESIGN_WORDS.pinLabel(n);
-    const inner = html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span>`;
-    const cls = 'rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-xs text-foreground';
+  /* With `time` (a reel's pin) the badge is one label, "Punto 2 · 0:04", like the header of the box next to the point; without it just the number.
+     state 'on' | 'hover' draws the thin ring that matches the pin's own selected / hover look on the picture. */
+  RR.PinBadge = function PinBadge({ n, time = null, state = null, onClick, onHover }) {
+    const label = RR.DESIGN_WORDS.pinLabel(n) + (time != null ? ', segundo ' + RR.formatTime(time) : '');
+    const inner = time != null
+      ? html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${RR.DESIGN_WORDS.pinLabel(n)}</span><span class="opacity-50" aria-hidden="true">·</span><span class="font-mono">${RR.formatTime(time)}</span>`
+      : html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span>`;
+    const cls = cx('rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-xs text-foreground', state === 'on' && 'is-on', state === 'hover' && 'is-hover');
     if (!onClick) return html`<span class=${cls} aria-label=${label} title=${label}>${inner}</span>`;
     return html`<button type="button" class=${cls + ' is-btn hover:bg-surface-2/70'} aria-label=${label} title=${label} onClick=${onClick}
       onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}>${inner}</button>`;
@@ -277,11 +284,38 @@
   /* getNatural (optional) = the file's size when the element on screen is not the file itself: the Samsung
      <canvas> copy of a reel passes the VIDEO's { w: videoWidth, h: videoHeight }. While it returns null (metadata not loaded) the
      pins stay hidden, rather than being placed with the canvas' default 300×150 bitmap. */
-  RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null }) {
+  /* api (optional, desktop reels only) makes the pins buttons of a full pointer / keyboard model:
+       { playing, movable(pin) -> bool, onMove(pin, { x, y }, final), onOpen(pin) }.
+       - playing: the sent pins are drawn small and a little transparent (the highlighted and the new one stay normal);
+       - movable pins follow a drag (a movement under 4 px is a click) and the arrow keys (1 % of the picture, Shift 5 %); the point
+         never leaves the file's content (the empty bands do not count) and is stored in file coordinates. onMove is called while
+         dragging with final = false and once more on release / every key press with final = true;
+       - a click or Enter on a sent pin calls onPinClick(n), on the new pin api.onOpen(pin). Arrow keys on a focused pin never reach
+         anything else (video, lists), movable or not; Space is left to the player (data-space-plays). */
+  const FADE_MS = 180;   // keep in step with the pin fade in css/theme.css
+  RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null, api: pinApi = null, selN, hoverN = null }) {
+    const sel = selN !== undefined ? selN : focusN;   // callers with a single highlight (Diseño, phone) pass focusN
     const layerRef = useRef(null);
     const els = useRef(new Map());
     const live = useRef({});
-    live.current = { pins, getMedia, getNatural, clipRef };
+    const dragRef = useRef(null);   // { key, x, y, final }: where a pin being moved is drawn until the pins prop says the same
+    const press = useRef(null);
+    /* with `api`, a pin that leaves the list (its window ended, "Mostrar puntos" went off) is kept for FADE_MS with .is-leaving so it fades out
+       instead of vanishing; entering pins fade in by CSS (.rr-pin-layer.is-fade) */
+    const [leaving, setLeaving] = useState([]);
+    const prevPins = useRef([]);
+    useEffect(() => {
+      if (!pinApi) return undefined;
+      const now = new Set(pins.map((p) => p.key));
+      const gone = prevPins.current.filter((p) => !now.has(p.key));
+      prevPins.current = pins;
+      setLeaving((l) => [...l.filter((p) => !now.has(p.key)), ...gone.filter((p) => p.state !== 'new')]);
+      if (!gone.length) return undefined;
+      const tm = setTimeout(() => setLeaving((l) => l.filter((p) => !gone.includes(p))), FADE_MS + 40);
+      return () => clearTimeout(tm);
+    }, [pins]);
+    const shown = pinApi && leaving.length ? [...pins, ...leaving.filter((p) => !pins.some((q) => q.key === p.key)).map((p) => ({ ...p, leaving: true }))] : pins;
+    live.current = { pins: shown, getMedia, getNatural, clipRef, drag: dragRef, pinApi };
     const api = useRef(null);
 
     if (!api.current) {
@@ -298,10 +332,13 @@
         let vis = map && map.visible;
         const clipEl = cr && cr.current;
         if (vis && clipEl) vis = intersect(vis, clipEl.getBoundingClientRect());
+        const o = live.current.drag.current;
+        if (o && o.final && list.some((p) => p.key === o.key && p.x === o.x && p.y === o.y)) live.current.drag.current = null;
         list.forEach((p) => {
           const el = els.current.get(p.key);
           if (!el) return;
-          const s = map && vis ? map.fromMedia(p) : null;
+          const at = live.current.drag.current && live.current.drag.current.key === p.key ? live.current.drag.current : p;
+          const s = map && vis ? map.fromMedia(at) : null;
           const show = s && s.x >= vis.left - 0.5 && s.x <= vis.right + 0.5 && s.y >= vis.top - 0.5 && s.y <= vis.bottom + 0.5;
           if (!show) { el.style.visibility = 'hidden'; return; }
           el.style.visibility = '';
@@ -362,15 +399,81 @@
 
     const hasNew = pins.some((p) => p.state === 'new');
     const setEl = (key) => (el) => { if (el) els.current.set(key, el); else els.current.delete(key); };
-    return html`<div ref=${layerRef} class="rr-pin-layer" aria-hidden=${onPinClick ? null : 'true'}>
-      ${pins.map((p) => {
-        const cls = pinClass(p, focusN, hasNew);
-        const label = RR.DESIGN_WORDS.pinLabel(p.n);
+
+    const mapNow = () => {
+      const { getMedia: gm, getNatural: gn } = live.current;
+      const media = gm ? gm() : null, nat = gn ? gn() : null;
+      return media && (!gn || nat) ? RR.mediaMap(media, nat) : null;
+    };
+    const clamp01 = (v) => round4(Math.min(1, Math.max(0, v)));
+    const moveTo = (p, x, y, final) => {
+      const at = { x: clamp01(x), y: clamp01(y) };
+      dragRef.current = { key: p.key, ...at, final };
+      if (final) setTimeout(() => { if (dragRef.current && dragRef.current.final && dragRef.current.key === p.key) { dragRef.current = null; api.current.measure(); } }, 700);
+      api.current.measure();
+      pinApi.onMove(p, at, final);
+      return at;
+    };
+    const openPin = (p) => { if (p.state === 'sent') { if (onPinClick) onPinClick(p.n); } else if (pinApi.onOpen) pinApi.onOpen(p); };
+    const onDown = (e, p) => {
+      if (e.button != null && e.button > 0) return;
+      e.currentTarget.focus({ preventScroll: true });   // Safari does not focus a clicked button: the arrow keys need the focus here
+      const map = pinApi.movable(p) ? mapNow() : null;
+      const s = { id: e.pointerId, cx: e.clientX, cy: e.clientY, p, map, moved: false, last: null };
+      if (map) {
+        const tip = map.fromMedia(dragRef.current && dragRef.current.key === p.key ? dragRef.current : p);
+        s.ox = e.clientX - tip.x; s.oy = e.clientY - tip.y;   // the finger / mouse keeps its distance to the tip
+        try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      }
+      press.current = s;
+    };
+    const onMovePtr = (e) => {
+      const s = press.current;
+      if (!s || s.id !== e.pointerId || !s.map) return;
+      if (!s.moved && Math.hypot(e.clientX - s.cx, e.clientY - s.cy) < 4) return;
+      s.moved = true;
+      const c = (mapNow() || s.map).content;
+      if (!c.width || !c.height) return;
+      s.last = moveTo(s.p, (e.clientX - s.ox - c.left) / c.width, (e.clientY - s.oy - c.top) / c.height, false);
+    };
+    const onUp = (e) => {
+      const s = press.current;
+      if (!s || s.id !== e.pointerId) return;
+      press.current = null;
+      if (s.moved && s.last) moveTo(s.p, s.last.x, s.last.y, true);
+      else if (e.type === 'pointerup') openPin(s.p);
+    };
+    const onKey = (e, p) => {
+      if (e.key.indexOf('Arrow') !== 0) return;
+      e.stopPropagation(); e.preventDefault();
+      if (!pinApi.movable(p)) return;
+      const step = e.shiftKey ? 0.05 : 0.01;
+      const o = dragRef.current && dragRef.current.key === p.key ? dragRef.current : live.current.pins.find((q) => q.key === p.key);
+      if (!o) return;
+      const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+      const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+      moveTo(p, o.x + dx, o.y + dy, true);
+    };
+
+    const dropOf = (p, label) => {
+      if (pinApi && p.leaving) return html`<span class="rr-pin-drop"><span>${p.n}</span></span>`;
+      if (pinApi) {
+        const mv = pinApi.movable(p);
+        return html`<button type="button" class=${cx('rr-pin-drop is-click', mv && 'is-move')} data-space-plays aria-label=${label} title=${label}
+          onPointerDown=${(e) => onDown(e, p)} onPointerMove=${onMovePtr} onPointerUp=${onUp} onPointerCancel=${onUp}
+          onKeyDown=${(e) => onKey(e, p)} onClick=${(e) => { if (e.detail === 0) openPin(p); }}><span>${p.n}</span></button>`;
+      }
+      return onPinClick && p.state === 'sent'
+        ? html`<button type="button" class="rr-pin-drop is-click" aria-label=${label} title=${label} onClick=${() => onPinClick(p.n)}><span>${p.n}</span></button>`
+        : html`<span class="rr-pin-drop"><span>${p.n}</span></span>`;
+    };
+    return html`<div ref=${layerRef} class=${cx('rr-pin-layer', pinApi && 'is-fade', pinApi && pinApi.playing && 'is-playing')} aria-hidden=${onPinClick || pinApi ? null : 'true'}>
+      ${shown.map((p) => {
+        const cls = cx(pinClass(p, sel, hoverN, hasNew), p.leaving && 'is-leaving');
+        const label = RR.DESIGN_WORDS.pinLabel(p.n) + (p.t != null ? ', segundo ' + RR.formatTime(Math.floor(p.t)) : '');
         // The anchor is a 0×0 box AT the tip; the drop hangs above it (see .rr-pin in css/theme.css). Starts hidden until measured.
         return html`<span key=${p.key} ref=${setEl(p.key)} class=${cx('rr-pin', cls)} data-pin-n=${p.n} data-pin-state=${p.state} style=${{ visibility: 'hidden' }}>
-          ${onPinClick && p.state === 'sent'
-            ? html`<button type="button" class="rr-pin-drop is-click" aria-label=${label} title=${label} onClick=${() => onPinClick(p.n)}><span>${p.n}</span></button>`
-            : html`<span class="rr-pin-drop"><span>${p.n}</span></span>`}
+          ${dropOf(p, label)}
         </span>`;
       })}
     </div>`;

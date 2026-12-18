@@ -38,7 +38,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
-| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148, probado a mano por el usuario; commit junto con el 3c). **Siguiente: 3d-2** (arrastrar, flechas, ±1 s, marcas, "Mostrar puntos", Tab/Enter; v3.149): prompt en `drafts/pines-prompt-paso-3d2.md`. Después 3d-3 (lo mismo en Diseño, con el menú contextual pospuesto del 3d-1) |
+| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148). 3d-2 **hecho y verificado** (v3.151; falta su commit). **Siguiente: una corrección de pines** que el usuario describirá con un video (prompt pendiente; incluir el ajuste "tarjeta con Mostrar puntos apagado"). Después 3d-3 (lo mismo en Diseño, con el menú contextual pospuesto del 3d-1). El teléfono (marcas, mover pines, caja como hoja inferior) va en un paso propio |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -77,6 +77,17 @@ Observaciones:
 Revisión dirigida del código (`RR.releaseEmptyField`, `RR.useListDrawer` / `RR.LIST_DRAWER_MAX = 1200`, `--app-h` solo < 900 px).
 El usuario hizo **todas** las pruebas de `drafts/pines-pruebas-paso-3c.md` y pasaron. No puede editar esos archivos: las listas
 futuras van **sin columna ✅/❌**, numeradas, y el usuario responde en el chat con lo que falló.
+
+## Paso 3d-2 (2026-12-18) · aprobado
+- v3.151 (el implementador iteró v3.149 → v3.151 con las pruebas del usuario). El usuario hizo las 53 pruebas de `drafts/pines-pruebas-paso-3d2.md` y pasaron.
+- Revisión de código del orquestador: correcta. Arrastre con umbral de 4 px y `setPointerCapture`; se guarda una vez al soltar (o por flecha) con `UPDATE_COMMENT`, que solo cambia `x`/`y` (no toca `t`, `frame`, `snapshot`, `n` ni contadores). Bloqueo = `RR.reelTakesPins` y no se arrastra con "Señalar" activo. Semilla nueva: 2 pines en w47-1 (semana enviada), con `pinSeq` calculado en `js/store.js`.
+- Sin anotar en el reporte: también cambió `js/screens/changes.js` (etiqueta única "Punto N · 0:04" en las tarjetas del teléfono).
+- Commit propuesto: `v. 3.151: marcas suaves y tachadas al apagar, pin que se desvanece con el tiempo, selección y hover separados, etiqueta única Punto N · 0:04`.
+
+## Decisiones tras el Paso 3d-2 (usuario, 2026-12-18)
+- Mover un pin **no** regenera el snapshot (el fotograma es el mismo).
+- Con "Mostrar puntos" apagado, pulsar el número de una tarjeta **enciende el interruptor solo** y muestra el pin (la misma regla que la marca). Pendiente de implementar: va en el próximo prompt.
+- Antes del 3d-3, el usuario quiere arreglar algo de los pines que mostrará con un video.
 
 ## Paso 3d-1 (2026-12-18) · aprobado
 - v3.148 (el implementador subió varias veces la versión al corregir tras las pruebas del usuario). Revisión de código del orquestador: correcta; Esc descarta una caja con contenido, como pidió el usuario.

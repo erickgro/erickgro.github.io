@@ -43,6 +43,10 @@ On desktop (v3.145) the draft is also the open box next to the point (`{ tok, pi
 
 ## Other things that break easily
 
+- Reels on desktop, v3.149: pin drag / arrow keys / marks / "Mostrar puntos" live in `RR.PinLayer` (`api` prop, `js/pins.js`), `ScrubMarks` and `Player` (`js/screens/main.js`);
+  rules in `DECISIONS.md` §8. A pin being moved is drawn from a local override until the saved one matches: don't dispatch on every pointermove (each save writes localStorage).
+  Pins and marks carry `data-space-plays` (Space must keep playing) and the empty-box outside-click rule exempts `[data-pin-state="new"]`.
+
 - iPad rotation keeps the person's point / text, opens the phone changes view when intent was shown and moves the cursor to the new layout's box:
   `DECISIONS.md` §8 "iPad: turning the screen" (effect in `js/app.js`). Don't "simplify" it away.
 

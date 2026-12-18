@@ -24,10 +24,12 @@
           approved: !!seed.approved,
           discarded: !!seed.discarded,
           seen: !!seed.seen,
+          pinSeq: Math.max(0, ...(seed.comments || []).map((c) => (c.pin && c.pin.n) || 0)),
           script: null, // latest edited script for this video
           comments: (seed.comments || []).map((c) => ({
             id: c.id, text: c.text, time: c.time != null ? c.time : null, tags: c.tags || [],
             createdAt: now - (c.minutesAgo || 0) * 60000,
+            ...(c.pin ? { pin: { ...c.pin, createdAt: now - (c.minutesAgo || 0) * 60000 } } : {}),
             replies: (c.replies || []).map((r) => ({ id: r.id, text: r.text, createdAt: now - (r.minutesAgo || 0) * 60000 })),
           })),
         };

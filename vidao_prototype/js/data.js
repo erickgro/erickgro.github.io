@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v3.148';
+RR.VERSION = 'v3.151';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -271,6 +271,11 @@ RR.SEED = {
     comments: [
       { id: 'c3', text: 'Mejor una persona más joven para este reel.', time: null, tags: [{ kind: 'swap', cat: 'personaje', assetId: 'p05' }], minutesAgo: 60 * 24 * 6,
         replies: [{ id: 'r1', text: 'Y que sonría al final, por favor.', minutesAgo: 60 * 24 * 6 - 5 }] },
+      // two changes with a pin on a reel of a week already sent: pins that cannot be moved (tests of the pins' lock)
+      { id: 'c10', text: 'El letrero se ve cortado aquí.', time: 3, tags: [], minutesAgo: 60 * 24 * 6 - 20,
+        pin: { schema: 1, n: 1, kind: 'point', x: 0.32, y: 0.3, media: { id: 'w47-1', src: 'assets/video/4.mp4', w: 556, h: 556 }, createdAt: 0, t: 3, frame: 90, snapshot: null } },
+      { id: 'c11', text: 'Aquí falta el logo.', time: 7, tags: [], minutesAgo: 60 * 24 * 6 - 30,
+        pin: { schema: 1, n: 2, kind: 'point', x: 0.68, y: 0.62, media: { id: 'w47-1', src: 'assets/video/4.mp4', w: 556, h: 556 }, createdAt: 0, t: 7, frame: 210, snapshot: null } },
     ],
   },
   'w47-2': { approved: true, seen: true },
@@ -370,6 +375,8 @@ RR.REEL_PIN_WORDS = {
   boxClose: 'Cerrar y descartar el punto',
   boxDelete: 'Eliminar',
   libTarget: (n) => `Se agregará al Punto ${n}`,
+  showPoints: 'Mostrar puntos',   // the controls' switch (only on a reel with pins)
+  showIcon: 'location-dot',
 };
 
 /* LONG-NAME TEST MODE. Add #largos to the end of the address (e.g. .../index.html#largos) to replace every

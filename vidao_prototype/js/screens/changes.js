@@ -725,9 +725,9 @@
           const sentence = !txt && RR.swapSentence(tags);
           return html`<div class="rr-cm-pending min-w-0 rounded-2xl px-3.5 py-3">
             ${hasHead && html`<div class="flex flex-wrap items-center gap-1.5">
-              ${pn != null && html`<${RR.PinBadge} n=${pn} />`}
+              ${pn != null && html`<${RR.PinBadge} n=${pn} time=${time} />`}
               ${tags.map((tg) => html`<${TagBadge} key=${pillKey(tg)} tag=${tg} size="sm" />`)}
-              ${time != null && html`<${TimeBadge} time=${time} />`}
+              ${pn == null && time != null && html`<${TimeBadge} time=${time} />`}
             </div>`}
             ${txt && html`<p class=${cx('wrap-any whitespace-pre-line text-[15px] leading-relaxed', hasHead && 'mt-1')} style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${txt}</p>`}
             ${sentence && html`<p class=${cx('wrap-any text-[14px] italic leading-relaxed text-muted', hasHead && 'mt-1')}>${sentence}</p>`}
@@ -1035,9 +1035,10 @@
         <div class="rr-cm-row flex items-start gap-2">
           ${hasHead(c)
             ? html`<div class="rr-cm-head flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                ${pn != null && html`<${RR.PinBadge} n=${pn} onClick=${goToPin} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`}
+                ${pn != null && html`<${RR.PinBadge} n=${pn} time=${c.pin.t != null ? Math.floor(c.pin.t) : null} state=${pf.selN === pn ? 'on' : pf.hoverN === pn ? 'hover' : null}
+                  onClick=${goToPin} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`}
                 ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
-                ${c.time != null && html`<${TimeBadge} time=${c.time} onClick=${() => (pn != null ? goToPin() : seek(c.time))} />`}
+                ${c.time != null && pn == null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
               </div>`
             : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
           <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
