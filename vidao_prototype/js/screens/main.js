@@ -529,11 +529,14 @@
   document.addEventListener('keydown', markActed, true);
 
   /* the scrubber / play / time / mute / expand row, shared by the main player and the month preview panel */
-  /* The pins' marks above the scrubber (reels with pins, desktop): one circle per pin at its second. A click jumps there, paused, and
-     highlights the pin and its card. They sit in their own strip above the track so they never catch a scrubber drag. Each button's hit
-     area reaches up to 22 px to each side but stops halfway to its neighbour, so two close marks never overlap and the nearest one wins;
-     marks closer than 10 px (the circle's size) share one button that steps through them on each click. */
-  function ScrubMarks({ marks, dur, focusN, onMark, off = false }) {
+  /* The marks above the scrubber (reels, desktop): a filled circle per pin and a hollow ring per comment that has a second but no pin
+     ({ key, sel, kind: 'pin' | 'cm', n, t, state }; sel = the selection key, see RR.usePinFocus). A click jumps there, paused, and selects
+     the pin (or the comment) and its card; clicking the selected one lets go without moving the video. They sit in their own strip above
+     the track so they never catch a scrubber drag. Each button's hit area reaches up to 22 px to each side but stops halfway to its
+     neighbour, so two close marks never overlap and the nearest one wins; marks closer than 10 px (the circle's size) share one button
+     that steps through them on each click (that button never lets go: Esc, the card's label or the pin do). "Mostrar puntos" off crosses
+     out only the marks that are all pins; comment marks never change. Marks are ordered by second, then pins by number, then comments. */
+  function ScrubMarks({ marks, dur, focusN, hoverN = null, onMark, onDeselect, onHover = null, off = false }) {
     const rowRef = useRef(null);
     const [w, setW] = useState(0);
     useLayoutEffect(() => {
@@ -548,25 +551,30 @@
     const X = (t) => 6.5 + Math.max(0, w - 13) * (t / dur);   // the range input's thumb travels 6.5 px in from each edge
     const groups = [];
     [...marks].sort((a, b) => a.t - b.t).forEach((m) => { const g = groups[groups.length - 1]; if (g && X(m.t) - X(g[0].t) < 10) g.push(m); else groups.push([m]); });
-    return html`<div ref=${rowRef} class=${cx('rr-marks', off && 'is-off')}>${w > 0 && groups.map((g, i) => {
+    return html`<div ref=${rowRef} class="rr-marks">${w > 0 && groups.map((g, i) => {
       const x = X(g[0].t);
       const left = Math.min(22, i > 0 ? (x - X(groups[i - 1][0].t)) / 2 : 22), right = Math.min(22, i < groups.length - 1 ? (X(groups[i + 1][0].t) - x) / 2 : 22);
       const sec = RR.formatTime(Math.floor(g[0].t));
-      const label = g.length === 1 ? `${RR.DESIGN_WORDS.pinLabel(g[0].n)}, segundo ${sec}` : `Puntos ${g.map((m) => m.n).join(', ')}, segundo ${sec}`;
-      const at = g.findIndex((m) => m.n === focusN);
+      const allPins = g.every((m) => m.kind === 'pin');
+      const name = (m) => (m.kind === 'pin' ? RR.DESIGN_WORDS.pinLabel(m.n) : 'Comentario');
+      const label = g.length === 1 ? `${name(g[0])}, segundo ${sec}` : allPins ? `Puntos ${g.map((m) => m.n).join(', ')}, segundo ${sec}` : `${g.map(name).join(', ')}, segundo ${sec}`;
+      const at = g.findIndex((m) => m.sel === focusN);
       const isNew = g.some((m) => m.state === 'new');
-      return html`<button key=${g.map((m) => m.key).join('+')} type="button" data-space-plays data-mark-n=${g[0].n} data-pin-state=${isNew ? 'new' : 'sent'} aria-label=${label} title=${label}
-        class=${cx('rr-mark', at >= 0 && 'is-on', isNew && 'is-new')} style=${{ left: (x - left) + 'px', width: (left + right) + 'px', '--cx': left + 'px' }}
-        onClick=${(e) => onMark(g[(at + 1) % g.length], e.detail === 0)}><span></span></button>`;
+      const hov = g.some((m) => m.sel === hoverN);
+      return html`<button key=${g.map((m) => m.key).join('+')} type="button" data-space-plays data-mark-n=${g[0].n} data-mark-kind=${g[0].kind} data-pin-state=${isNew ? 'new' : 'sent'} aria-label=${label} title=${label}
+        aria-pressed=${isNew ? null : at >= 0}
+        class=${cx('rr-mark', at >= 0 && 'is-on', hov && 'is-hover', isNew && 'is-new', allPins ? 'is-pin' : 'is-cm', off && allPins && 'is-off')} style=${{ left: (x - left) + 'px', width: (left + right) + 'px', '--cx': left + 'px' }}
+        onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(g.find((m) => m.kind === 'cm') ? g.find((m) => m.kind === 'cm').sel : null); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(null); }}
+        onClick=${(e) => { if (g.length === 1 && at === 0 && !isNew) onDeselect(); else onMark(g[(at + 1) % g.length], e.detail === 0); }}><span></span></button>`;
     })}</div>`;
   }
 
-  function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, onMark = null, marksOff = false, pinsOn = true, onTogglePins = null }) {
+  function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, marksOff = false, pinsOn = true, onTogglePins = null }) {
     const hasMarks = !!marks;   // the strip is always there on a reel's player, so the first mark never changes the height
     return html`<div class=${desk ? cx('rr-controls', hasMarks && 'has-marks') : 'px-5 pb-2 pt-3'}>
         <div class="relative">
-          ${hasMarks && html`<${ScrubMarks} marks=${marks} dur=${dur} focusN=${focusN} onMark=${onMark} off=${marksOff} />`}
-          <input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
+          ${hasMarks && html`<${ScrubMarks} marks=${marks} dur=${dur} focusN=${focusN} hoverN=${hoverN} onMark=${onMark} onDeselect=${onDeselect} onHover=${onMarkHover} off=${marksOff} />`}
+          <input type="range" class="scrubber" data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
             aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />
         </div>
         <div class="flex items-center justify-between">
@@ -677,8 +685,8 @@
      { accepts, aiming, onAimStart, onAimStop(refocus), pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token,
        onSnapshot(token, dataUrl), onPinClick(n), onActivity() (the reel played or was scrubbed), box (the open box next to the point, or null),
        movable(pin), onMove(pin, { x, y }, final), onOpen(pin) (the pin's drag / arrow keys and Enter on the box's pin, see RR.PinLayer) }.
-     accepts = the panel takes changes. A click on the picture always plays / pauses (also the Space key and the controls' button); only
-     while `aiming` ("Señalar en el video", started from the panel's button or fullscreen) does a click mark a point on that frame
+     accepts = the panel takes changes. A click on the picture only lets go of the selection (play / pause is the Space key and the controls' button);
+     only while `aiming` ("Señalar en el video", started from the panel's button or fullscreen) does a click mark a point on that frame
      and end the mode. */
   function Player({ video, videoRef, autoPlay, actions = null, slideClass = '', pinMode = null, holdAt = null }) {
     const ref = useRef(null);
@@ -749,6 +757,8 @@
         if (el && el.closest && !el.closest('[data-space-plays]') && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"], [role="textbox"]')) return;
         e.preventDefault();
         toggle();
+        // a pressed key makes the browser draw the focus ring on what was clicked (scrubber, card labels): let go of the focus so it does not stay "selected"
+        if (el && el.closest && el.closest('input.scrubber, .rr-pin-badge') && el.blur) el.blur();
       };
       // "Señalar en el video" keeps the focus after a box closes: Space plays / pauses (Enter presses it), so the keyup must not press it too
       const up = (e) => { if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.closest && e.target.closest('[data-space-plays]')) e.preventDefault(); };
@@ -798,7 +808,7 @@
       const map = mapNow();
       e.currentTarget.style.cursor = map && map.toMedia(e.clientX, e.clientY) ? 'crosshair' : 'default';
     };
-    /* A sent pin shows only within ±0.5 s of its moment (RR.pinNear). The time is read from the <video> itself on every render, and a
+    /* A sent pin shows only within ±1 s of its moment (RR.PIN_WINDOW) (RR.pinNear). The time is read from the <video> itself on every render, and a
        per-frame check while playing re-renders only when a pin enters or leaves its window (timeupdate alone fires ~4 times a second). */
     const pinsRef = useRef([]);
     pinsRef.current = pinMode ? pinMode.pins : [];
@@ -835,7 +845,7 @@
     const sentCount = pinMode ? pinMode.pins.filter((p) => p.state === 'sent').length : 0;
     const prevSent = useRef(sentCount);
     useEffect(() => { if (sentCount > prevSent.current && !showPins) { prefs.showPins = true; setShowPins(true); } prevSent.current = sentCount; }, [sentCount]);
-    const pinApi = pinMode ? { playing, movable: (p) => !!pinMode.movable && pinMode.movable(p), onMove: pinMode.onMove, onOpen: pinMode.onOpen } : null;
+    const pinApi = pinMode ? { playing, movable: (p) => !!pinMode.movable && pinMode.movable(p), onMove: pinMode.onMove, onOpen: pinMode.onOpen, onHover: pinMode.setHoverN } : null;
     // a mark: the reel jumps to the pin's second, paused, and the pin and its card light up (the box's own mark just takes the cursor to the box)
     const goMark = (m, byKey) => {
       const v = ref.current;
@@ -843,6 +853,7 @@
       v.pause(); v.currentTime = m.t; setT(m.t);
       if (m.state === 'new') { if (pinMode.onOpen) pinMode.onOpen(m); return; }
       if (pinMode.onActivity) pinMode.onActivity();
+      if (m.kind === 'cm') { pinMode.onSelectKey(m.sel); return; }   // a comment without a pin: nothing on the video, its card is selected
       if (!showPins) { prefs.showPins = true; setShowPins(true); }
       pinMode.onPinClick(m.n);
       // the pin takes the focus once it is drawn, so the arrow keys move it (the keyboard path: Tab to a mark, Enter, arrows)
@@ -853,14 +864,24 @@
       };
       focusPin(8);
     };
+    // a click on a sent pin selects it and takes the reel to the pin's own second, paused (also when it shows faintly at the edge of its window);
+    // clicking the selected one only lets go of it, the video stays
+    const clickPin = (n) => {
+      const p = pinMode.pins.find((q) => q.n === n && q.state === 'sent'), v = ref.current;
+      if (p && v && p.t != null && pinMode.selN !== n) { v.pause(); v.currentTime = p.t; setT(p.t); }
+      pinMode.onPinClick(n);
+    };
     const togglePins = () => { prefs.showPins = !showPins; setShowPins(!showPins); };
+    // a pin picked from its card (or from the video) turns "Mostrar puntos" back on, as a mark does; comment keys ('c:…') do not
+    const jumpTick = pinMode ? pinMode.jump : null;
+    useEffect(() => { if (jumpTick && typeof jumpTick.n === 'number' && !showPins) { prefs.showPins = true; setShowPins(true); } }, [jumpTick]);
 
     const picture = html`
         ${/* the frame has a ref + "rr-reel-box" (fullscreen look in canvas mode); in canvas mode the
              <video> gets "rr-video-hidden" and RR.ReelCanvas shows the picture. See the note in js/ui.js. */''}
-        ${/* desktop: a click plays / pauses, except while "Señalar en el video" is on (pick marks the point) */''}
+        ${/* desktop reels: a click lets go of the selection (it does not play / pause); while "Señalar en el video" is on, pick marks the point */''}
         <div ref=${boxRef} class=${cx('rr-reel-box relative overflow-hidden rounded-xl bg-surface', desk ? 'w-full aspect-[9/16]' : 'h-full max-w-full aspect-[9/16]', aiming && 'is-aiming')}
-          onClick=${aiming ? pick : toggle} onMouseMove=${aiming ? aimCursor : undefined} style=${aiming ? null : { cursor: '' }}>
+          onClick=${aiming ? pick : desk && pinMode ? pinMode.onDeselect : toggle} onMouseMove=${aiming ? aimCursor : undefined} style=${aiming ? null : { cursor: '' }}>
           <video ref=${setRef} src=${src} poster=${RR.src(video.media.poster)}
             playsInline=${true} preload="auto" class=${cx('h-full w-full object-contain', useCanvas && 'rr-video-hidden')}
             onLoadStart=${() => setBuffering(true)} onWaiting=${() => setBuffering(true)}
@@ -885,7 +906,8 @@
 
     const controls = html`<${PlayerControls} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
       onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
-      marks=${desk && pinMode ? pinMode.pins : null} focusN=${pinMode ? pinMode.selN : null} onMark=${goMark} marksOff=${!(showPins || adding)}
+      marks=${desk && pinMode ? pinMode.marks : null} focusN=${pinMode ? pinMode.selN : null} hoverN=${pinMode ? pinMode.hoverN : null} onMark=${goMark}
+      onDeselect=${pinMode ? pinMode.onDeselect : null} onMarkHover=${pinMode ? pinMode.setHoverN : null} marksOff=${!(showPins || adding)}
       pinsOn=${showPins} onTogglePins=${desk && pinMode && pinMode.pins.length ? togglePins : null}
       onMute=${() => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; }} />`;
 
@@ -908,7 +930,7 @@
         ${/* the picture sits in a positioned wrapper with the pin layer, outside the clipped frame (a point at the top edge
              still shows its whole drop); pins whose tip leaves the frame are hidden (clipRef) */''}
         <div class="rr-reel-col"><div ref=${wrapRef} class="relative">${picture}${pinMode && html`<${RR.PinLayer} pins=${layerPins} focusN=${pinMode.focusN} selN=${pinMode.selN} hoverN=${pinMode.hoverN}
-          getMedia=${shownMedia} getNatural=${videoSize} clipRef=${boxRef} onPinClick=${pinMode.onPinClick} api=${pinApi} />`}
+          getMedia=${shownMedia} getNatural=${videoSize} clipRef=${boxRef} onPinClick=${clickPin} api=${pinApi} />`}
           ${aims && pinMode.box && html`<${PointBox} box=${pinMode.box} pin=${pinMode.box.draft.pin} wrapRef=${wrapRef}
             getPoint=${() => { const m = mapNow(); return m ? m.fromMedia(pinMode.box.draft.pin) : null; }} />`}</div>${controls}</div>
       </div>
@@ -1284,7 +1306,8 @@
     const draftReelPin = takesPins && reelPins[video.key] ? reelPins[video.key].pin : null;
     const newReelPin = pinAccepts ? draftReelPin : null;
     const boxDraft = pinAccepts && reelPins[video.key] ? reelPins[video.key] : null;
-    const pinFocus = RR.usePinFocus(video.key ? video.comments.filter((c) => c.pin).map((c) => c.pin.n) : []);
+    // selection keys: a pin's number, or 'c:' + id for a comment with a second and no pin (see RR.usePinFocus)
+    const pinFocus = RR.usePinFocus(video.key ? video.comments.filter((c) => c.pin || c.time != null).map((c) => (c.pin ? c.pin.n : 'c:' + c.id)) : []);
     const [aiming, setAiming] = useState(false);   // the "Señalar en el video" mode
     const [boxTick, setBoxTick] = useState(0);     // +1 = the cursor goes into the box (a point was just placed)
     const [boxFlash, setBoxFlash] = useState(0);   // +1 = highlight the open box
@@ -1311,16 +1334,22 @@
       setAiming(false);
       if (refocus && aimBtnRef.current) aimBtnRef.current.focus({ preventScroll: true });
     };
-    // Esc: leaves the mode, or closes the box (discarding its point). A dialog / sheet on top handles Esc first and marks it handled.
+    // Esc: leaves the mode, or closes the box (discarding its point); with neither, lets go of the selection (so with a box open it takes two). A dialog / sheet on top handles Esc first and marks it handled.
     useEffect(() => {
-      if (!aiming && !boxDraft) return undefined;
+      if (!aiming && !boxDraft && pinFocus.selN == null) return undefined;
       const h = (e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
-        if (aiming) stopAim(true); else closeBox(true);
+        if (aiming) stopAim(true); else if (boxDraft) closeBox(true);
+        else {
+          pinFocus.deselect();
+          // the pin / mark / label that was clicked keeps the focus, and after a key press the browser draws its focus ring: it would look still selected
+          const a = document.activeElement;
+          if (a && a.closest && a.closest('.rr-pin-layer, .rr-marks, .rr-pin-badge')) a.blur();
+        }
       };
       window.addEventListener('keydown', h);
       return () => window.removeEventListener('keydown', h);
-    }, [aiming, !!boxDraft, video.key]);
+    }, [aiming, !!boxDraft, video.key, pinFocus.selN != null]);
     // an empty box closes with any click outside it (the library, which fills it, counts as inside: data-keep-ctx), with Play and with the scrubber
     const closeEmptyBox = () => { const d = RR.reelPinDrafts[video.key]; if (d && !RR.reelDraftHasContent(d)) RR.setReelPinDraft(video.key, null); };
     useEffect(() => {
@@ -1338,9 +1367,17 @@
     const snapReelPin = (key) => (tok, snapshot) => RR.snapReelDraft(key, tok, snapshot);
     const sentReelPins = video.key && video.status !== 'discarded'
       ? video.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, t: c.pin.t, state: 'sent' })) : [];
+    const marksSecond = (c) => (c.time != null && !c.pin ? { key: 'c:' + c.id, sel: 'c:' + c.id, kind: 'cm', n: undefined, t: c.time, state: 'sent' } : null);
+    const reelMarks = !video.key ? [] : [
+      ...[...sentReelPins].sort((a, b) => a.n - b.n).map((p) => ({ ...p, sel: p.n, kind: 'pin' })),
+      ...(newReelPin ? [{ key: 'new', sel: newReelPin.n, kind: 'pin', n: newReelPin.n, t: newReelPin.t, state: 'new' }] : []),
+      ...(video.status !== 'discarded' ? video.comments.map(marksSecond).filter(Boolean) : []),
+    ];
     const reelPinMode = desk && video.key ? {
+      marks: reelMarks, jump: pinFocus.jump, setHoverN: pinFocus.setHoverN, onDeselect: pinFocus.deselect,
+      onSelectKey: pinFocus.jumpTo,
       accepts: pinAccepts, aiming: pinAccepts && aiming, onAimStart: startAim, onAimStop: stopAim, onActivity: closeEmptyBox,
-      hasNew: !!newReelPin, focusN: pinFocus.on, selN: pinFocus.selN, hoverN: pinFocus.hoverN, onPinClick: pinFocus.jumpTo,
+      hasNew: !!newReelPin, focusN: pinFocus.on, selN: pinFocus.selN, hoverN: pinFocus.hoverN, onPinClick: (n) => (pinFocus.selN === n ? pinFocus.deselect() : pinFocus.jumpTo(n)),
       pins: newReelPin ? [...sentReelPins, { key: 'new', n: newReelPin.n, x: newReelPin.x, y: newReelPin.y, t: newReelPin.t, state: 'new' }] : sentReelPins,
       onPlace: placeReelPin, onSnapshot: snapReelPin(video.key),
       /* moving changes only x / y (t, frame, snapshot and number stay). The open box's point lives in the draft and the box follows it;

@@ -383,10 +383,13 @@
     </span>`;
   };
 
-  /* Time badge, e.g. 0:04 (tappable to jump the video there) */
-  RR.TimeBadge = function TimeBadge({ time, onClick }) {
-    return html`<button type="button" onClick=${onClick}
-      class="inline-flex h-6 items-center rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70">${RR.formatTime(time)}</button>`;
+  /* Time badge, e.g. 0:04 (tappable to jump the video there). With `onHover` (reels, desktop) it behaves like RR.PinBadge: state 'on' = selected
+     (firm ring), 'hover' = faint ring, and the pointer drives the hover shared with the comment's mark on the scrubber. */
+  RR.TimeBadge = function TimeBadge({ time, onClick, state = null, onHover = null }) {
+    const label = 'Comentario, segundo ' + RR.formatTime(time);
+    return html`<button type="button" data-space-plays=${onHover ? '' : null} onClick=${onClick} aria-pressed=${onHover ? state === 'on' : null} aria-label=${onHover ? label : null} title=${onHover ? label : null}
+      onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}
+      class=${RR.cx('rr-pin-badge inline-flex h-6 items-center rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70', onHover && 'is-btn', state === 'on' && 'is-on', state === 'hover' && 'is-hover')}>${RR.formatTime(time)}</button>`;
   };
 
   /* ---------- Pause the reel when something covers it ----------

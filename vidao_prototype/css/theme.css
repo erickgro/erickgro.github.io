@@ -1131,16 +1131,14 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-pin-drop.is-click { pointer-events: auto; cursor: pointer; }
 /* hit area of 44px around the 28px drop; movable pins take the finger (no page scroll while dragging) */
 .rr-pin-layer.is-fade .rr-pin-drop { animation: rr-pin-fade 180ms ease-out; }
-.rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { opacity: 0 !important; transition: opacity 180ms ease-in; pointer-events: none; animation: none; }
+.rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { opacity: 0 !important; transition: opacity 180ms ease-in; pointer-events: none; }
 @keyframes rr-pin-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rr-pin-layer.is-fade .rr-pin-drop { animation: none; } .rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { transition: none; } }
 .rr-pin-drop.is-click::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
 .rr-pin-drop.is-move { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .rr-pin-drop.is-move:active { cursor: grabbing; }
 .rr-pin-drop:focus-visible { outline: 2px solid rgb(var(--current)); outline-offset: 3px; }
-/* while the reel plays the sent pins are small and a little transparent (75 %, 65 %); the drop shrinks around its tip, so it moves down 5px.
-   The highlighted pin and the open box's point stay normal. */
-.rr-pin-layer.is-playing .rr-pin:not(.is-new):not(.is-on) .rr-pin-drop { scale: .75; translate: 0 5px; }
+/* while the reel plays the sent pins keep their size but are a little transparent (65 %). The highlighted pin and the open box's point stay normal. */
 .rr-pin-layer.is-playing .rr-pin:not(.is-new):not(.is-on):not(.is-hover):not(.is-dim) { --k: .65; }
 /* a sent pin is fully visible at its own second and fades out toward the edges of its ±1 s window: --near (0–1) is set by the player on every frame
    (updateNear in js/screens/main.js); --k is the state's own transparency (stepped back, playing). Selected, hovered and the open box's pin stay normal. */
@@ -1258,13 +1256,16 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-marks { position: absolute; left: 0; right: 0; top: -26px; height: 26px; pointer-events: none; }
 .rr-mark { position: absolute; top: 0; height: 26px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
 .rr-mark::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; bottom: -10px; }
-.rr-mark > span { position: absolute; left: var(--cx); bottom: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgb(var(--foreground) / .55); transition: transform .15s, background-color .15s, opacity .15s; transform-origin: 50% 100%; }
+.rr-mark > span { position: absolute; left: var(--cx); bottom: 11px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgb(var(--foreground) / .55); transition: transform .15s, background-color .15s, opacity .15s; transform-origin: 50% 100%; }
 .rr-mark.is-new > span { background: rgb(var(--selected)); }
 .rr-mark.is-on > span { background: rgb(var(--current)); transform: scale(1.4); }
 /* "Mostrar puntos" off: the circles are faded and crossed by a diagonal line, so it reads that their pins are hidden on the video */
-.rr-marks.is-off .rr-mark > span { opacity: .6; }
-.rr-marks.is-off .rr-mark > span::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 1.5px; margin-top: -.75px; border-radius: 1px; background: rgb(var(--foreground) / .85); transform: rotate(-45deg); }
-.rr-mark:hover > span { transform: scale(1.4); }
+.rr-mark.is-off > span { opacity: .6; }
+.rr-mark.is-off > span::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 1.5px; margin-top: -.75px; border-radius: 1px; background: rgb(var(--foreground) / .85); transform: rotate(-45deg); }
+.rr-mark:hover > span, .rr-mark.is-hover > span { transform: scale(1.4); }
+/* a comment with a second and no pin: the same circle, hollow (same grey, same size, same states) */
+.rr-mark.is-cm > span { background: transparent; box-shadow: inset 0 0 0 1.5px rgb(var(--foreground) / .55); }
+.rr-mark.is-cm.is-on > span { background: transparent; box-shadow: inset 0 0 0 2px rgb(var(--current)); }
 .rr-mark:focus-visible { outline: 2px solid rgb(var(--current)); outline-offset: 0; border-radius: 6px; }
 .rr-pins-toggle:not(.is-on) { opacity: .5; }
 .rr-ctx.is-flip { transition: top .2s ease; }

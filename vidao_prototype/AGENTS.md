@@ -39,12 +39,14 @@ also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`, `RR.s
 The reel point not sent yet lives in `RR.reelPinDrafts` (`js/pins.js`), shared by the desktop player (`RR.MainScreen`) and the phone
 "Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.patchReelDraft` / `RR.placeReelDraft` so both layouts follow.
 On desktop (v3.145) the draft is also the open box next to the point (`{ tok, pin, text, tags }`, drawn by `PointBox` in `js/screens/main.js`, sent through
-`RR.panelApi`); a click on the video plays / pauses and only the "Señalar en el video" mode places a point (`DECISIONS.md` §8).
+`RR.panelApi`); a click on the video only lets go of the selection (it no longer plays / pauses) and only the "Señalar en el video" mode places a point (`DECISIONS.md` §8).
 
 ## Other things that break easily
 
 - Reels on desktop, v3.149: pin drag / arrow keys / marks / "Mostrar puntos" live in `RR.PinLayer` (`api` prop, `js/pins.js`), `ScrubMarks` and `Player` (`js/screens/main.js`);
   rules in `DECISIONS.md` §8. A pin being moved is drawn from a local override until the saved one matches: don't dispatch on every pointermove (each save writes localStorage).
+  `RR.PinLayer` builds its `leaving` list while rendering (not in an effect) and keeps the same `<button>` for a fading pin: an effect or a `<span>`↔`<button>` swap remounts the pin (flicker).
+  Selection is one key (pin number or `'c:' + id`, `RR.usePinFocus`); marks carry `kind` / `sel`. Verify mounts with `PC.mounts()` (`drafts/pines-check.js`).
   Pins and marks carry `data-space-plays` (Space must keep playing) and the empty-box outside-click rule exempts `[data-pin-state="new"]`.
 
 - iPad rotation keeps the person's point / text, opens the phone changes view when intent was shown and moves the cursor to the new layout's box:

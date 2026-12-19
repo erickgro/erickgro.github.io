@@ -38,7 +38,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
-| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148). 3d-2 **hecho y verificado** (v3.151; falta su commit). **Siguiente: una corrección de pines** que el usuario describirá con un video (prompt pendiente; incluir el ajuste "tarjeta con Mostrar puntos apagado"). Después 3d-3 (lo mismo en Diseño, con el menú contextual pospuesto del 3d-1). El teléfono (marcas, mover pines, caja como hoja inferior) va en un paso propio |
+| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148). 3d-2 hecho (v3.151, commit `52b1a70`). 3d-2b **hecho y verificado** (v3.155; falta su commit). **Siguiente: 3d-3** (lo mismo en Diseño + hover de marcas en Reels; v3.156): prompt en `drafts/pines-prompt-paso-3d3.md`. El teléfono (marcas, mover pines, caja como hoja inferior) va en un paso propio |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -73,6 +73,22 @@ Observaciones:
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
 
+## Paso 3d-2b (2026-12-18) · aprobado
+- v3.155 (v3.152 + tres rondas de ajustes con las pruebas del usuario). El usuario hizo las 39 pruebas de `drafts/pines-pruebas-paso-3d2b.md` y pasaron (la 11 quedó obsoleta: ver abajo).
+- Revisión de código del orquestador: correcta. Parpadeo: la lista `leaving` de `RR.PinLayer` se calcula al dibujar, el pin que sale conserva su `<button>` y `shown` va ordenado por número
+  (un pin que cambiaba de sitio se remontaba). Selección única con clave número o `'c:' + id` (`RR.usePinFocus.deselect`); marcas de comentario (`kind: 'cm'`, aro hueco); `RR.TimeBadge` con estados.
+- No se usó el navegador (regla del usuario): el implementador midió montajes con `PC.mounts()` y `PC.check()` maxPx 0.
+- Cambio de producto durante el paso (pedido por el usuario): en Reels de escritorio el **clic en el video ya no reproduce / pausa**, solo quita la selección; clic en un pin
+  (aunque esté tenue) salta pausado a su segundo; seleccionar, hover o colocar un punto **no atenúa** a los vecinos. Teléfono y vista previa de Mes: el clic sigue reproduciendo.
+- Commit propuesto (del reporte, larguísimo; se puede acortar): `v. 3.155: pines sin parpadeo, fundido también al seleccionar, tamaño normal al reproducir, quitar selección (clic y Esc), marcas de comentario, clic en el video deselecciona, clic en pin lleva a su segundo, sin atenuar vecinos`.
+
+## Decisiones tras el Paso 3d-2b (usuario, 2026-12-18)
+- 3d-3 = Diseño en escritorio con **botón "Señalar en el diseño"** (como Reels; el clic suelto en el diseño solo quita la selección; sin el modo no se pone punto) y **todo en un paso**:
+  caja junto al punto, mover pines, selección / quitar selección, sin atenuar, hover cruzado. Teléfono sin cambios.
+- Hover sobre una marca de pin: el usuario dudó por las marcas agrupadas. Regla elegida por el orquestador (va en el 3d-3; el usuario puede cambiarla): marca sola = resalta su etiqueta
+  (y el pin si está a la vista); marca agrupada = resalta solo lo que seleccionaría el próximo clic. Igual para las de comentario.
+- Pregunta abierta para el reporte del 3d-3: ¿Diseño necesita "Mostrar puntos"?
+
 ## Paso 3c (2026-12-18) · aprobado
 Revisión dirigida del código (`RR.releaseEmptyField`, `RR.useListDrawer` / `RR.LIST_DRAWER_MAX = 1200`, `--app-h` solo < 900 px).
 El usuario hizo **todas** las pruebas de `drafts/pines-pruebas-paso-3c.md` y pasaron. No puede editar esos archivos: las listas
@@ -82,12 +98,16 @@ futuras van **sin columna ✅/❌**, numeradas, y el usuario responde en el chat
 - v3.151 (el implementador iteró v3.149 → v3.151 con las pruebas del usuario). El usuario hizo las 53 pruebas de `drafts/pines-pruebas-paso-3d2.md` y pasaron.
 - Revisión de código del orquestador: correcta. Arrastre con umbral de 4 px y `setPointerCapture`; se guarda una vez al soltar (o por flecha) con `UPDATE_COMMENT`, que solo cambia `x`/`y` (no toca `t`, `frame`, `snapshot`, `n` ni contadores). Bloqueo = `RR.reelTakesPins` y no se arrastra con "Señalar" activo. Semilla nueva: 2 pines en w47-1 (semana enviada), con `pinSeq` calculado en `js/store.js`.
 - Sin anotar en el reporte: también cambió `js/screens/changes.js` (etiqueta única "Punto N · 0:04" en las tarjetas del teléfono).
-- Commit propuesto: `v. 3.151: marcas suaves y tachadas al apagar, pin que se desvanece con el tiempo, selección y hover separados, etiqueta única Punto N · 0:04`.
+- Commit `52b1a70` (lo hizo el orquestador a pedido del usuario).
 
 ## Decisiones tras el Paso 3d-2 (usuario, 2026-12-18)
 - Mover un pin **no** regenera el snapshot (el fotograma es el mismo).
-- Con "Mostrar puntos" apagado, pulsar el número de una tarjeta **enciende el interruptor solo** y muestra el pin (la misma regla que la marca). Pendiente de implementar: va en el próximo prompt.
-- Antes del 3d-3, el usuario quiere arreglar algo de los pines que mostrará con un video.
+- Con "Mostrar puntos" apagado, pulsar el número de una tarjeta **enciende el interruptor solo** y muestra el pin (la misma regla que la marca).
+- Paso 3d-2b antes del 3d-3 (lo que el usuario vio en un video de la v3.151): el pin seleccionado entra y sale sin fundido; al reproducir los pines
+  conservan su tamaño (solo transparencia); deseleccionar = volver a pulsar lo seleccionado (pin, etiqueta o marca) o Esc (recomendación del
+  orquestador); varios pines juntos = una sola marca (intencional, se queda); marcas también para comentarios con segundo (aro hueco), con la
+  etiqueta de segundo de la tarjeta con el mismo estilo de selección / hover que la de pin y una sola selección para pines y comentarios;
+  un pin (n.º 5) parpadea a veces con pines cercanos: buscar la causa (hipótesis en el prompt: el pin que se va se dibuja con otro elemento).
 
 ## Paso 3d-1 (2026-12-18) · aprobado
 - v3.148 (el implementador subió varias veces la versión al corregir tras las pruebas del usuario). Revisión de código del orquestador: correcta; Esc descarta una caja con contenido, como pidió el usuario.

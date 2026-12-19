@@ -6,6 +6,9 @@
      PC.check()       todos los pines de la página: punta en pantalla vs cálculo independiente de contain/cover → { ok, maxPx, casos }
      PC.time(n)       |currentTime − t| del pin n del reel en pantalla, contra 1/fps → { ok, dt, fps, t }
      PC.counts()      contadores rojos + firma del progreso guardado (para comprobar que marcar un punto no cambia nada)
+     PC.mounts(on)    paso 3d-2b: PC.mounts(true) empieza a registrar cuándo se monta / desmonta cada pin (.rr-pin y su .rr-pin-drop) en la capa de pines;
+                      PC.mounts() devuelve { adds, dels, vivos, porPin: { n: [montajes, desmontajes] }, tipos } y PC.mounts(false) lo apaga.
+                      Lo correcto: cada pin se monta una vez al entrar en su ventana y se desmonta una vez al acabar su fundido; tipos solo BUTTON.
      PC.line(r)       resumen de una línea de cualquiera de los resultados
      PC.mark()        paso 3a: estado de "Marcar punto" en el teléfono (modo, tamaño de la imagen, lista/composer, botón, chip, foco)
      PC.tips()        paso 3a: píxel del archivo bajo la punta de cada pin visible (comparar entre layouts)
@@ -99,7 +102,7 @@
           const ex = g.left + p.x * g.w, ey = g.top + p.y * g.h;
           const inside = ex >= g.box.left - 0.5 && ex <= g.box.right + 0.5 && ey >= g.box.top - 0.5 && ey <= g.box.bottom + 0.5;
           const now = m.video ? m.video.currentTime : null;
-          const near = p.t == null || state === 'new' || Math.abs(now - p.t) <= 0.5 + 1e-6;
+          const near = p.t == null || state === 'new' || Math.abs(now - p.t) <= (window.RR ? RR.PIN_WINDOW : 1) + 1e-6;
           c.should = inside && near;
           if (p.t != null) c.t = p.t;
           if (shown) {
@@ -226,6 +229,27 @@
       else Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - px });
       vv.dispatchEvent(new Event('resize'));
       return PC.layout();
+    },
+    mounts(on) {
+      if (on === true) {
+        PC._mlog = [];
+        if (PC._mob) PC._mob.disconnect();
+        const layer = document.querySelector('.rr-pin-layer');
+        if (!layer) return 'no hay capa de pines';
+        const pn = (n) => (n.dataset && n.dataset.pinN) || (n.closest && n.closest('.rr-pin') && n.closest('.rr-pin').dataset.pinN) || '?';
+        PC._mob = new MutationObserver((ms) => ms.forEach((m) => [['add', m.addedNodes], ['del', m.removedNodes]].forEach(([k, ns]) => ns.forEach((n) => {
+          if (n.nodeType !== 1) return;
+          if (n.classList.contains('rr-pin')) PC._mlog.push([k, 'PIN', n.dataset.pinN]);
+          [n, ...n.querySelectorAll('.rr-pin-drop')].filter((e) => e.classList.contains('rr-pin-drop')).forEach((e) => PC._mlog.push([k, e.tagName, pn(m.target.closest ? m.target : n)]));
+        }))));
+        PC._mob.observe(layer, { childList: true, subtree: true });
+        return 'registrando';
+      }
+      if (on === false) { if (PC._mob) PC._mob.disconnect(); PC._mob = null; return 'apagado'; }
+      const log = PC._mlog || [], porPin = {}, tipos = {};
+      log.filter((e) => e[1] === 'PIN').forEach((e) => { const r = porPin[e[2]] || (porPin[e[2]] = [0, 0]); r[e[0] === 'add' ? 0 : 1]++; });
+      log.filter((e) => e[1] !== 'PIN').forEach((e) => { tipos[e[1]] = (tipos[e[1]] || 0) + 1; });
+      return { adds: log.filter((e) => e[0] === 'add' && e[1] === 'PIN').length, dels: log.filter((e) => e[0] === 'del' && e[1] === 'PIN').length, vivos: document.querySelectorAll('.rr-pin').length, porPin, tipos };
     },
     line(r) {
       if (!r) return 'sin resultado';

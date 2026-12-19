@@ -202,7 +202,9 @@
   /* ---------- Highlight: which pin is "on" (the rest are dimmed) ----------
      hover = mouse over a card (desktop only); sel = clicked card or pin (click again to let go); jump = a pin was clicked:
      the panel scrolls its card into view. */
-  /* alive = the numbers of the pins that still exist. Deleting the highlighted change would otherwise leave its number
+  /* A selection is one key for pins and comments alike: a pin's number (1, 2…) or 'c:' + id for a reel comment that has a second but no pin
+     (its mark on the scrubber and its card's time label). Diseño and the phones only ever use numbers. selN / hoverN / jump.n carry that key.
+     alive = the keys that still exist (pin numbers, plus 'c:' + id of the comments with a time on the reels' desktop layout). Deleting the highlighted change would otherwise leave its number
      "on" (the mouse never left a card that was gone), so every other card and pin stayed dimmed. A number that no longer exists is let go. */
   RR.usePinFocus = (alive = null) => {
     const [hoverN, setHoverN] = useState(null);
@@ -218,6 +220,7 @@
       on: hoverN != null ? hoverN : selN,
       hoverN, selN, jump, setHoverN,
       toggle: (n) => setSelN((s) => (s === n ? null : n)),
+      deselect: () => setSelN(null),
       jumpTo: (n) => { setSelN(n); setJump({ n, t: Date.now() }); },
       clear: () => { setSelN(null); setHoverN(null); },
     };
@@ -227,12 +230,13 @@
   /* The drop: a rounded square with one sharp corner, turned -45° so that corner points down. Its size is fixed in screen px
      (it lives outside the zoomed element), so it stays the same size at any zoom. Geometry in css/theme.css (.rr-pin). */
   /* Two states that do not replace each other: sel = the selected pin (stays until another is selected), hov = the one under the mouse
-     (a card's badge). The selected one keeps its ring while another is hovered; every other pin steps back. */
-  function pinClass(p, sel, hov, hasNew) {
+     (a card's badge, or the pin itself). The selected one keeps its ring while another is hovered. On Diseño and phones the rest step back
+     (dimOthers); on the reels' desktop layer (api) they keep their look, also while a point is being placed. */
+  function pinClass(p, sel, hov, hasNew, dimOthers = true) {
     if (p.state === 'new') return 'is-new';
     if (p.n === sel) return 'is-on';
     if (p.n === hov) return 'is-hover';
-    return sel != null || hov != null || hasNew ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
+    return dimOthers && (sel != null || hov != null || hasNew) ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
   }
 
   /* Removing the point not sent yet (chip ✕ or Esc) on the desktop layout: placing it had moved the focus to the text box, and while
@@ -265,7 +269,7 @@
       : html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span>`;
     const cls = cx('rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-xs text-foreground', state === 'on' && 'is-on', state === 'hover' && 'is-hover');
     if (!onClick) return html`<span class=${cls} aria-label=${label} title=${label}>${inner}</span>`;
-    return html`<button type="button" class=${cls + ' is-btn hover:bg-surface-2/70'} aria-label=${label} title=${label} onClick=${onClick}
+    return html`<button type="button" data-space-plays class=${cls + ' is-btn hover:bg-surface-2/70'} aria-label=${label} title=${label} aria-pressed=${state === 'on'} onClick=${onClick}
       onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}>${inner}</button>`;
   };
 
@@ -285,7 +289,7 @@
      <canvas> copy of a reel passes the VIDEO's { w: videoWidth, h: videoHeight }. While it returns null (metadata not loaded) the
      pins stay hidden, rather than being placed with the canvas' default 300×150 bitmap. */
   /* api (optional, desktop reels only) makes the pins buttons of a full pointer / keyboard model:
-       { playing, movable(pin) -> bool, onMove(pin, { x, y }, final), onOpen(pin) }.
+       { playing, movable(pin) -> bool, onMove(pin, { x, y }, final), onOpen(pin), onHover(n | null) (mouse over a sent pin) }.
        - playing: the sent pins are drawn small and a little transparent (the highlighted and the new one stay normal);
        - movable pins follow a drag (a movement under 4 px is a click) and the arrow keys (1 % of the picture, Shift 5 %); the point
          never leaves the file's content (the empty bands do not count) and is stored in file coordinates. onMove is called while
@@ -300,21 +304,33 @@
     const live = useRef({});
     const dragRef = useRef(null);   // { key, x, y, final }: where a pin being moved is drawn until the pins prop says the same
     const press = useRef(null);
-    /* with `api`, a pin that leaves the list (its window ended, "Mostrar puntos" went off) is kept for FADE_MS with .is-leaving so it fades out
-       instead of vanishing; entering pins fade in by CSS (.rr-pin-layer.is-fade) */
-    const [leaving, setLeaving] = useState([]);
-    const prevPins = useRef([]);
+    /* with `api`, a pin that leaves the list (its window ended, "Mostrar puntos" went off) stays drawn for FADE_MS with .is-leaving so it fades out
+       instead of vanishing; entering pins fade in by CSS (.rr-pin-layer.is-fade). The leaving list is worked out while rendering (not in an effect):
+       a pin missing from one commit would unmount its element and mount a new one at opacity 0, which is the flicker. A pin that comes back
+       before its fade ends keeps the same element and fades back in. */
+    const leaving = useRef(new Map());   // key -> { pin, at }
+    const prevPins = useRef(new Map());
+    const [, bump] = useState(0);
+    if (pinApi) {
+      const cur = new Map(pins.map((p) => [p.key, p]));
+      const nowMs = performance.now();
+      prevPins.current.forEach((p, k) => { if (!cur.has(k) && p.state !== 'new' && !leaving.current.has(k)) leaving.current.set(k, { pin: p, at: nowMs }); });
+      cur.forEach((_, k) => leaving.current.delete(k));
+      prevPins.current = cur;
+    }
     useEffect(() => {
-      if (!pinApi) return undefined;
-      const now = new Set(pins.map((p) => p.key));
-      const gone = prevPins.current.filter((p) => !now.has(p.key));
-      prevPins.current = pins;
-      setLeaving((l) => [...l.filter((p) => !now.has(p.key)), ...gone.filter((p) => p.state !== 'new')]);
-      if (!gone.length) return undefined;
-      const tm = setTimeout(() => setLeaving((l) => l.filter((p) => !gone.includes(p))), FADE_MS + 40);
+      if (!leaving.current.size) return undefined;
+      const end = Math.min(...[...leaving.current.values()].map((e) => e.at)) + FADE_MS + 40;
+      const tm = setTimeout(() => {
+        const n = performance.now();
+        leaving.current.forEach((e, k) => { if (n >= e.at + FADE_MS + 39) leaving.current.delete(k); });
+        bump((x) => x + 1);
+      }, Math.max(0, end - performance.now()));
       return () => clearTimeout(tm);
-    }, [pins]);
-    const shown = pinApi && leaving.length ? [...pins, ...leaving.filter((p) => !pins.some((q) => q.key === p.key)).map((p) => ({ ...p, leaving: true }))] : pins;
+    });
+    /* always in the same order (by number): a keyed element that changes place is taken out of the page and put back, which restarts its fade
+       (a pin that started to leave jumped to the end of the list and flashed) */
+    const shown = pinApi ? [...pins, ...[...leaving.current.values()].map((e) => ({ ...e.pin, leaving: true }))].sort((x, y) => x.n - y.n) : pins;
     live.current = { pins: shown, getMedia, getNatural, clipRef, drag: dragRef, pinApi };
     const api = useRef(null);
 
@@ -456,12 +472,12 @@
     };
 
     const dropOf = (p, label) => {
-      if (pinApi && p.leaving) return html`<span class="rr-pin-drop"><span>${p.n}</span></span>`;
       if (pinApi) {
-        const mv = pinApi.movable(p);
-        return html`<button type="button" class=${cx('rr-pin-drop is-click', mv && 'is-move')} data-space-plays aria-label=${label} title=${label}
+        const mv = pinApi.movable(p) && !p.leaving;
+        return html`<button type="button" class=${cx('rr-pin-drop is-click', mv && 'is-move')} data-space-plays aria-label=${label} title=${label} tabIndex=${p.leaving ? -1 : null} aria-pressed=${p.state === 'sent' ? p.n === sel : null}
           onPointerDown=${(e) => onDown(e, p)} onPointerMove=${onMovePtr} onPointerUp=${onUp} onPointerCancel=${onUp}
-          onKeyDown=${(e) => onKey(e, p)} onClick=${(e) => { if (e.detail === 0) openPin(p); }}><span>${p.n}</span></button>`;
+          onKeyDown=${(e) => onKey(e, p)} onClick=${(e) => { if (e.detail === 0) openPin(p); }}
+          onPointerEnter=${(e) => { if (pinApi.onHover && e.pointerType === 'mouse' && p.state === 'sent') pinApi.onHover(p.n); }} onPointerLeave=${(e) => { if (pinApi.onHover && e.pointerType === 'mouse' && p.state === 'sent') pinApi.onHover(null); }}><span>${p.n}</span></button>`;
       }
       return onPinClick && p.state === 'sent'
         ? html`<button type="button" class="rr-pin-drop is-click" aria-label=${label} title=${label} onClick=${() => onPinClick(p.n)}><span>${p.n}</span></button>`
@@ -469,7 +485,7 @@
     };
     return html`<div ref=${layerRef} class=${cx('rr-pin-layer', pinApi && 'is-fade', pinApi && pinApi.playing && 'is-playing')} aria-hidden=${onPinClick || pinApi ? null : 'true'}>
       ${shown.map((p) => {
-        const cls = cx(pinClass(p, sel, hoverN, hasNew), p.leaving && 'is-leaving');
+        const cls = cx(pinClass(p, sel, hoverN, hasNew, !pinApi), p.leaving && 'is-leaving');
         const label = RR.DESIGN_WORDS.pinLabel(p.n) + (p.t != null ? ', segundo ' + RR.formatTime(Math.floor(p.t)) : '');
         // The anchor is a 0×0 box AT the tip; the drop hangs above it (see .rr-pin in css/theme.css). Starts hidden until measured.
         return html`<span key=${p.key} ref=${setEl(p.key)} class=${cx('rr-pin', cls)} data-pin-n=${p.n} data-pin-state=${p.state} style=${{ visibility: 'hidden' }}>

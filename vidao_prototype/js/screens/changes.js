@@ -409,10 +409,10 @@
     // a pin was clicked on the reel: bring its card into view and flash it
     useEffect(() => {
       if (!pf.jump || !scrollRef.current) return;
-      const el = scrollRef.current.querySelector(`.rr-cm[data-pin-n="${pf.jump.n}"]`);
+      const el = scrollRef.current.querySelector(`.rr-cm[data-sel="${pf.jump.n}"]`);
       if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       const c = comments.find((x) => x.pin && x.pin.n === pf.jump.n);
-      if (c) setFlashId(c.id);
+      if (c) setFlashId(c.id);   // a comment without a pin only gets the selection ring on its time label
     }, [pf.jump]);
     // Scroll to and flash a newly saved card
     useEffect(() => {
@@ -1024,11 +1024,22 @@
       /* a change with a pin: its number leads the tags row. Only the number and the time are buttons (they highlight the pin and
          show its moment); the card itself looks and acts like any other. */
       const pn = c.pin ? c.pin.n : null;
+      /* desktop panel (reels): the label of the selected pin lets go of it, without moving the video (unless "Mostrar puntos" is off: then it
+         is shown again); picking one goes through jumpTo so the player turns "Mostrar puntos" on. Phones and Diseño: as before. */
       const goToPin = () => {
-        if (pf.selN !== pn) pf.toggle(pn);
+        if (panel) {
+          if (pf.selN === pn && RR.playerPrefs.showPins !== false) { pf.deselect(); return; }
+          pf.jumpTo(pn);
+        } else if (pf.selN !== pn) pf.toggle(pn);
         if (c.pin.t != null) showPinMoment(c.pin);
       };
-      return html`<div key=${c.id} id=${'cm-' + c.id} data-pin-n=${pn == null ? undefined : pn} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
+      const secKey = 'c:' + c.id;
+      const goToSecond = () => {
+        if (!panel) { seek(c.time); return; }
+        if (pf.selN === secKey) { pf.deselect(); return; }
+        pf.jumpTo(secKey); showPinMoment({ t: c.time });
+      };
+      return html`<div key=${c.id} id=${'cm-' + c.id} data-pin-n=${pn == null ? undefined : pn} data-sel=${pn != null ? pn : c.time != null ? secKey : undefined} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', (flashId === c.id || flashExtra.includes(c.id)) && 'flash-pop')}>
         ${/* no outline around the card; the lighter fill is enough */''}
         ${/* No author name ("Marco") on the client's own cards: the card starts with the change itself
              (tags first, then the time). A card with no tags and no time starts its text on this top row instead. */''}
@@ -1038,7 +1049,8 @@
                 ${pn != null && html`<${RR.PinBadge} n=${pn} time=${c.pin.t != null ? Math.floor(c.pin.t) : null} state=${pf.selN === pn ? 'on' : pf.hoverN === pn ? 'hover' : null}
                   onClick=${goToPin} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`}
                 ${c.tags.map((tg, i) => html`<${TagBadge} key=${i} tag=${tg} size="sm" onClick=${onTagClick(tg)} />`)}
-                ${c.time != null && pn == null && html`<${TimeBadge} time=${c.time} onClick=${() => seek(c.time)} />`}
+                ${c.time != null && pn == null && html`<${TimeBadge} time=${c.time} onClick=${goToSecond}
+                  state=${panel ? (pf.selN === secKey ? 'on' : pf.hoverN === secKey ? 'hover' : null) : null} onHover=${panel ? (on) => pf.setHoverN(on ? secKey : null) : null} />`}
               </div>`
             : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
           <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>

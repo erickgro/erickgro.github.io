@@ -135,7 +135,7 @@ on **exactly** the same spot on another screen, window size or copy of the file.
   `RR.ChangesScreen` (`js/screens/changes.js`); `RR.MainScreen` owns the mode and the draft and connects them. The point not sent yet is one per
   reel in `RR.reelPinDrafts` (`js/pins.js`, shared with the phone, see step 3b): `{ tok, pin, text, tags }`. On desktop that draft IS the open
   box next to the point (it exists while the box is open). Placing it changes nothing in the store (§1).
-- **A click on the video always plays / pauses.** No big play icon over the desktop video (nothing covers the frame); Space also plays / pauses
+- **A click on the video plays / pauses on phones and in the month preview; on the reels' desktop player (v3.153) it only lets go of the selection** (play / pause = Space or the button). No big play icon over the desktop video (nothing covers the frame); Space also plays / pauses
   (never while focus is in a text field, on a button or on anything editable; the exception is the "Señalar en el video" button, which carries
   `data-space-plays`: Space plays, Enter presses it, so the focus can go back to it after a box closes and Space keeps working).
 - **"Señalar en el video" mode**: a button under the general text box of "Pedir cambios", only while the reel takes changes (`RR.reelTakesPins`: week
@@ -176,8 +176,9 @@ on **exactly** the same spot on another screen, window size or copy of the file.
   reel the point refers to (a re-cut with the same name would silently move every point). In production `src` must identify the version
   (hashed name, or a version id next to it); `w` / `h` and `snapshot` help catch a mismatch meanwhile.
 - **When a pin shows** (v3.149): a sent pin only within **±1 s** of its `t` (`RR.pinNear`, `RR.PIN_WINDOW`), and only while "Mostrar puntos" is on; the
-  point not sent yet always. **While the reel plays** the sent pins are small and a little transparent (drop at 75 % size, 65 % opacity, shrunk around its
-  tip: `.rr-pin-layer.is-playing`); paused they are as before. The highlighted pin and the open box's point always look normal.
+  point not sent yet always. **While the reel plays** the sent pins keep their size but are a little transparent (65 %: `.rr-pin-layer.is-playing`); paused they are as before.
+  Every pin, selected and hovered ones included, fades in and out (180 ms) at the edges of its window: a pin keeps the same element while it fades
+  (`leaving` in `RR.PinLayer`, worked out in render), so it never remounts and flickers. The highlighted pin and the open box's point always look normal.
   Cards with a pin show its number; hover or click highlights its pin and dims the others; the click also jumps the reel to `t` and pauses it.
   Clicking a sent pin brings its card into view.
 - **"Mostrar puntos"** (v3.149): a button with `aria-pressed` in the player's controls (next to mute), only on a reel with at least one pin (sent or not sent).
@@ -187,6 +188,8 @@ on **exactly** the same spot on another screen, window size or copy of the file.
   app is open for every reel (`RR.playerPrefs.showPins`), not saved on reload. Words / icon: `RR.REEL_PIN_WORDS`.
 - **Pin opacity follows the playhead** (v3.151): a sent pin is fully visible within 0.3 s of its second and fades out toward the edges of its ±1 s window
   (`--near`, set every frame by `updateNear` in `Player`; the selected, hovered and open-box pins stay normal). On top of the 180 ms fade below.
+- **Reels, desktop (v3.154)**: selecting, hovering or placing a point never dims the sent pins. Clicking a pin (even a faint one at the edge of its ±1 s) selects it and pauses the reel at its exact second; clicking the selected one only lets go. Diseño and phones still dim.
+  The mouse over a sent pin gives it the hover ring and its card's label too (and the other way round). Space lets go of the focus of the scrubber / card labels so no focus ring stays.
 - **Two highlight states** (v3.151): *selected* (a card's label or a pin / mark clicked; it stays until another pin is selected) and *hover* (the mouse on a card's label).
   Hovering another card no longer takes the selection away: the selected pin keeps its ring, the hovered one gets a fainter ring, the rest step back.
   Only reels on desktop use both (`RR.PinLayer` `selN` / `hoverN`); Diseño and the phone still pass one `focusN`.
@@ -195,6 +198,15 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **Marks, off look** (v3.151): default tone is the foreground at 55 %; with "Mostrar puntos" off (and not in an add-a-point pause) the circles fade and a diagonal line
   crosses them. Marks exist on desktop only for now; the phone shows them in "Pedir / Ver cambios" only, in the phone update (with moving pins there).
 - **Pins fade** (v3.150): entering and leaving the picture takes 180 ms (`.rr-pin-layer.is-fade`; `RR.PinLayer` keeps a leaving pin for that long with `.is-leaving`).
+- **Letting go of the selection** (v3.152): clicking the selected thing again deselects it, without moving the video: the same pin, its "Punto N · 0:04" label,
+  its mark (a mark that groups several keeps stepping through them) or, for a comment, its mark / its "0:12" label. Esc deselects too, but first closes the
+  open box / leaves "Señalar" as before (a second Esc then deselects). Nothing else does (not playing, not clicking the video). Selectable buttons carry `aria-pressed`.
+  Selection is one key for pins and comments (`RR.usePinFocus`): a pin's number, or `'c:' + id` for a comment with a second and no pin. Picking a pin's label on a card
+  with "Mostrar puntos" off turns it on (as a mark does); picking a comment never does. Phones and Diseño keep the old toggle.
+- **Marks for comments with a second** (v3.152): a sent comment with `time` and no pin has a hollow ring on the timeline (same grey, size, hit area, "nearest wins" and
+  grouping as the pin circles; in a group the order is second, then pins by number, then comments). Label "Comentario, segundo 0:12". Click / Enter: pauses at that
+  second and selects its card (scrolled into view; its "0:12" label, `RR.TimeBadge`, takes the same normal / hover / selected rings as a pin's label and shares the hover with
+  its mark). It opens no box and draws nothing on the video. "Mostrar puntos" never dims or crosses them out (a group that mixes both is crossed out only when all are pins).
 - **Marks on the timeline** (v3.149, circles in v3.150): every sent pin (and the unsent one while its box is open) has a mark above the scrubber at its second, always visible
   (`ScrubMarks`, `js/screens/main.js`; own strip above the track so a scrubber drag is not caught). A click jumps there, paused, and highlights the pin and its
   card (`pinFocus.jumpTo`; it opens no box); the unsent pin's mark takes the cursor to its box. 10 px circles (14 px highlighted). The strip above the track is always reserved on a reel's player, so the first mark never changes the height. Label
@@ -211,7 +223,7 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **Sample data**: two pins on `w47-1` (a week already sent) exist to try the lock (`RR.SEED` `c10`, `c11`); a saved progress needs "Reiniciar prototipo" to get them.
 - **Phones (< 900 px)** do not move pins and show no timeline marks yet: both belong to the phone update, which will show the marks only in "Pedir / Ver cambios".
 - **Keyboard** (v3.149): every visible pin is a button reachable with Tab ("Punto N, segundo 0:04"); Enter does what a click does (highlight pin and card, or the
-  cursor to the box for the unsent pin). Arrow keys on a pin never reach the video or the lists. Space still plays / pauses (`data-space-plays`, also on the marks).
+  cursor to the box for the unsent pin). Arrow keys on a pin never reach the video or the lists. Space still plays / pauses (`data-space-plays`, also on the marks, the scrubber and the cards' pin / second labels, so a focused one is not pressed again by Space).
   The box only opens from "Señalar en el video", so closing it returns the focus to that button.
 - **iPad (≥ 900 px, finger)**: the same, with taps. The tap that places the point calls `RR.primeKeyboard()` synchronously and the box's text
   box takes the focus with `RR.takeKeyboard` (see `AGENTS.md`). Turning the iPad to phone width keeps the draft (point, text and tags); the phone
