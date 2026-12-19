@@ -218,6 +218,9 @@
     return dimOthers && (sel != null || hov != null || hasNew) ? 'is-dim' : '';   // placing a new point: the sent ones step back (as in drafts/pines-en-diseno.png)
   }
 
+  // pointerdown handler for buttons that must not move the focus off the text box when a finger taps them (the keyboard would close)
+  RR.keepKeyboard = (e) => { if (e.pointerType === 'touch') e.preventDefault(); };
+
   /* Removing the point not sent yet (chip ✕ or Esc) on the desktop layout: placing it had moved the focus to the text box, and while
      a field has the focus Space does not play / pause the reel (DECISIONS §8). So if the box is still empty, let go of the focus;
      with text in it the person is writing, and the focus stays. Phones keep the focus (closing the keyboard there would be a surprise). */
@@ -229,9 +232,14 @@
 
   /* "Punto N" in the text box. RR.TagBadge is not reused: it is built around the reels' library categories (RR.category /
      RR.tagLabel need a cat from RR.CATEGORIES), so this copies its "staged" look (.rr-tag-staged / .rr-tag-accent) instead. */
-  RR.PinChip = function PinChip({ n, onRemove }) {
+  RR.PinChip = function PinChip({ n, time = null, onJump = null, onRemove }) {
+    const label = RR.DESIGN_WORDS.pinLabel(n) + (time != null ? ' · ' + RR.formatTime(Math.floor(time)) : '');
+    // onJump (reels, phone): the label is a button that takes the video back to the point's moment, paused
     return html`<span class="rr-pin-chip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg rr-tag-staged pl-2.5 pr-1 text-[13px] text-foreground pill-pop">
-      <${Icon} name="location-dot" class="rr-tag-accent text-[11px]" />${RR.DESIGN_WORDS.pinLabel(n)}
+      <${Icon} name="location-dot" class="rr-tag-accent text-[11px]" />${onJump
+        ? html`<button type="button" onClick=${onJump} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${label + ', ir a ese momento'}
+            class="-my-1 h-8 whitespace-nowrap px-0.5">${label}</button>`
+        : label}
       <button type="button" aria-label=${RR.DESIGN_WORDS.pinRemove} title=${RR.DESIGN_WORDS.pinRemove} onMouseDown=${(e) => e.preventDefault()} onClick=${onRemove}
         class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
     </span>`;
@@ -283,6 +291,9 @@
     const live = useRef({});
     const dragRef = useRef(null);   // { key, x, y, final }: where a pin being moved is drawn until the pins prop says the same
     const press = useRef(null);
+    const loupeRef = useRef(null);
+    const keepField = useRef(null);     // the text box that had the focus when a finger pressed a pin: it gets it back if the browser took it
+    const touchPress = useRef(false);   // the press in progress is a finger: it must not steal the focus from the text box (the keyboard would close)
     /* with `api`, a pin that leaves the list (its window ended, "Mostrar puntos" went off) stays drawn for FADE_MS with .is-leaving so it fades out
        instead of vanishing; entering pins fade in by CSS (.rr-pin-layer.is-fade). The leaving list is worked out while rendering (not in an effect):
        a pin missing from one commit would unmount its element and mount a new one at opacity 0, which is the flicker. A pin that comes back
@@ -406,15 +417,63 @@
       dragRef.current = { key: p.key, ...at, final };
       if (final) setTimeout(() => { if (dragRef.current && dragRef.current.final && dragRef.current.key === p.key) { dragRef.current = null; api.current.measure(); } }, 700);
       api.current.measure();
+      if (press.current && press.current.touch && pinApi.loupe) { if (final) hideLoupe(); else showLoupe(at); }
       pinApi.onMove(p, at, final);
       return at;
+    };
+    /* Finger loupe (api.loupe() -> { src } | { video, w, h }): while a pin is dragged with a finger, a round magnified view of the spot under its tip is drawn
+       beside the finger so the hand does not hide it. Its place is chosen once, when the gesture starts, and kept until release (it never jumps sideways
+       while the pin moves): up and to the LEFT of the finger by default (most people use the right hand, whose palm and knuckles lie below and to the right);
+       when there is no room above (a small player near the top) it sits beside the finger, on the left, or on the right when the left has no room either.
+       It may leave the picture's box but stays inside the screen. */
+    const LOUPE_R = 48, LOUPE_Z = 3;
+    const loupeMode = useRef(null);
+    const hideLoupe = () => { loupeMode.current = null; if (loupeRef.current) loupeRef.current.classList.remove('is-on'); };
+    const showLoupe = (at) => {
+      const el = loupeRef.current, src = pinApi && pinApi.loupe ? pinApi.loupe() : null, map = mapNow(), lay = layerRef.current;
+      if (!el || !src || !map || !lay) return;
+      const tip = map.fromMedia(at), c = map.content, lr = lay.getBoundingClientRect();
+      if (!tip) return;
+      const vw = document.documentElement.clientWidth;
+      if (!loupeMode.current) loupeMode.current = tip.y - 92 - LOUPE_R >= 6 ? 'up' : tip.x - 82 - LOUPE_R >= 6 ? 'left' : 'right';
+      const m = loupeMode.current;
+      let cx = m === 'up' ? tip.x - 56 : m === 'left' ? tip.x - 82 : tip.x + 82;
+      let cy = m === 'up' ? tip.y - 92 : tip.y - 24;
+      cx = Math.min(Math.max(cx, LOUPE_R + 4), Math.max(LOUPE_R + 4, vw - LOUPE_R - 4));
+      cy = Math.max(cy, LOUPE_R + 4);
+      el.style.transform = `translate(${cx - lr.left - LOUPE_R}px, ${cy - lr.top - LOUPE_R}px)`;
+      if (src.video) {
+        // a reel: the current frame of the <video> (also in Samsung's canvas mode: the hidden <video> still decodes) drawn into a small canvas;
+        // the source rectangle is the part of the file that LOUPE_Z times magnified fills the circle, centred on the tip
+        let cv = el.firstChild;
+        if (!cv) { cv = document.createElement('canvas'); cv.width = cv.height = LOUPE_R * 4; cv.className = 'rr-loupe-cv'; el.appendChild(cv); }
+        const g = cv.getContext('2d'), k = src.w / c.width, sw = (LOUPE_R * 2 / LOUPE_Z) * k;
+        g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+        try { g.drawImage(src.video, at.x * src.w - sw / 2, at.y * src.h - sw / 2, sw, sw, 0, 0, cv.width, cv.height); } catch (err) { /* frame not ready */ }
+      } else {
+        if (el.dataset.src !== src.src) { el.dataset.src = src.src; el.style.backgroundImage = `url(${JSON.stringify(src.src)})`; }
+        el.style.backgroundSize = `${c.width * LOUPE_Z}px ${c.height * LOUPE_Z}px`;
+        el.style.backgroundPosition = `${LOUPE_R - (tip.x - c.left) * LOUPE_Z}px ${LOUPE_R - (tip.y - c.top) * LOUPE_Z}px`;
+      }
+      el.classList.add('is-on');
     };
     const openPin = (p) => { if (p.state === 'sent') { if (onPinClick) onPinClick(p.n); } else if (pinApi.onOpen) pinApi.onOpen(p); };
     const onDown = (e, p) => {
       if (e.button != null && e.button > 0) return;
-      e.currentTarget.focus({ preventScroll: true });   // Safari does not focus a clicked button: the arrow keys need the focus here
+      const touch = e.pointerType === 'touch';
+      touchPress.current = touch;
+      if (touch) {
+        e.preventDefault();   // no compatibility mouse events, so the browser does not move the focus off the text box (the keyboard would close)
+        const a = document.activeElement;
+        keepField.current = a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') ? a : null;
+      } else e.currentTarget.focus({ preventScroll: true });   // Safari does not focus a clicked button: the arrow keys need the focus here
       const map = pinApi.movable(p) ? mapNow() : null;
-      const s = { id: e.pointerId, cx: e.clientX, cy: e.clientY, p, map, moved: false, last: null };
+      // a finger moves a pin only after holding still on it for 250 ms (then the loupe shows and it follows the finger at once); moving 8 px or more before that
+      // cancels the press, so a quick or accidental swipe over a pin does nothing. A mouse drags after 4 px (DECISIONS §8, "Phones, step 3e")
+      const s = { id: e.pointerId, cx: e.clientX, cy: e.clientY, p, map, moved: false, last: null, touch, thr: touch ? 8 : 4, held: false, cancelled: false, timer: 0 };
+      if (touch && map) {
+        s.timer = setTimeout(() => { if (press.current === s && !s.moved && !s.cancelled) { s.held = true; showLoupe(dragRef.current && dragRef.current.key === p.key ? dragRef.current : p); } }, 250);
+      }
       if (map) {
         const tip = map.fromMedia(dragRef.current && dragRef.current.key === p.key ? dragRef.current : p);
         s.ox = e.clientX - tip.x; s.oy = e.clientY - tip.y;   // the finger / mouse keeps its distance to the tip
@@ -425,8 +484,13 @@
     const onMovePtr = (e) => {
       const s = press.current;
       if (!s || s.id !== e.pointerId || !s.map) return;
-      if (!s.moved && Math.hypot(e.clientX - s.cx, e.clientY - s.cy) < 4) return;
+      if (s.cancelled) return;
+      if (!s.moved && !s.held) {
+        if (Math.hypot(e.clientX - s.cx, e.clientY - s.cy) < s.thr) return;
+        if (s.touch) { s.cancelled = true; clearTimeout(s.timer); return; }
+      }
       s.moved = true;
+      clearTimeout(s.timer);
       const c = (mapNow() || s.map).content;
       if (!c.width || !c.height) return;
       s.last = moveTo(s.p, (e.clientX - s.ox - c.left) / c.width, (e.clientY - s.oy - c.top) / c.height, false);
@@ -435,8 +499,11 @@
       const s = press.current;
       if (!s || s.id !== e.pointerId) return;
       press.current = null;
+      clearTimeout(s.timer);
+      hideLoupe();
+      if (s.touch && keepField.current && document.activeElement !== keepField.current && keepField.current.isConnected) keepField.current.focus({ preventScroll: true });
       if (s.moved && s.last) moveTo(s.p, s.last.x, s.last.y, true);
-      else if (e.type === 'pointerup') openPin(s.p);
+      else if (e.type === 'pointerup' && !s.cancelled) openPin(s.p);
     };
     const onKey = (e, p) => {
       if (e.key.indexOf('Arrow') !== 0) return;
@@ -456,6 +523,7 @@
         return html`<button type="button" class=${cx('rr-pin-drop is-click', mv && 'is-move')} data-space-plays aria-label=${label} title=${label} tabIndex=${p.leaving ? -1 : null} aria-pressed=${p.state === 'sent' ? p.n === sel : null}
           onPointerDown=${(e) => onDown(e, p)} onPointerMove=${onMovePtr} onPointerUp=${onUp} onPointerCancel=${onUp}
           onKeyDown=${(e) => onKey(e, p)} onClick=${(e) => { if (e.detail === 0) openPin(p); }}
+          onMouseDown=${(e) => { if (touchPress.current) e.preventDefault(); }} onContextMenu=${(e) => { if (touchPress.current) e.preventDefault(); }}
           onPointerEnter=${(e) => { if (pinApi.onHover && e.pointerType === 'mouse' && p.state === 'sent') pinApi.onHover(p.n); }} onPointerLeave=${(e) => { if (pinApi.onHover && e.pointerType === 'mouse' && p.state === 'sent') pinApi.onHover(null); }}><span>${p.n}</span></button>`;
       }
       return onPinClick && p.state === 'sent'
@@ -471,6 +539,7 @@
           ${dropOf(p, label)}
         </span>`;
       })}
+      ${pinApi && pinApi.loupe && html`<div ref=${loupeRef} class="rr-loupe" aria-hidden="true"></div>`}
     </div>`;
   };
 
@@ -660,6 +729,32 @@
   /* ---------- Hand-off to the admin app (simulated) ----------
      RR.exportPins() in the browser console returns the JSON the admin app would receive: every change that has a pin, with its
      context. It also tries to copy it to the clipboard (browsers may refuse that from the console; the JSON is returned anyway). */
+  /* The marks on a reel's phone scrubber: a filled dot per pin and a ring per comment that has a second but no pin ({ key, kind: 'pin' | 'cm', n, t, state, sel }).
+     Only indicators: no pointer events (a touch goes to the scrubber under them), no height of their own (they sit inside the scrubber's 24 px, above its track),
+     so a small player never grows. Marks closer than 8 px share one dot. The selected pin's dot is bigger; `off` (pins hidden) dims the pin dots. */
+  RR.ScrubTicks = function ScrubTicks({ marks, dur, selN = null, off = false }) {
+    const ref = useRef(null);
+    const [w, setW] = useState(0);
+    useLayoutEffect(() => {
+      const el = ref.current;
+      if (!el) return undefined;
+      setW(el.clientWidth);
+      const ro = new ResizeObserver(() => setW(el.clientWidth));
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, []);
+    const groups = [];
+    if (dur && marks) {
+      const X = (t) => 6.5 + Math.max(0, w - 13) * (Math.min(t, dur) / dur);   // the range thumb travels 6.5 px in from each edge
+      [...marks].sort((a, b) => a.t - b.t).forEach((m) => { const x = X(m.t), g = groups[groups.length - 1]; if (g && x - g.x < 8) g.ms.push(m); else groups.push({ x, ms: [m] }); });
+    }
+    return html`<div ref=${ref} class="rr-ticks" aria-hidden="true">${w > 0 && groups.map((g) => {
+      const allPins = g.ms.every((m) => m.kind === 'pin');
+      return html`<i key=${g.ms.map((m) => m.key).join('+')} style=${{ left: g.x + 'px' }}
+        class=${cx('rr-tick', allPins ? 'is-pin' : 'is-cm', allPins && off && 'is-off', g.ms.some((m) => m.kind === 'pin' && m.n === selN) && 'is-on', g.ms.some((m) => m.state === 'new') && 'is-new')}></i>`;
+    })}</div>`;
+  };
+
   RR.exportPins = () => {
     const state = RR.lastState;
     if (!state) return null;

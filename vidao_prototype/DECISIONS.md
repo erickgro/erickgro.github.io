@@ -321,3 +321,52 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 - **iPad (≥ 900 px)**: the desktop layout with the finger: a tap places / moves the point and opens the keyboard; the hint says "Toca…".
   The reel's size there (list drawer, keyboard that doesn't shrink the app): see §3 "iPad and narrow desktop windows".
 
+
+### Phones, step 3e (v3.158–v3.160: designs; v3.161–v3.162: reels)
+- **No bottom sheet.** The point's text is written in the phone's existing composer (above the keyboard) with the "Punto N" chip, as in v3.157 (the one box edits the
+  POINT's text, the general text stays aside; turning an iPad, the leave sheet and the chip ✕ keep their rules, "iPad: turning the screen"). Decided with the user.
+- **Pins on phones use the desktop model**: `RR.PinLayer` with `api` in `DesignChanges` (`phonePinApi`, `js/screens/design.js`). Movable: the point not sent yet and the sent ones while the
+  design accepts changes (`editable`), never while "Marcar punto" is on. A tap on a sent pin selects it (`RR.usePinFocus`, same key as desktop) and scrolls / flashes its card;
+  a tap on the new pin puts the cursor back in the text box; a tap on the picture with a pin selected only lets go of the selection and the keyboard stays (v3.160); with nothing selected it closes the keyboard, as before. Others no longer dim.
+- **Touch gesture** (`RR.PinLayer`, v3.159): a finger moves a pin only after holding still on it for 250 ms; then the loupe shows and the pin follows the finger at once. Moving 8 px or more
+  before that **cancels** the press (a quick or accidental swipe over a pin does nothing, not even a selection). A tap (no movement) only selects. The mouse still drags after 4 px.
+  The pin has its own 44 px hit area and `touch-action: none`, so a drag neither scrolls nor plays. A finger press never takes the focus from the text box (otherwise the keyboard
+  would close and the picture would resize under the finger): `pointerdown` is `preventDefault`ed for touch (no compatibility mouse events) and the text box gets the focus back on release if the
+  browser took it. The "Mostrar puntos" switch does the same (`RR.keepKeyboard`).
+- **Empty point on leaving**: closing "Pedir cambios" (✕, Back, the leave sheet) with a point that has no text drops the point, as an empty box does on the desktop; a point with text stays
+  (the leave sheet asks). Turning an iPad does not count as leaving.
+- **Cards in Diseño** follow the reels' cards: with a pin the card has two lines (the "Punto N" label with the time-ago and the menu on top, the text below); without a pin, one line.
+- **Loupe** (`api.loupe() -> { src }`, `.rr-loupe`): while a pin is dragged with a finger a round 96 px view, ×3, of the spot under the tip shows above the finger (beside it near the
+  top edge), with a cross on the tip. It only exists while dragging; it is also on in the iPad's desktop layout when touched. For reels it draws the current frame of the `<video>` (also in Samsung's canvas mode: the hidden video still decodes) into a small canvas (`loupe()` returns `{ video, w, h }`).
+- **"Mostrar puntos"** on the phone: round 44 px button on the picture's bottom-right corner, only with pins, same switch as desktop (`RR.designPrefs.showPins`). A selection or a new
+  change turns it on; "Marcar punto" shows every pin while aiming; the point not sent yet is always shown.
+- Moving, selecting and the switch never change dots or counts (§1).
+
+#### Reels on phones (v3.161)
+- Same model as designs (`phonePinApi` in `RR.ChangesScreen`, `js/screens/changes.js`): `RR.PinLayer` with `api`, drag after a 250 ms hold with the loupe, tap selects (`RR.usePinFocus`, the pin number),
+  movable = the point not sent yet and the sent ones while the reel takes changes (`takesPins`, not `video.locked`), never while "Marcar punto" is on (CSS `.rr-rc-marking` also lets taps through the pins).
+  A moved pin keeps its number, `t` and `frame` (only x / y change); a sent one is saved once, on release.
+- **The chip says "Punto N · 0:04"** (`RR.PinChip` `time`), the same label as the desktop box and the cards.
+- **Marks on the scrubber** (`RR.ScrubTicks`, `js/pins.js`): indicators only. A filled dot per pin, a ring per comment with a second and no pin, drawn inside the scrubber's own 24 px
+  above its track: no pointer events (a touch goes to the scrubber), no extra height, so the small player never grows. Marks closer than 8 px share a dot; the selected pin's dot is bigger;
+  with "Mostrar puntos" off the pin dots dim. Decided with the user: interactive marks (44 px hit areas) would not fit a player that shrinks with comments or the keyboard.
+- **Seconds bubble**: while a finger drags the scrubber, a bubble with the second ("0:04", 44 × 28) floats above the thumb (the thumb hides the time label under the finger).
+  No frame thumbnail: the video above already follows the thumb live.
+- **"Mostrar puntos"**: round 44 px button on the video area's bottom-right corner, same switch as desktop (`RR.playerPrefs.showPins`); it does not take the focus from the text box.
+- **Two-step tap on the video** (like designs): with a pin selected, a tap on the video only lets go of the selection (the reel does not play and the keyboard stays); otherwise it plays / pauses.
+- **Empty point on leaving**: closing "Pedir cambios" with a point that has no text, no tag and no script drops the point (as designs); with something written it stays and the leave sheet asks.
+
+#### Reels on phones, corrections (v3.162)
+- **The point being added is green everywhere**: its scrubber mark uses `--selected`, like its pin (`.rr-tick.is-new`).
+- **The chip is a link to its moment** (`RR.PinChip` `onJump`): tapping "Punto N · 0:04" pauses and seeks to the point's second, so the pin shows again (it does not take the focus off the text box).
+- **A point not sent yet only shows near its second** (±1 s, like sent pins; always while "Marcar punto" is on), so dragging it can never mean "mark something at another moment". Playing or scrubbing with an
+  **empty** point (no text, tag or script) drops it, as an empty box does on the desktop; with something written it stays, hidden away from its second, and the chip brings the video back.
+  (The desktop layer still shows its point at any time; revisit if it should follow.)
+- **Non-9:16 reels** (e.g. the square one): the video frame takes the video's own shape (`aspect-ratio`) with `object-fit: contain`, so the whole picture is on screen outside "Marcar punto" too and a point
+  near an edge is never cropped away. 9:16 reels keep filling their frame with cover.
+- **First frame**: on metadata the video seeks to 0.001 s (or the point's second), because some mobile browsers show a black frame for a video that has not played or been seeked.
+- **Loupe place is fixed per gesture** (`RR.PinLayer`): chosen when the press starts and kept until release, so it never jumps sideways. Up and to the left of the finger (the right hand's palm and knuckles lie
+  below and to the right); with no room above (a small player) it sits beside the finger, on the left, or on the right when the left has no room. It stays inside the screen but may leave the video's box.
+  Known limit: in a side placement, dragging the finger all the way to that screen edge can bring the finger under the loupe.
+- **Seconds bubble** has a pointer toward the thumb, and also shows on Android: the browser cancels the pointer while a range drag takes over, so only touch / pointer end (350 ms later) or an idle second hides it, and each value change shows it.
+- **A hidden pin shows when its card is tapped** (Reels and Diseño, even when it was already the selected one); hiding the pins also lets go of the selection.

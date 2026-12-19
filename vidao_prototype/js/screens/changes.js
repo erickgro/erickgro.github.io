@@ -147,6 +147,10 @@
     const [playing, setPlaying] = useState(false);
     const [t, setT] = useState(panel ? 0 : startAt);
     const [dur, setDur] = useState(0);
+    /* A reel that is not 9:16 (e.g. a square one) gets a frame with its own shape and object-fit: contain, so the whole picture is always on screen
+       and a point near an edge is never cropped away (cover would hide it). 9:16 reels keep filling the frame. */
+    const [vAspect, setVAspect] = useState(null);
+    const oddShape = vAspect != null && Math.abs(vAspect - 9 / 16) > 0.04;
     const musicPreview = useRef(false);
 
     /* ----- Composer state (Zone 4) ----- */
@@ -504,6 +508,45 @@
     // runs once the normal layout is back, so the text box is on screen again
     useEffect(() => { if (markTick) RR.takeKeyboard(inputRef.current); }, [markTick]);
     RR.useBack(marking, () => setMarking(false));
+    /* Phone pins use the desktop player's model (RR.PinLayer `api`): drag with a finger after a 250 ms hold (with a loupe of the video frame), tap to select, a tap on the video
+       with a selection only lets go of it, and "Mostrar puntos" (RR.playerPrefs.showPins, the same switch as desktop). A selection or a new change turns the pins back on. */
+    const [showPins, setShowPinsRaw] = useState(RR.playerPrefs.showPins !== false);
+    const setShowPins = (v) => { RR.playerPrefs.showPins = v; setShowPinsRaw(v); };
+    const sentPinCount = panel || video.status === 'discarded' ? 0 : comments.filter((c) => c.pin).length;
+    const prevSentPins = useRef(sentPinCount);
+    useEffect(() => { if (sentPinCount > prevSentPins.current && !showPins) setShowPins(true); prevSentPins.current = sentPinCount; }, [sentPinCount]);
+    useEffect(() => { if (!panel && pf.selN != null && !showPins) setShowPins(true); }, [pf.selN]);
+    const phonePinApi = {
+      playing,
+      movable: () => takesPins && !marking && !readOnly,
+      onMove: (p, at, final) => {
+        if (p.state === 'new') { RR.setReelPinDraft(key, (old) => (old ? { ...old, pin: { ...old.pin, x: at.x, y: at.y } } : old)); return; }
+        if (!final) return;
+        const c = comments.find((x) => x.id === p.key);
+        if (c && c.pin) dispatch({ type: 'UPDATE_COMMENT', key, id: c.id, changes: { pin: { ...c.pin, x: at.x, y: at.y } } });   // moving changes only x / y (t, frame and number stay)
+      },
+      onOpen: () => RR.takeKeyboard(inputRef.current),   // still inside the tap: the keyboard opens on the text box
+      loupe: () => { const v = vRef.current; return v && v.videoWidth ? { video: v, w: v.videoWidth, h: v.videoHeight } : null; },
+    };
+    // a tap on the video with a pin selected only lets go of it (the keyboard stays); otherwise it plays / pauses
+    const tapVideo = () => { if (pf.selN != null) { pf.deselect(); return; } togglePlay(); };
+    // the scrubber's marks (indicators only) and the seconds bubble shown while the finger drags the thumb
+    const [scrubbing, setScrubbing] = useState(false);
+    const scrubWrapRef = useRef(null);
+    useEffect(() => {
+      if (!scrubbing) return undefined;
+      /* Android takes over a drag on the range and sends pointercancel at once, so only the end of the touch (or pointerup) closes the bubble, a moment
+         later so a tap still shows it; the idle timer is the safety net if no end event ever arrives. */
+      let tm = setTimeout(() => setScrubbing(false), 1500);   // idle: no change for a while (e.g. a keyboard-driven change)
+      const off = () => { clearTimeout(tm); tm = setTimeout(() => setScrubbing(false), 350); };
+      window.addEventListener('pointerup', off); window.addEventListener('touchend', off); window.addEventListener('touchcancel', off);
+      return () => { clearTimeout(tm); window.removeEventListener('pointerup', off); window.removeEventListener('touchend', off); window.removeEventListener('touchcancel', off); };
+    }, [scrubbing, t]);
+    const tickMarks = panel || video.status === 'discarded' ? [] : [
+      ...comments.filter((c) => c.pin && c.pin.t != null).map((c) => ({ key: c.id, kind: 'pin', n: c.pin.n, t: c.pin.t, state: 'sent' })),
+      ...(ownPin ? [{ key: 'new', kind: 'pin', n: ownPin.n, t: ownPin.t, state: 'new' }] : []),
+      ...comments.filter((c) => c.time != null && !c.pin).map((c) => ({ key: 'c:' + c.id, kind: 'cm', t: c.time, state: 'sent' })),
+    ];
     // "Ocultar teclado" button (in the composer row): closes the keyboard only. Whatever was behind it (comments or an open library) comes back.
     const seek = (s) => { const v = vRef.current; if (v) v.currentTime = s; setT(s); };
     // clicking a card with a pin: the reel jumps to the pin's exact moment and stays paused there
@@ -513,7 +556,12 @@
       if (v) { v.pause(); v.currentTime = p.t; }
       setT(p.t);
     };
-    const scrub = (s) => { seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
+    // a point with nothing written, no tag and no script, left behind by playing or scrubbing, goes (as an empty box does on the desktop, DECISIONS §8): it marks nothing
+    const dropEmptyPoint = () => {
+      const d = RR.reelPinDrafts[key];
+      if (d && !panel && !(d.text || '').trim() && !(d.tags || []).length && !staged.length && !stagedScript) RR.setReelPinDraft(key, null);
+    };
+    const scrub = (s) => { dropEmptyPoint(); seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
     // playing does not clear the red dot (see RR.needsDecision)
 
     const preview = (asset) => {
@@ -721,6 +769,8 @@
       if (scriptEdit) { setScriptEdit(null); return; }
       // Inside a library the arrow means "back to the comments" (the pick stays in the composer)
       if (libCat) { showComments(); return; }
+      // a point with nothing written and no tag cannot be sent and would come back as a ghost: it goes, as an empty box does on the desktop (DECISIONS §8)
+      if (ownPin && !text.trim() && staged.length === 0 && !stagedScript) RR.setReelPinDraft(key, null);
       if (leaveGuard(null)) return;
       close();
     };
@@ -938,7 +988,8 @@
     /* =================== Render pieces =================== */
     const pct = dur ? (t / dur) * 100 : 0;
     const scrubber = html`<input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t}
-      style=${{ '--pct': pct + '%' }} aria-label="Posición del reel" onChange=${(e) => scrub(parseFloat(e.target.value))} />`;
+      style=${{ '--pct': pct + '%' }} aria-label="Posición del reel" onChange=${(e) => { setScrubbing(true); scrub(parseFloat(e.target.value)); }}
+      onPointerDown=${() => setScrubbing(true)} />`;
 
     /* Zone 1 — one video player. It is always the first thing at the top of the screen and never moves.
        - small player (130–160px): when there are comments or a library / script editor is open
@@ -949,7 +1000,7 @@
        - "Marcar punto" mode: all the height and width, object-contain (the whole frame), the rest of the screen hidden.
        Play / pause: tapping the video or the button in the controls row (no icon over the video, so nothing covers the frame). */
     const fz = flexZone || marking;
-    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', fz ? 'min-h-0 flex-1' : 'shrink-0')}
+    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', fz ? 'min-h-0 flex-1' : 'shrink-0', marking && 'rr-rc-marking')}
       style=${fz && !hideWorkspace && !marking ? { minHeight: MIN_ZONE1 } : null}>
       <button type="button" onClick=${marking ? () => setMarking(false) : tryClose} aria-label=${marking ? 'Cancelar' : libCat || scriptEdit ? 'Volver' : 'Cerrar'}
         class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10">
@@ -959,28 +1010,35 @@
         class="rr-mark-btn absolute right-2 top-2 z-10 inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium text-white">
         <${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinMark}</button>`}
       <div class=${cx('relative flex', fz ? cx('min-h-0 flex-1 items-center justify-center', marking ? 'rr-cs-stage' : 'px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
-        <div ref=${vBoxRef} onClick=${marking ? markAt : togglePlay} onMouseDown=${marking ? undefined : holdKeyboard} onTouchStart=${marking ? undefined : markKeep}
-          class=${cx('relative shrink-0 overflow-hidden rounded-lg', marking ? 'rr-cs-aim h-full w-full' : cx('cursor-pointer bg-surface aspect-[9/16]', fz ? 'h-full max-w-full' : 'mt-2'))}
-          style=${fz ? null : { height: 'clamp(130px, 20vh, 160px)' }}>
+        <div ref=${vBoxRef} onClick=${marking ? markAt : tapVideo} onMouseDown=${marking ? undefined : holdKeyboard} onTouchStart=${marking ? undefined : markKeep}
+          class=${cx('relative shrink-0 overflow-hidden rounded-lg', marking ? 'rr-cs-aim h-full w-full' : cx('cursor-pointer bg-surface aspect-[9/16]', fz ? (oddShape ? 'w-full max-h-full' : 'h-full max-w-full') : 'mt-2'))}
+          style=${{ ...(fz ? null : { height: 'clamp(130px, 20vh, 160px)' }), ...(oddShape && !marking ? { aspectRatio: String(vAspect) } : null) }}>
           <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
-            class=${cx('h-full w-full', marking ? 'object-contain' : 'object-cover', useCanvas && 'rr-video-hidden')}
-            onLoadedMetadata=${(e) => { setDur(e.target.duration); if (startAt) e.target.currentTime = startAt; }}
+            class=${cx('h-full w-full', marking || oddShape ? 'object-contain' : 'object-cover', useCanvas && 'rr-video-hidden')}
+            onLoadedMetadata=${(e) => { setDur(e.target.duration); if (e.target.videoWidth) setVAspect(e.target.videoWidth / e.target.videoHeight); e.target.currentTime = startAt || 0.001; }}
             onTimeUpdate=${(e) => { setT(e.target.currentTime); }}
-            onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)}></video>
+            onPlay=${() => { setPlaying(true); dropEmptyPoint(); }} onPause=${() => setPlaying(false)}></video>
           ${/* canvas copy of the reel in Samsung Internet (see the note in js/ui.js); it follows the video's object-fit */''}
-          ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit=${marking ? 'contain' : 'cover'} onFallback=${() => setUseCanvas(false)} />`}
+          ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit=${marking || oddShape ? 'contain' : 'cover'} onFallback=${() => setUseCanvas(false)} />`}
         </div>
         ${/* sent pins on their spot of the video, within ±0.5 s of their moment, and the point not sent yet always. In canvas mode
              the <canvas> copy is what is seen, measured with the VIDEO's size. A pin whose tip is cropped by object-cover is hidden. */''}
-        <${RR.PinLayer} pins=${[...comments.filter((c) => c.pin && RR.pinNear(c.pin, t)).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' })),
-          ...(ownPin ? [{ key: 'new', n: ownPin.n, x: ownPin.x, y: ownPin.y, state: 'new' }] : [])]}
-          focusN=${pf.on} clipRef=${vBoxRef} getMedia=${shownVideo} getNatural=${videoSize} />
+        ${!panel && (sentPinCount > 0 || ownPin) && html`<button type="button" onClick=${() => { if (showPins) pf.deselect(); setShowPins(!showPins); }} aria-pressed=${showPins} aria-label=${RR.REEL_PIN_WORDS.showPoints}
+          onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()}
+          class=${cx('rr-zoom-btn rr-pins-toggle rr-rc-pins inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${RR.REEL_PIN_WORDS.showIcon} class="text-[16px]" /></button>`}
+        <${RR.PinLayer} pins=${[...(showPins || marking ? comments.filter((c) => c.pin && RR.pinNear(c.pin, t)).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, t: c.pin.t, state: 'sent' })) : []),
+          ...(ownPin && (marking || RR.pinNear(ownPin, t)) ? [{ key: 'new', n: ownPin.n, x: ownPin.x, y: ownPin.y, t: ownPin.t, state: 'new' }] : [])]}
+          focusN=${pf.on} clipRef=${vBoxRef} getMedia=${shownVideo} getNatural=${videoSize} api=${phonePinApi}
+          onPinClick=${(n) => (pf.selN === n ? pf.deselect() : pf.jumpTo(n))} />
       </div>
       <div class=${cx('flex shrink-0 items-center gap-2 pl-1 pr-4', hideWorkspace ? 'h-9' : 'h-11')}>
         <button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label=${playing ? 'Pausar' : 'Reproducir'}
           class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"><${Icon} name=${playing ? 'pause' : 'play'} /></button>
         <span onClick=${tapDebug} class="w-9 shrink-0 font-mono text-[12px] text-white">${RR.formatTime(t)}</span>
-        <div class="min-w-0 flex-1">${scrubber}</div>
+        <div ref=${scrubWrapRef} class="relative min-w-0 flex-1">${scrubber}
+          ${!panel && html`<${RR.ScrubTicks} marks=${tickMarks} dur=${dur} selN=${pf.selN} off=${!showPins} />`}
+          ${scrubbing && dur > 0 && scrubWrapRef.current && html`<span class="rr-scrub-bubble" style=${{ left: (6.5 + Math.max(0, scrubWrapRef.current.clientWidth - 13) * (t / dur)) + 'px' }}>${RR.formatTime(t)}</span>`}
+        </div>
         <span class="w-9 shrink-0 text-right font-mono text-[12px] text-white/45">${RR.formatTime(dur)}</span>
       </div>
     </div>`;
@@ -1047,7 +1105,10 @@
         if (panel) {
           if (pf.selN === pn && RR.playerPrefs.showPins !== false) { pf.deselect(); return; }
           pf.jumpTo(pn);
-        } else if (pf.selN !== pn) pf.toggle(pn);
+        } else {
+          if (!showPins) setShowPins(true);   // a pin that was hidden shows again (also when it was the one already selected)
+          if (pf.selN !== pn) pf.toggle(pn);
+        }
         if (c.pin.t != null) showPinMoment(c.pin);
       };
       const secKey = 'c:' + c.id;
@@ -1167,7 +1228,7 @@
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${(staged.length > 0 || pin) && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* desktop tags wrap; the carousel is phone only */''}
               ${/* the point not sent yet leads the tags ("Punto N", ✕ removes it) */''}
-              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => { dropPoint(); RR.releaseEmptyField(); }} />`}
+              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} time=${pin.t} onJump=${() => showPinMoment(pin)} onRemove=${() => { dropPoint(); RR.releaseEmptyField(); }} />`}
               ${/* tapping a tag (not its "x") opens its element; see openFromTag */''}
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}

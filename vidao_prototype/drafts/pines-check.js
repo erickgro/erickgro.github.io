@@ -9,6 +9,7 @@
      PC.mounts(on)    paso 3d-2b: PC.mounts(true) empieza a registrar cuándo se monta / desmonta cada pin (.rr-pin y su .rr-pin-drop) en la capa de pines;
                       PC.mounts() devuelve { adds, dels, vivos, porPin: { n: [montajes, desmontajes] }, tipos } y PC.mounts(false) lo apaga.
                       Lo correcto: cada pin se monta una vez al entrar en su ventana y se desmonta una vez al acabar su fundido; tipos solo BUTTON.
+     PC.drag(n,dx,dy,opt)  paso 3e: arrastre con dedo simulado de un pin (lupa, movimiento, el foco no se pierde, brochazo con hold: 0); opt { hold, state }
      PC.line(r)       resumen de una línea de cualquiera de los resultados
      PC.mark()        paso 3a: estado de "Marcar punto" en el teléfono (modo, tamaño de la imagen, lista/composer, botón, chip, foco)
      PC.tips()        paso 3a: píxel del archivo bajo la punta de cada pin visible (comparar entre layouts)
@@ -263,6 +264,30 @@
       log.filter((e) => e[1] === 'PIN').forEach((e) => { const r = porPin[e[2]] || (porPin[e[2]] = [0, 0]); r[e[0] === 'add' ? 0 : 1]++; });
       log.filter((e) => e[1] !== 'PIN').forEach((e) => { tipos[e[1]] = (tipos[e[1]] || 0) + 1; });
       return { adds: log.filter((e) => e[0] === 'add' && e[1] === 'PIN').length, dels: log.filter((e) => e[0] === 'del' && e[1] === 'PIN').length, vivos: document.querySelectorAll('.rr-pin').length, porPin, tipos };
+    },
+    async drag(n, dx, dy, opt) {
+      // paso 3e: arrastra con un dedo simulado (pointerType 'touch') el pin n visible, dx / dy px en pantalla.
+      // opt.hold = ms quieto antes de mover (por defecto 300; 0 = brochazo rápido, el pin no debe moverse); opt.state = 'new' | 'sent' (por defecto el primero que haya).
+      // → { movido, lupaVista (la lupa estuvo encendida a mitad del arrastre), lupaApagada (se apagó al soltar), dPx (cuánto se movió la punta), kb (el texto conserva el foco) }
+      const o = opt || {};
+      const a = [...document.querySelectorAll('.rr-pin-layer .rr-pin')].find((x) => x.offsetParent !== null && +x.dataset.pinN === n && (!o.state || x.dataset.pinState === o.state));
+      if (!a) return { err: 'pin ' + n + ' no encontrado' };
+      const b = a.querySelector('.rr-pin-drop'), r = b.getBoundingClientRect(), t0 = a.getBoundingClientRect();
+      const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
+      const ev = (type, x, y) => b.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+      const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const lp = a.closest('.rr-pin-layer').querySelector('.rr-loupe');
+      const had = document.activeElement;
+      ev('pointerdown', x0, y0);
+      const hold = o.hold === undefined ? 300 : o.hold;   // desde la v3.159 el dedo solo arrastra tras 250 ms quieto: hold: 0 = brochazo (no debe mover nada)
+      if (hold) await wait(hold);
+      let lupa = !!(lp && lp.classList.contains('is-on'));
+      for (let i = 1; i <= 6; i++) { ev('pointermove', x0 + (dx * i) / 6, y0 + (dy * i) / 6); await wait(16); if (i === 3 && lp) lupa = lupa || lp.classList.contains('is-on'); }
+      ev('pointerup', x0 + dx, y0 + dy);
+      await wait(60);
+      const t1 = a.getBoundingClientRect();
+      return { movido: Math.abs(t1.left - t0.left) > 1 || Math.abs(t1.top - t0.top) > 1, lupaVista: lupa, lupaApagada: !(lp && lp.classList.contains('is-on')),
+        dPx: Math.round(Math.hypot(t1.left - t0.left, t1.top - t0.top)), foco: had === document.activeElement };
     },
     line(r) {
       if (!r) return 'sin resultado';

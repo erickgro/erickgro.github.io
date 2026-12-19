@@ -422,6 +422,7 @@
       },
       onOpen: () => setBoxTick((k) => k + 1),
       onHover: pinFocus.setHoverN,
+      loupe: () => ({ src: RR.src(d.img) }),
     } : null;
     const box = boxDraft ? {
       draft: boxDraft, focusTick: boxTick, flash: boxFlash, canSend: RR.reelDraftCanSend(boxDraft),
@@ -572,7 +573,7 @@
           </div>
           <div ref=${stageRef} style=${{ margin: '16px 8px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
-            ${inline && editable && (sentPins.length > 0 || newPin) && html`<button type="button" onClick=${() => setShowPins(!showPins)} aria-pressed=${showPins} aria-label=${RR.REEL_PIN_WORDS.showPoints} title=${RR.REEL_PIN_WORDS.showPoints}
+            ${inline && editable && (sentPins.length > 0 || newPin) && html`<button type="button" onClick=${() => setShowPins(!showPins)} aria-pressed=${showPins} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${RR.REEL_PIN_WORDS.showPoints} title=${RR.REEL_PIN_WORDS.showPoints}
               class=${cx('rr-zoom-btn rr-stage-pins rr-pins-toggle inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${RR.REEL_PIN_WORDS.showIcon} class="text-[16px]" /></button>`}
             <button type="button" onClick=${share} aria-label="Compartir" title="Compartir"
               class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
@@ -733,6 +734,23 @@
     };
     // runs once the normal layout is back, so the text box is on screen again
     useEffect(() => { if (markTick) RR.takeKeyboard(inputRef.current); }, [markTick]);
+    /* Phone pins use the same model as the desktop stage (RR.PinLayer `api`): drag with a finger (with a loupe), tap to select, tap the picture to
+       let go, and "Mostrar puntos" (RR.designPrefs.showPins, the same switch as desktop). A selection or a new change turns the pins back on. */
+    const [showPins, setShowPinsRaw] = useState(RR.designPrefs.showPins !== false);
+    const setShowPins = (v) => { RR.designPrefs.showPins = v; setShowPinsRaw(v); };
+    const sentPins = panel ? [] : d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }));
+    const prevSent = useRef(sentPins.length);
+    useEffect(() => { if (sentPins.length > prevSent.current && !showPins) setShowPins(true); prevSent.current = sentPins.length; }, [sentPins.length]);
+    useEffect(() => { if (!panel && pf.selN != null && !showPins) setShowPins(true); }, [pf.selN]);
+    const phonePinApi = {
+      movable: () => editable && !marking,
+      onMove: (p, at, final) => {
+        if (p.state === 'new') { RR.setDesignPinDraft(d.id, (old) => (old ? { ...old, pin: { ...old.pin, x: at.x, y: at.y } } : old)); return; }
+        if (final) dispatch({ type: 'D_UPDATE_COMMENT', id: d.id, commentId: p.key, pin: at });
+      },
+      onOpen: () => RR.takeKeyboard(inputRef.current),   // still inside the tap: the keyboard opens on the text box
+      loupe: () => ({ src: RR.src(d.img) }),
+    };
     // a pin was clicked on the design: bring its card into view and flash it
     useEffect(() => {
       if (!pf.jump || !listRef.current) return;
@@ -748,6 +766,8 @@
     const [leaveAsk, setLeaveAsk] = useState(false);
     const unsent = () => [...(ownDraft && (ownDraft.text || '').trim() ? [{ n: ownDraft.pin.n, text: ownDraft.text.trim() }] : []), ...(general.trim() ? [{ n: null, text: general.trim() }] : [])];
     const tryClose = () => {
+      // a point with no text cannot be sent and would come back as a ghost: it goes, as an empty box does on the desktop (DECISIONS §8)
+      if (ownDraft && !(ownDraft.text || '').trim()) RR.setDesignPinDraft(d.id, null);
       if (!unsent().length) { onClose(); return; }
       setLeaveAsk(true);
     };
@@ -818,15 +838,15 @@
         'data-pin-n': pn,
         onPointerEnter: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(pn); },
         onPointerLeave: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(null); },
-        onClick: (e) => { if (!e.target.closest('button')) pf.toggle(pn); },
+        onClick: (e) => { if (e.target.closest('button')) return; if (!showPins) { setShowPins(true); pf.jumpTo(pn); } else pf.toggle(pn); },
       };
       return html`<div key=${c.id} data-pin-n=${panel && pn != null ? pn : undefined} ...${pinProps} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop', pn != null && !panel && 'has-pin', pinCls)}>
       <div class="rr-cm-row flex items-start gap-2">
         ${pn != null
-          ? html`<div class="flex min-w-0 flex-1 items-start gap-2">${panel
+          ? html`<div class="rr-cm-head flex min-w-0 flex-1 flex-wrap items-center gap-1.5">${panel
             ? html`<${RR.PinBadge} n=${pn} state=${pf.selN === pn ? 'on' : pf.hoverN === pn ? 'hover' : null}
                 onClick=${() => (pf.selN === pn && RR.designPrefs.showPins !== false ? pf.deselect() : pf.jumpTo(pn))} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`
-            : html`<${RR.PinBadge} n=${pn} />`}<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p></div>`
+            : html`<${RR.PinBadge} n=${pn} />`}</div>`
           : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
         <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
         <div class=${cx('rr-cm-dots relative -mr-2 -mt-2.5', menu && menu.id === c.id && !menu.replyId && 'is-open')}>
@@ -838,6 +858,7 @@
           ])}
         </div>
       </div>
+      ${pn != null && html`<p class="rr-cm-body wrap-any whitespace-pre-line mt-1 text-[15px] leading-relaxed">${c.text}</p>`}
       ${replies.length > 0 && html`<div class="ml-1 mt-2 flex flex-col gap-2 border-l-2 border-border pl-3">
         ${replies.map((r) => html`<div key=${r.id} class="rr-reply">
           <div class="rr-reply-row flex items-center gap-2">
@@ -907,12 +928,15 @@
           <${Icon} name="xmark" class="text-[18px]" />
         </button>
         ${/* Tapping the design closes the keyboard, so the image gets its full size back; in "Marcar punto" it places the point */''}
-        <div class="rr-dc-stage flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${marking ? markAt : () => { if (inputRef.current) inputRef.current.blur(); }}>
+        <div class="rr-dc-stage flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${marking ? markAt : () => { if (pf.selN != null) { pf.deselect(); return; } if (inputRef.current) inputRef.current.blur(); }}>
           <img ref=${imgRef} src=${RR.src(d.img)} alt=${d.name} draggable="false" class="max-h-full max-w-full rounded-lg object-contain" />
         </div>
-        <${RR.PinLayer} pins=${[...d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' })),
-          ...(ownPin ? [{ key: 'new', n: ownPin.n, x: ownPin.x, y: ownPin.y, state: 'new' }] : [])]}
-          focusN=${pf.on} getMedia=${() => imgRef.current} clipRef=${imgBoxRef} />
+        ${editable && (sentPins.length > 0 || ownPin) && html`<button type="button" onClick=${() => { if (showPins) pf.deselect(); setShowPins(!showPins); }} aria-pressed=${showPins} aria-label=${RR.REEL_PIN_WORDS.showPoints}
+          onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()}
+          class=${cx('rr-zoom-btn rr-pins-toggle rr-dc-pins inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${RR.REEL_PIN_WORDS.showIcon} class="text-[16px]" /></button>`}
+        <${RR.PinLayer} pins=${[...(showPins || marking ? sentPins : []), ...(ownPin ? [{ key: 'new', n: ownPin.n, x: ownPin.x, y: ownPin.y, state: 'new' }] : [])]}
+          focusN=${pf.on} getMedia=${() => imgRef.current} clipRef=${imgBoxRef} api=${phonePinApi}
+          onPinClick=${(n) => (pf.selN === n ? pf.deselect() : pf.jumpTo(n))} />
       </div>
       <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="rr-dc-list relative flex min-h-0 shrink flex-col overflow-y-auto overscroll-contain">
         ${d.comments.length > 0 && html`<div class="px-4 pb-1 pt-4">

@@ -49,6 +49,9 @@ iPad turns (v3.157, `DECISIONS.md` §8 "iPad: turning the screen" 1b): on a phon
 Drafts are written live (after each render / on each keystroke), never in an unmount cleanup: the new screen renders before the old one unmounts, so a hand-over on unmount arrives too late.
 Diseño's "Mostrar puntos" is `RR.designPrefs.showPins` (apart from the reels' `RR.playerPrefs.showPins`).
 
+Phones (v3.158 designs, v3.161 reels): the phone's pins use `RR.PinLayer`'s `api` (drag with a loupe, tap selects, `phonePinApi` in `js/screens/design.js`; `DECISIONS.md` §8 "Phones, step 3e").
+A finger press on a pin must not take the focus (the keyboard would close): `RR.PinLayer` prevents the touch `pointerdown`'s default and `RR.keepKeyboard` does the same for the "Mostrar puntos" switch. On touch a pin moves only after a 250 ms hold. There is no bottom sheet: the point's text stays in the phone's composer. Reels' phone marks (`RR.ScrubTicks`) are indicators only: keep them `pointer-events: none` and inside the scrubber's height. The reel loupe reads the `<video>` (not the Samsung canvas copy). The loupe's place is picked once per gesture (never recompute it while dragging: it made it jump). Reels that are not 9:16 use `contain` and their own aspect ratio in `RR.ChangesScreen` (`oddShape`).
+
 ## Other things that break easily
 
 - Reels on desktop, v3.149: pin drag / arrow keys / marks / "Mostrar puntos" live in `RR.PinLayer` (`api` prop, `js/pins.js`), `ScrubMarks` and `Player` (`js/screens/main.js`);

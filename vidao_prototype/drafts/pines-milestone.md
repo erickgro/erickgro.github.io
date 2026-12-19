@@ -16,7 +16,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 - Base compartida en `js/pins.js`: `RR.mediaMap` / `toMedia` / `fromMedia` (resuelven contain, cover y zoom), `RR.PinLayer`,
   `RR.makePin` (schema 1), `RR.PinChip`, `RR.PinBadge`, `RR.usePinFocus`, `RR.exportPins()` (JSON para el administrador).
 - Modo canvas de Samsung: convertir con el `<canvas>` visible pero con el tamaño del **video**.
-- Reels: el pin guarda `t` (exacto), `frame` y `media` (clave del reel, archivo, tamaño). El `snapshot` se quita en el 3d-4.
+- Reels: el pin guarda `t` (exacto), `frame` y `media` (clave del reel, archivo, tamaño). Sin `snapshot` desde la v3.157.
   `fps` por video en `RR.VIDEOS`. Los archivos de video no tienen hash (limitación anotada).
 - Señalar **nunca** es decidir: puntos rojos y contadores no cambian hasta enviar (DECISIONS §1).
 
@@ -38,7 +38,8 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
-| 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`) y 3d-3 Diseño (v3.156, `8432752`) **hechos y verificados**. **Siguiente: 3d-4** (cierre del escritorio: "Mostrar puntos" en Diseño, caja pegada al borde con zoom, aviso por la caja general, giro del iPad sin perder ni duplicar texto, quitar `snapshot`; v3.157): prompt en `drafts/pines-prompt-paso-3d4.md`. Después, el teléfono (marcas, mover pines, caja como hoja inferior) en un paso propio |
+| 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`), 3d-3 Diseño (v3.156, `8432752`) y 3d-4 cierre (v3.157, `db0c1b3`) **hechos y verificados**. Escritorio cerrado |
+| 3e | **Pines en el teléfono**: caja del punto como hoja inferior, mover pines, marcas en la línea de tiempo, "Mostrar puntos", selección (v3.158) | **Siguiente**: prompt en `drafts/pines-prompt-paso-3e.md`. El implementador propone el plan y espera aprobación antes de programar |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -72,6 +73,18 @@ Observaciones:
 - A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Paso 3d-4 (2026-12-18) · aprobado
+- v3.157, commit `db0c1b3`. El usuario hizo las pruebas manuales: todas bien. Revisión del orquestador (sin navegador): `git diff --stat`, `node --check` de los JS
+  cambiados sin errores, `snapshot` / `videoSnapshot` / `seekAndSnap` / `snapReelDraft` / `tok` ya no existen (solo `stripSnapshots` en `js/store.js`, que limpia pines viejos al leer),
+  `save()` simplificado con el aviso general de almacenamiento lleno, `RR.makePin` sin imagen, caja pegada al borde (`pt.out` en `RR.PointBox`), `RR.designPrefs.showPins`,
+  `RR.designDrafts` / `RR.DesignLeaveSheet` en `js/pins.js`, `AGENTS.md` y `DECISIONS.md` §8 al día (recomendación "For a real platform").
+- Causa del texto duplicado / perdido al girar: el borrador pasaba al desmontar la pantalla vieja, pero la nueva se dibuja antes; ahora los borradores se escriben en vivo (regla en `AGENTS.md`).
+- `PC.quota` sigue en el banco, solo para probar el aviso general de almacenamiento lleno.
+
+## Decisiones tras el Paso 3d-4 (usuario, 2026-12-18)
+- Quitar el chip en vertical con los dos textos: se **juntan** (general + punto en otra línea), sin aviso. Queda como está.
+- Siguiente paso: **3e, pines en el teléfono** (antes que el Paso 4). La caja del punto será una hoja inferior. El implementador propone el plan (hoja, mover, marcas, "Mostrar puntos", selección) y el usuario lo aprueba.
 
 ## Paso 3d-3 (2026-12-18) · aprobado
 - v3.156. Revisión de código del orquestador: correcta (`RR.PointBox` y `RR.AimButton` compartidos en `js/pins.js`; borrador `{ tok, pin, text }` en `RR.designPinDrafts`;
