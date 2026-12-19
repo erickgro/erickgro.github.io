@@ -125,7 +125,13 @@
     const ownPin = !panel && takesPins && drafts[key] ? drafts[key].pin : null;
     const ctx = panel && takesPins && drafts[key] ? drafts[key] : null;   // the open box next to the point (desktop)
     const pin = ownPin;   // phone: the chip in the composer; on desktop the general box never carries the point
-    const onPin = (p) => RR.setReelPinDraft(key, p ? { tok: 0, pin: { ...p, n: RR.nextPinN(video) } } : null);
+    /* removing the chip (unsent point) on a phone: its text moves to the general box when that is empty, otherwise it is added after the general text, so nothing is lost or repeated */
+    const dropPoint = () => {
+      const d = RR.reelPinDrafts[key], pt = d ? (d.text || '').trim() : '';
+      if (pt) setGenText((g) => (g.trim() ? g.replace(/\s+$/, '') + '\n' + pt : pt));
+      RR.setReelPinDraft(key, null);
+    };
+    const onPin = (p) => RR.setReelPinDraft(key, p ? { pin: { ...p, n: RR.nextPinN(video) } } : null);
     const ctxCanSend = RR.reelDraftCanSend(ctx);
     // opening on a reel with a point not sent yet: show that frame, paused (only read on arrival)
     const startAt = useRef(!panel && ownPin ? ownPin.t : startTime).current;
@@ -144,10 +150,15 @@
     const musicPreview = useRef(false);
 
     /* ----- Composer state (Zone 4) ----- */
-    /* the draft this reel had when the panel was last on it. The phone view picks it up once (an iPad turned to portrait, js/app.js) and
-       hands it back if the iPad is turned to landscape again while this view is open (see the unmount below). */
+    /* the general draft this reel had when a box was last on screen (the panel stays on screen while the person moves between reels; an iPad turned
+       to portrait opens the phone view on it, js/app.js). Kept up to date by the effect below. */
     const draft = RR.panelDrafts[key] || null;
-    const [text, setText] = useState(draft ? draft.text : '');
+    /* two texts on a phone: with a point (chip) the one box edits the POINT's text (it lives in the draft, RR.reelPinDrafts, so landscape's box next to
+       the point shows the same); without one it edits the general text. The general text stays aside while the point shows (DECISIONS.md §8, iPad). */
+    const [genText, setGenText] = useState(draft ? draft.text : '');
+    const text = ownPin ? (drafts[key].text || '') : genText;
+    const setText = ownPin ? (v) => RR.patchReelDraft(key, { text: v }) : setGenText;
+    const hiddenGen = !!ownPin && genText.trim().length > 0;   // the general text that the phone box is not showing
     const [staged, setStaged] = useState(draft ? draft.staged : []);           // pills waiting to be sent
     const [stagedScript, setStagedScript] = useState(draft ? draft.stagedScript : null);
     const [tsOn, setTsOn] = useState(draft ? draft.tsOn : false);
@@ -157,14 +168,15 @@
     const kbSeen = useRef(false);
     const rootRef = useRef(null);
     const latestDraft = useRef(null);
-    latestDraft.current = { text, staged, stagedScript, tsOn };
+    latestDraft.current = { text: genText, staged, stagedScript, tsOn };
     /* intent = the person already touched the boxes or a library on this reel (even with nothing typed yet): turning an iPad to
        portrait then takes them to this reel's changes view (RR.App, js/app.js) instead of the home screen */
     const intentRef = useRef(!!(draft && draft.intent));
-    useEffect(() => { if (!panel) delete RR.panelDrafts[key]; }, []);
-    useEffect(() => () => {
-      if (panel || window.matchMedia('(min-width: 900px)').matches) RR.panelDrafts[key] = { ...latestDraft.current, intent: intentRef.current };
-    }, []);
+    /* The draft is written after every render, by whichever layout is on screen. A turn builds the new screen BEFORE the old one unmounts, so a
+       hand-over written in an unmount cleanup would arrive too late (the new box opened empty and the text showed up on the next turn). Closing the
+       phone's view for good drops it (`closing`). */
+    const closing = useRef(false);
+    useEffect(() => { if (!closing.current) RR.panelDrafts[key] = { ...latestDraft.current, intent: intentRef.current }; });
     /* panel mode follows the main screen's video (time and length) */
     useEffect(() => {
       const v = panel ? vRef.current : null;
@@ -483,8 +495,8 @@
       RR.primeKeyboard();   // iPhone: must run inside the tap, before any state change, seek or timer (see js/ui.js)
       if (!v.paused) v.pause();   // playing while aiming: the tap pauses first, then marks the frame on screen
       const tt = Math.round(v.currentTime * 1000) / 1000;
-      const tok = RR.placeReelDraft(video, { x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
-      RR.seekAndSnap(v, tt, (snap) => RR.snapReelDraft(key, tok, snap));
+      RR.placeReelDraft(video, { x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
+      RR.seekTo(v, tt);
       setT(tt);
       setMarking(false);
       setMarkTick((k) => k + 1);
@@ -692,7 +704,7 @@
           dispatch({ type: 'RESTORE_COMMENTS', key, comments: before.comments, script: before.script });
           if (before.ctx) RR.setReelPinDraft(key, before.ctx);   // the box next to the point comes back as it was
           else { setText(before.text); setStaged(before.staged); setStagedScript(before.stagedScript); setTsOn(before.tsOn); }
-          if (before.pin && onPin) onPin(before.pin);   // the phone's point comes back too (with the next free number)
+          if (before.pin && onPin) { onPin(before.pin); RR.patchReelDraft(key, { text: before.text }); }   // the phone's point comes back too (with the next free number) and its text
           if (!before.ctx) seenPills.current = new Set(before.staged.map(pillKey));   // the tags come back without the "pop"
         } });
       }
@@ -704,7 +716,7 @@
     };
 
     /* ----- Leaving ----- */
-    const close = () => { RR.audio.stop(); onClose(vRef.current ? vRef.current.currentTime : 0); };
+    const close = () => { closing.current = true; delete RR.panelDrafts[key]; RR.audio.stop(); onClose(vRef.current ? vRef.current.currentTime : 0); };
     const tryClose = () => {
       if (scriptEdit) { setScriptEdit(null); return; }
       // Inside a library the arrow means "back to the comments" (the pick stays in the composer)
@@ -717,7 +729,7 @@
        Returns true when the alert was shown. */
     const leaveGuard = (proceed, mode) => {
       // Only warn when there is something to send (a lone category tag is not worth a warning), in either box
-      if ((canSend || ctxCanSend) && !readOnly) {
+      if ((canSend || ctxCanSend || hiddenGen) && !readOnly) {
         // the box next to the point: "Punto 2 · 0:04: «quitar la calabaza»" (or the gray sentence when it only has a replacement)
         // each unsent box is drawn like the saved change it will become (the thread's card): its point's number, tags and moment on top, then its text
         const pendingCard = (pn, tags, time, txt) => {
@@ -734,11 +746,13 @@
           </div>`;
         };
         const ctxPending = ctxCanSend && pendingCard(ctx.pin.n, ctx.tags || [], Math.floor(ctx.pin.t || 0), (ctx.text || '').trim());
+        // phone with a point: the box edits the point's text, so the card carries its number and moment; the general text hidden behind it is a card of its own
         const generalPending = canSend && html`<div class="flex flex-col gap-2">
           ${undoMode && aheadLines(conflictsNow, '')}
-          ${pendingCard(null, staged, tsOn && text.trim() ? Math.floor(t) : null, text.trim())}
+          ${pendingCard(ownPin ? ownPin.n : null, staged, ownPin ? Math.floor(ownPin.t || 0) : tsOn && text.trim() ? Math.floor(t) : null, text.trim())}
         </div>`;
-        const pending = html`<div class="mt-3 flex flex-col gap-2">${ctxPending}${generalPending}</div>`;
+        const hiddenPending = hiddenGen && pendingCard(null, [], null, genText.trim());
+        const pending = html`<div class="mt-3 flex flex-col gap-2">${ctxPending}${generalPending}${hiddenPending}</div>`;
         /* A bottom sheet, not a centred dialog. No "Seguir editando": tapping outside the
            sheet, dragging it down or the phone's Back key closes it and leaves everything as it was (the draft stays in
            the text box; the keyboard is NOT opened automatically). */
@@ -752,12 +766,15 @@
             { label: mode === 'approve' ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: () => {
               setDialog(null);
               const last = mode === 'approve' ? {} : proceed ? { after: proceed } : { thenClose: true };
+              // the general text hidden behind a phone's point goes as its own change, first
+              if (hiddenGen) { dispatch({ type: 'ADD_COMMENT', key, id: RR.newId('c'), text: genText.trim(), time: null, tags: [] }); setGenText(''); }
               // both boxes pending: the point's change goes first, then the general one (which then resumes the navigation)
-              if (ctxCanSend && canSend) { send({ ctx: true }); send(last); } else if (ctxCanSend) send({ ...last, ctx: true }); else send(last);
+              if (ctxCanSend && canSend) { send({ ctx: true }); send(last); } else if (ctxCanSend) send({ ...last, ctx: true }); else if (canSend) send(last);
+              else if (last.thenClose) close(); else if (last.after) last.after();
             } },
             { label: mode === 'approve' ? 'Aprobar sin enviar' : 'Salir sin enviar', variant: 'dangerGhost', onClick: () => {
               setDialog(null);
-              if (!proceed) { close(); return; }
+              if (!proceed) { if (onPin) onPin(null); close(); return; }   // phone: the point and its text are dropped too
               resetComposer(); delete RR.panelDrafts[key];   // desktop: the draft is dropped, then the navigation goes ahead
               latestDraft.current = { text: '', staged: [], stagedScript: null, tsOn: false };   // (or unmounting would save it again)
               if (onPin) onPin(null);   // its point and its box too
@@ -1150,7 +1167,7 @@
             style=${{ maxHeight: 'max(170px, calc(var(--app-h, 100dvh) * 0.35))' }}>
             ${(staged.length > 0 || pin) && html`<div class=${cx('flex gap-1.5 px-3 pt-3', panel ? 'flex-wrap' : 'no-scrollbar overflow-x-auto')}>   ${/* desktop tags wrap; the carousel is phone only */''}
               ${/* the point not sent yet leads the tags ("Punto N", ✕ removes it) */''}
-              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => { if (onPin) onPin(null); RR.releaseEmptyField(); }} />`}
+              ${pin && html`<${RR.PinChip} key=${'pin' + pin.n} n=${pin.n} onRemove=${() => { dropPoint(); RR.releaseEmptyField(); }} />`}
               ${/* tapping a tag (not its "x") opens its element; see openFromTag */''}
               ${staged.map((p) => html`<${TagBadge} key=${pillKey(p)} tag=${p} staged=${true} pop=${freshPills.has(pillKey(p))} onClick=${() => openFromTag(p)} onRemove=${() => removePill(p)} />`)}
             </div>`}

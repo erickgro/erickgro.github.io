@@ -15,7 +15,7 @@
      PC.tap(sel,x,y)  paso 3a: toque simulado (pointerType 'touch' + click) en el punto (x, y) del archivo del <img> `sel`
                       (paso 3b: también <video> y <canvas>, con el tamaño del video; x o y fuera de 0–1 = franja vacía)
      PC.reel()        paso 3b: estado de "Pedir cambios" de un reel en el teléfono (modo marcar, object-fit, tamaño, qué partes se ven)
-     PC.quota(extra)  paso 3b: hace fallar localStorage.setItem cuando el valor crece más de `extra` caracteres; PC.quota(null) lo devuelve
+     PC.quota(extra)  paso 3b (desde la v3.157 ya no hay imagen de fotograma; sirve para probar el aviso de almacenamiento lleno): hace fallar localStorage.setItem cuando el valor crece más de `extra` caracteres; PC.quota(null) lo devuelve
      PC.layout()      paso 3c: lista (px o "cajón abierto/cerrado"), botón y punto del cajón, medio, panel, --app-h, innerHeight, foco
      PC.dstage()      paso 3d-3: estado de Diseño en escritorio: modo "Señalar" (marco blanco / aviso / botón), caja junto al punto (visible, texto, lado),
                       zoom (--zs), pines { n, estado, clases, anillo } y puntos del panel; todo en un objeto corto

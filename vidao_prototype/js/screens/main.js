@@ -598,8 +598,8 @@
   }
 
   /* pinMode (desktop only, null otherwise) = pins on this reel, from RR.MainScreen:
-     { accepts, aiming, onAimStart, onAimStop(refocus), pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }) -> token,
-       onSnapshot(token, dataUrl), onPinClick(n), onActivity() (the reel played or was scrubbed), box (the open box next to the point, or null),
+     { accepts, aiming, onAimStart, onAimStop(refocus), pins: [{ key, n, x, y, t, state }], hasNew, focusN, onPlace({ x, y, t, w, h }),
+       onPinClick(n), onActivity() (the reel played or was scrubbed), box (the open box next to the point, or null),
        movable(pin), onMove(pin, { x, y }, final), onOpen(pin) (the pin's drag / arrow keys and Enter on the box's pin, see RR.PinLayer) }.
      accepts = the panel takes changes. A click on the picture only lets go of the selection (play / pause is the Space key and the controls' button);
      only while `aiming` ("Señalar en el video", started from the panel's button or fullscreen) does a click mark a point on that frame
@@ -692,8 +692,7 @@
     const videoSize = () => { const v = ref.current; return v && v.videoWidth ? { w: v.videoWidth, h: v.videoHeight } : null; };
     const mapNow = () => { const el = shownMedia(); const nat = videoSize(); return el && nat ? RR.mediaMap(el, nat) : null; };
     /* While aiming, a click (or a tap on an iPad) on the picture: pause, mark the point on this frame (the empty bands do nothing) and end
-       the mode. The reel is then seeked to exactly the stored (rounded) t, so the frame on screen is the one the admin will see, and a
-       still of it is kept. In step 4 ("Seleccionar elemento") this is where the click picks the element under the cursor instead. */
+       the mode. The reel is then seeked to exactly the stored (rounded) t, so the frame on screen is the one the admin will see. In step 4 ("Seleccionar elemento") this is where the click picks the element under the cursor instead. */
     const pick = (e) => {
       const map = mapNow();
       const at = map && map.toMedia(e.clientX, e.clientY);
@@ -702,8 +701,8 @@
       RR.primeKeyboard();   // iPad: still inside the tap, before any state change (iPhone/iPad workaround, see js/ui.js)
       if (!v.paused) v.pause();
       const tt = Math.round(v.currentTime * 1000) / 1000;
-      const tok = pinMode.onPlace({ x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
-      RR.seekAndSnap(v, tt, (snap) => pinMode.onSnapshot(tok, snap));
+      pinMode.onPlace({ x: at.x, y: at.y, t: tt, w: map.natural.w, h: map.natural.h });
+      RR.seekTo(v, tt);
       pinMode.onAimStop(false);   // the cursor goes to the point's box, not back to the button
     };
     // fullscreen has no panel: its own "Señalar en el video" leaves fullscreen and starts the mode on the normal view
@@ -1231,9 +1230,10 @@
     useEffect(() => { pinFocus.clear(); setAiming(false); }, [video.key]);
     useEffect(() => { if (!pinAccepts) setAiming(false); }, [pinAccepts]);
     /* no box survives leaving the reel or the "Semana" view (the leave warning, RR.guardedDispatch, asked first when it held something).
-       Turning an iPad to portrait also unmounts this screen: the screen is then still the phone's, so the point is kept (the cleanup
-       reads the width itself, because the render-time `desk` is already the old one). */
-    useEffect(() => () => { if (video.key && window.matchMedia('(min-width: 900px)').matches) RR.setReelPinDraft(video.key, null); }, [video.key]);
+       Turning an iPad unmounts this screen too and the point must survive: only a screen that was built as the desktop one (`builtDesk`) drops it, and
+       only while the window is still wide (landscape → portrait: the width is already narrow; portrait → landscape: the unmounting screen is the phone's). */
+    const builtDesk = useRef(desk).current;
+    useEffect(() => () => { if (builtDesk && video.key && window.matchMedia('(min-width: 900px)').matches) RR.setReelPinDraft(video.key, null); }, [video.key]);
     useEffect(() => { if (desk && !pinAccepts && video.key && RR.reelPinDrafts[video.key]) RR.setReelPinDraft(video.key, null); }, [desk, pinAccepts, video.key]);
     const closeBox = (refocus) => {
       RR.setReelPinDraft(video.key, null);
@@ -1275,12 +1275,10 @@
       return () => document.removeEventListener('pointerdown', h, true);
     }, [!!boxDraft, video.key]);
     const placeReelPin = (at) => {
-      const tok = RR.placeReelDraft(video, at);
+      RR.placeReelDraft(video, at);
       pinFocus.clear();
       setBoxTick((k) => k + 1);
-      return tok;
     };
-    const snapReelPin = (key) => (tok, snapshot) => RR.snapReelDraft(key, tok, snapshot);
     const sentReelPins = video.key && video.status !== 'discarded'
       ? video.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, t: c.pin.t, state: 'sent' })) : [];
     const marksSecond = (c) => (c.time != null && !c.pin ? { key: 'c:' + c.id, sel: 'c:' + c.id, kind: 'cm', n: undefined, t: c.time, state: 'sent' } : null);
@@ -1295,8 +1293,8 @@
       accepts: pinAccepts, aiming: pinAccepts && aiming, onAimStart: startAim, onAimStop: stopAim, onActivity: closeEmptyBox,
       hasNew: !!newReelPin, focusN: pinFocus.on, selN: pinFocus.selN, hoverN: pinFocus.hoverN, onPinClick: (n) => (pinFocus.selN === n ? pinFocus.deselect() : pinFocus.jumpTo(n)),
       pins: newReelPin ? [...sentReelPins, { key: 'new', n: newReelPin.n, x: newReelPin.x, y: newReelPin.y, t: newReelPin.t, state: 'new' }] : sentReelPins,
-      onPlace: placeReelPin, onSnapshot: snapReelPin(video.key),
-      /* moving changes only x / y (t, frame, snapshot and number stay). The open box's point lives in the draft and the box follows it;
+      onPlace: placeReelPin,
+      /* moving changes only x / y (t, frame and number stay). The open box's point lives in the draft and the box follows it;
          a sent pin is saved once, on release (or on each arrow key), with the same rule as the card's "Editar" (the week not sent,
          the reel not discarded). Moving is not a decision (§1). */
       movable: () => pinAccepts && !aiming,

@@ -114,51 +114,31 @@
      video path. kind may later gain 'box' and 'element'; readers must ignore kinds and fields they don't know. */
   /* Video fields (only when t is given, so a design pin keeps its shape):
      t = video.currentTime when the point was placed, rounded to 3 decimals (the instant the admin app must seek to);
-     frame = Math.round(t * fps) with the reel's fps from RR.VIDEOS (a label for humans: seeking uses t);
-     snapshot = a small JPEG data URL of that frame (RR.videoSnapshot), so the admin can check it is looking at the same picture. */
+     frame = Math.round(t * fps) with the reel's fps from RR.VIDEOS (a label for humans: seeking uses t).
+     No picture of the frame is stored (DECISIONS.md §8 explains what production should do instead). */
   const round3 = (v) => Math.round(v * 1000) / 1000;
-  RR.makePin = ({ n = null, kind = 'point', x, y, media, createdAt, t = null, fps = null, snapshot = null }) => {
+  RR.makePin = ({ n = null, kind = 'point', x, y, media, createdAt, t = null, fps = null }) => {
     const pin = {
       schema: RR.PIN_SCHEMA, n, kind, x: round4(x), y: round4(y),
       media: { id: media.id, src: media.src, w: media.w, h: media.h },
       createdAt: createdAt || Date.now(),
     };
-    if (t != null) { pin.t = round3(t); pin.frame = fps ? Math.round(pin.t * fps) : null; pin.snapshot = snapshot; }
+    if (t != null) { pin.t = round3(t); pin.frame = fps ? Math.round(pin.t * fps) : null }
     return pin;
   };
 
-  /* a still of the frame a <video> is showing, as a JPEG data URL about `width` px wide (240 ≈ 15–25 KB for a 9:16 reel,
-     saved in localStorage with the change: keep it small). drawImage works on a hidden <video> too (Samsung canvas mode).
-     Call it once the frame is ready (after 'seeked', or paused). Returns null when the frame isn't there yet or the canvas can't be read. */
-  RR.videoSnapshot = (video, width = 240, quality = 0.7) => {
-    if (!video || video.readyState < 2 || !video.videoWidth) return null;
-    try {
-      const w = Math.min(width, video.videoWidth);
-      const h = Math.round((video.videoHeight / video.videoWidth) * w);
-      const c = document.createElement('canvas');
-      c.width = w; c.height = h;
-      c.getContext('2d').drawImage(video, 0, 0, w, h);
-      return c.toDataURL('image/jpeg', quality);
-    } catch (e) { return null; }
-  };
-
-  /* Pause, seek to exactly `t` (already rounded: the stored instant) and, once that frame is ready ('seeked'), call
-     done(RR.videoSnapshot(video)). The timer is a safety net (it still grabs whatever is shown). Works on the hidden
-     <video> of the Samsung canvas mode too, and does not depend on object-fit. */
-  RR.seekAndSnap = (video, t, done) => {
+  /* Pauses and seeks to exactly `t` (already rounded: the stored instant), so the frame on screen is the stored one. Works on the hidden
+     <video> of the Samsung canvas mode too. */
+  RR.seekTo = (video, t) => {
     if (!video.paused) video.pause();
-    let over = false;
-    const grab = () => { if (over) return; over = true; video.removeEventListener('seeked', grab); done(RR.videoSnapshot(video)); };
-    video.addEventListener('seeked', grab);
     video.currentTime = t;
-    setTimeout(grab, 800);
   };
 
   /* ---------- The reel point not sent yet (one per reel) ----------
      Shared by the desktop player (RR.MainScreen, js/screens/main.js) and the phone "Pedir cambios" (RR.ChangesScreen), so it
-     survives closing "Pedir cambios" and turning an iPad between layouts. Key = reel key (weekId-day); value = { tok, pin, text, tags }
-     (tok matches the snapshot to the placement it belongs to; text / tags = what the desktop box next to the point holds, the phone
-     ignores them: its text goes in the composer). On desktop the draft IS the open box: it exists while the box is open. UI state
+     survives closing "Pedir cambios" and turning an iPad between layouts. Key = reel key (weekId-day); value = { pin, text, tags }
+     (text / tags = what the desktop box next to the point holds; the phone's one
+     box edits the same text while a point exists, its tags stay in the draft). On desktop the draft IS the open box: it exists while the box is open. UI state
      only: never saved in progress, and placing it changes nothing in the store (DECISIONS.md §1, §8). */
   RR.reelPinDrafts = {};
   RR.setReelPinDraft = (key, fn) => {
@@ -181,17 +161,14 @@
     useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-reel-pins', h); return () => window.removeEventListener('rr-reel-pins', h); }, []);
     return RR.reelPinDrafts;
   };
-  /* Places (or moves: same number, same createdAt, same box content) the reel's point not sent yet; returns the token for its snapshot.
+  /* Places (or moves: same number, same createdAt, same box content) the reel's point not sent yet; 
      at = { x, y, t, w, h }: file coordinates, the rounded instant and the video's size. */
   RR.placeReelDraft = (video, at) => {
     const key = video.key; const media = video.media;
-    const tok = Date.now() + Math.random();
-    RR.setReelPinDraft(key, (old) => ({ ...(old || {}), tok, pin: RR.makePin({
+    RR.setReelPinDraft(key, (old) => ({ ...(old || {}), pin: RR.makePin({
       n: old ? old.pin.n : RR.nextPinN(video), x: at.x, y: at.y, t: at.t, fps: media.fps, createdAt: old && old.pin.createdAt,
       media: { id: key, src: media.file, w: at.w, h: at.h } }) }));
-    return tok;
   };
-  RR.snapReelDraft = (key, tok, snapshot) => RR.setReelPinDraft(key, (old) => (old && old.tok === tok ? { ...old, pin: { ...old.pin, snapshot } } : old));
   /* can a point be marked on this reel? The same rules that make "Pedir cambios" editable: week not sent, reel not
      "se rehará", not approved without changes. */
   RR.reelTakesPins = (video) => !!video.key && !video.locked && video.status !== 'discarded'
@@ -499,8 +476,8 @@
 
   /* ---------- The design point not sent yet (one per design) ----------
      Same idea as RR.reelPinDrafts: shared by the desktop stage (RR.DesignReview) and the phone "Pedir cambios" (RR.DesignChanges), so it
-     survives closing "Pedir cambios" and turning an iPad between layouts. Key = design id; value = { tok, pin, text }. On desktop the draft IS
-     the open box next to the point (text = what is typed in it; the phone ignores that text and shows the point as its chip). UI state only:
+     survives closing "Pedir cambios" and turning an iPad between layouts. Key = design id; value = { pin, text }. On desktop the draft IS
+     the open box next to the point (text = what is typed in it; the phone's one box edits that same text while a point exists, and shows the point as its chip). UI state only:
      never saved in progress, and placing it changes nothing in the store (DECISIONS.md §1, §8). */
   RR.designPinDrafts = {};
   RR.setDesignPinDraft = (id, fn) => {
@@ -520,9 +497,37 @@
   };
   /* Places (or moves: same number, same createdAt, same text) the design's point not sent yet. at = { x, y, w, h }: file coordinates and the file's size. */
   RR.placeDesignDraft = (design, at) => {
-    RR.setDesignPinDraft(design.id, (old) => ({ ...(old || {}), tok: Date.now() + Math.random(), pin: RR.makePin({
+    RR.setDesignPinDraft(design.id, (old) => ({ ...(old || {}), pin: RR.makePin({
       n: old ? old.pin.n : RR.nextPinN(design), x: at.x, y: at.y, createdAt: old && old.pin.createdAt,
       media: { id: design.id, src: design.img, w: at.w, h: at.h } }) }));
+  };
+
+  /* The general text of a design (the general box), per design id, shared by the desktop panel and the phone's "Pedir cambios". A phone with a point
+     shows the POINT's text in its one box (RR.designPinDrafts) and keeps this one aside (DECISIONS.md §8, iPad). UI state only. */
+  RR.designDrafts = {};
+  RR.setDesignGeneral = (id, v) => {
+    if ((RR.designDrafts[id] || '') === v) return;
+    RR.designDrafts = { ...RR.designDrafts, [id]: v };
+    window.dispatchEvent(new Event('rr-design-pins'));
+  };
+  RR.useDesignGeneral = () => { RR.useDesignPinDrafts(); return RR.designDrafts; };
+  /* "Mostrar puntos" on designs: one choice for every design while the app is open (not saved on reload); apart from the reels' one (RR.playerPrefs.showPins) */
+  RR.designPrefs = { showPins: true };
+
+  /* "¿Salir sin enviar tu cambio?" / "¿Aprobar el diseño sin enviar tu cambio?": each unsent box is drawn like the change it will become (its point's number,
+     then its text; a box without a point has no number). items = [{ n, text }]. onSend runs for "Enviar y salir" / "Enviar cambio", onDiscard for the other button. */
+  RR.DesignLeaveSheet = function DesignLeaveSheet({ approving, items, onSend, onDiscard, onClose }) {
+    return html`<${RR.ActionSheet} onClose=${onClose}
+      title=${approving ? '¿Aprobar el diseño sin enviar tu cambio?' : '¿Salir sin enviar tu cambio?'}
+      body=${approving ? 'Aún no se lo has enviado al equipo. Si apruebas ahora, se descartará:' : 'Aún no se lo has enviado al equipo:'}
+      extra=${html`<div class="mt-3 flex flex-col gap-2">${items.map((it, i) => html`<div key=${i} class="rr-cm-pending min-w-0 rounded-2xl px-3.5 py-3">
+        ${it.n != null && html`<div class="flex flex-wrap items-center gap-1.5"><${RR.PinBadge} n=${it.n} /></div>`}
+        <p class=${cx('wrap-any whitespace-pre-line text-[15px] leading-relaxed', it.n != null && 'mt-1')} style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${it.text}</p>
+      </div>`)}</div>`}
+      actions=${[
+        { label: approving ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: onSend },
+        { label: approving ? 'Aprobar sin enviar' : 'Salir sin enviar', variant: 'dangerGhost', onClick: onDiscard },
+      ]} />`;
   };
 
   /* Something unsent that the person would lose by leaving (another design, tab or section): the screen that holds it registers itself in
@@ -542,7 +547,8 @@
      there by itself), "Eliminar" and "Enviar cambio". Text and tags live in the draft (RR.reelPinDrafts / RR.designPinDrafts), the sending rules
      with whoever owns the box. It opens below the point when the point is in the top half of the picture and above it otherwise, with an arrow to
      the point, and is kept inside the wrapper (sideways too: only the arrow keeps pointing). getPoint() = the tip on screen, or null while it is
-     out of view (zoomed designs): the box hides then.
+     out of view: the box hides. getPoint() may also return { x, y, out: true } (zoomed designs: the point is off the visible part): the box then stays
+     on screen, against the edge of the wrapper nearest to the point, with no arrow, and goes back next to the point when it returns.
      box = { draft: { text, tags? }, title, placeholder, closeLabel, deleteLabel, ariaLabel, focusTick, flash, canSend, onText, onRemoveTag?, onSend, onDiscard }. */
   RR.PointBox = function PointBox({ box, pin, getPoint, wrapRef }) {
     const elRef = useRef(null);
@@ -576,7 +582,14 @@
       if (sideRef.current != null && (sideRef.current === 'down') !== down) { el.classList.add('is-flip'); clearTimeout(flipTm.current); flipTm.current = setTimeout(() => el.classList.remove('is-flip'), 220); }
       sideRef.current = down ? 'down' : 'up';
       // the drop hangs 34px above the tip (css/theme.css .rr-pin-drop): below the point the arrow touches the tip, above it the top of the drop
-      const top = clamp(down ? py + 12 : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
+      let top = clamp(down ? py + 12 : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
+      let left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
+      if (pt.out) {
+        /* the point is off the visible part: the box sticks to the nearest edge of the wrapper (60 px from the top where the stage's corner buttons are) */
+        const ex = (px - W / 2) / (W / 2), ey = (py - H / 2) / (H / 2);
+        if (Math.abs(ex) >= Math.abs(ey)) { left = ex < 0 ? 8 : Math.max(8, W - bw - 8); top = clamp(py - bh / 2, ex < 0 ? 8 : 60, Math.max(8, H - bh - 8)); }
+        else { top = ey < 0 ? 60 : Math.max(8, H - bh - 8); left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8)); }
+      }
       let top2 = top;
       // iPad keyboard: the layout does not shrink on this width, only the visual viewport does; lift the box so it stays above the keys
       const vv = window.visualViewport;
@@ -584,10 +597,9 @@
         const room = vv.offsetTop + vv.height - 8 - wr.top;   // lowest point the box may reach, in the wrapper's coordinates
         if (top2 + bh > room) top2 = Math.max(vv.offsetTop - wr.top + 8, room - bh);
       }
-      const left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
       el.style.left = left + 'px'; el.style.top = top2 + 'px';
       el.style.setProperty('--arrow-x', clamp(px - left, 20, bw - 20) + 'px');
-      el.dataset.side = top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
+      el.dataset.side = pt.out || top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
       el.style.visibility = '';
     };
     liveRef.current = place;

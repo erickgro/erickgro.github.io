@@ -16,7 +16,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 - Base compartida en `js/pins.js`: `RR.mediaMap` / `toMedia` / `fromMedia` (resuelven contain, cover y zoom), `RR.PinLayer`,
   `RR.makePin` (schema 1), `RR.PinChip`, `RR.PinBadge`, `RR.usePinFocus`, `RR.exportPins()` (JSON para el administrador).
 - Modo canvas de Samsung: convertir con el `<canvas>` visible pero con el tamaño del **video**.
-- Reels: el pin guarda `t` (exacto), `frame`, `snapshot` (JPEG ~240 px, 9–18 KB) y `media` (clave del reel, archivo, tamaño).
+- Reels: el pin guarda `t` (exacto), `frame` y `media` (clave del reel, archivo, tamaño). El `snapshot` se quita en el 3d-4.
   `fps` por video en `RR.VIDEOS`. Los archivos de video no tienen hash (limitación anotada).
 - Señalar **nunca** es decidir: puntos rojos y contadores no cambian hasta enviar (DECISIONS §1).
 
@@ -38,7 +38,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
-| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148). 3d-2 hecho (v3.151, commit `52b1a70`). 3d-2b **hecho y verificado** (v3.155, commit `f046673`). **Siguiente: 3d-3** (lo mismo en Diseño + hover de marcas en Reels; v3.156): prompt en `drafts/pines-prompt-paso-3d3.md`. El teléfono (marcas, mover pines, caja como hoja inferior) va en un paso propio |
+| 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`) y 3d-3 Diseño (v3.156, `8432752`) **hechos y verificados**. **Siguiente: 3d-4** (cierre del escritorio: "Mostrar puntos" en Diseño, caja pegada al borde con zoom, aviso por la caja general, giro del iPad sin perder ni duplicar texto, quitar `snapshot`; v3.157): prompt en `drafts/pines-prompt-paso-3d4.md`. Después, el teléfono (marcas, mover pines, caja como hoja inferior) en un paso propio |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -72,6 +72,22 @@ Observaciones:
 - A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Paso 3d-3 (2026-12-18) · aprobado
+- v3.156. Revisión de código del orquestador: correcta (`RR.PointBox` y `RR.AimButton` compartidos en `js/pins.js`; borrador `{ tok, pin, text }` en `RR.designPinDrafts`;
+  `D_UPDATE_COMMENT` acepta `pin: { x, y }` y solo cambia x / y; giro por `RR.designTurn`). El usuario hizo las pruebas: pasaron salvo los dos fallos de abajo. Commit `8432752`.
+- Fallos que van al 3d-4: (a) Diseño no avisa al salir con texto en la caja general; (b) giro del iPad: el texto del punto escrito en vertical aparece en la caja general,
+  y el de la caja del punto se duplica tras vertical → horizontal.
+
+## Decisiones tras el Paso 3d-3 (usuario, 2026-12-18)
+- "Mostrar puntos" también en Diseño (preferencia aparte de la de Reels).
+- Con zoom, la caja junto al punto no se esconde: se queda pegada al borde del marco.
+- Aviso al salir también por la caja general de Diseño.
+- Giro del iPad, regla de una caja en vertical: con punto, la caja del teléfono es la del punto; el texto general se guarda aparte y vuelve en horizontal; nunca se duplica. Diseño y Reels.
+- Los arreglos van dentro del siguiente paso (3d-4, cierre del escritorio), no en un paso solo de correcciones.
+- **Se quita el `snapshot`** de los pines de reel (va en el 3d-4): en el prototipo no tiene utilidad y llena localStorage. El pin guarda posición, `t`, `frame` y `media`.
+  Recomendación para la plataforma real del cliente, escrita en `DECISIONS.md` §8 (con puntero en `AGENTS.md`) para que un asistente la plantee: versión o hash de cada video
+  (preferido) o miniatura generada por el servidor; nunca generarla en el navegador.
 
 ## Paso 3d-2b (2026-12-18) · aprobado
 - v3.155 (v3.152 + tres rondas de ajustes con las pruebas del usuario). El usuario hizo las 39 pruebas de `drafts/pines-pruebas-paso-3d2b.md` y pasaron (la 11 quedó obsoleta: ver abajo).

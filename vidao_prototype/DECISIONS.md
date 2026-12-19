@@ -120,24 +120,31 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 - **A loose click** on the design (no mode) only lets go of the selection: it never places a point and never zooms (`SwipeImage` `onBlank`).
 - **The box next to the point** is the Reels one (`RR.PointBox`): "Punto N" + ✕, text, "Eliminar" / "Enviar cambio", arrow, below or above by halves, inside the stage, one at a time,
   independent of the general box, Ctrl / ⌘ + Enter sends. Diseño has no library, so no tags and no "Se agregará al Punto N". It follows the point while the image is zoomed
-  or dragged (`PointBox` watches the stage) and **hides while the point is outside the visible part** (zoomed in); it is still there and comes back with the point.
+  or dragged (`PointBox` watches the stage). **While the point is outside the visible part (zoomed in) the box stays on screen, against the edge of the stage nearest to the point, with no arrow**
+  (`boxPoint` returns `{ out: true }`, `RR.PointBox`); when the point is back in view the box returns next to it, with its arrow. Typing, sending, ✕ and discarding work the same.
   Closing: **empty** → click outside (the +/− button counts as outside), Esc, ✕ or "Eliminar"; **with text** → only sending or discarding. The focus goes back to the button.
-- **Leaving with something typed in the box** ("¿Salir sin enviar tu cambio?", same sheet as Reels, drawn as the change it will become: "Punto 2" and the text): another design
-  (list, arrows), another tab, search, another section (`RR.askLeave` / `RR.pendingDraft`, registered by `RR.DesignReview`). Approving the design with text in the box asks too
-  ("¿Aprobar el diseño sin enviar tu cambio?"). The general box's text is not asked about (it never was). No box survives leaving the design or the screen on a desktop layout.
-- **The draft** is `RR.designPinDrafts[designId] = { tok, pin, text }` (`js/pins.js`: `RR.setDesignPinDraft`, `RR.patchDesignDraft`, `RR.useDesignPinDrafts`, `RR.placeDesignDraft`),
+- **Leaving with something typed in either box** ("¿Salir sin enviar tu cambio?", `RR.DesignLeaveSheet`, same sheet as Reels, each box drawn as the change it will become: the point's with
+  "Punto 2" and the text, the general one with just the text; both when both have text): another design (list, arrows), another tab, search, another section (`RR.askLeave` /
+  `RR.pendingDraft`, registered by `RR.DesignReview`). Approving the design with text in either box asks too ("¿Aprobar el diseño sin enviar tu cambio?"). "Enviar y salir" sends the
+  point's change first, then the general one; "Salir sin enviar" drops both (and the point). No box survives leaving the design or the screen on a desktop layout.
+  **Phones** ask the same sheet when closing "Pedir cambios" with text (before: "¿Descartar tu comentario?"), exactly as the reels' phone does.
+- **"Mostrar puntos"** (v3.157): the reels' button (same icon, words and `aria-pressed`, `RR.REEL_PIN_WORDS`) in the stage's corner, left of share / download (`.rr-stage-pins`), only on a
+  design with at least one pin (sent or not sent). Off: the sent pins are not drawn; the point not sent yet and its box always are, and the sent pins show while "Señalar en el diseño" is on. A change just
+  sent, or a card's "Punto N" label picked, turns it back on. One choice for every design while the app is open (`RR.designPrefs.showPins`, not saved on reload), apart from the reels' one. Never touches dots or counts.
+- **The draft** is `RR.designPinDrafts[designId] = { pin, text }` (`js/pins.js`: `RR.setDesignPinDraft`, `RR.patchDesignDraft`, `RR.useDesignPinDrafts`, `RR.placeDesignDraft`),
   read by both layouts. The phone's "Marcar punto" writes the same `pin` and keeps the `text`; its chip is that point.
 - **iPad**: the tap that places the point calls `RR.primeKeyboard()` synchronously and the box's text takes the focus with `RR.takeKeyboard`. **Turning the screen** follows "iPad:
   turning the screen" for Reels: nothing is discarded (point, box text, general text survive); landscape → portrait opens the phone's "Pedir cambios" of that design when there is
   a point or general text (otherwise it shows "Por aprobar" on that design's tab); portrait → landscape lands on the same design with the box and its text; the cursor follows (js/app.js).
-  The unmounting screen leaves `RR.designTurn` (id + time) and the new one reads it (`RR.DesignScreen`); the general text goes through `RR.designDrafts` both ways.
+  The unmounting screen leaves `RR.designTurn` (id + time) and the new one reads it (`RR.DesignScreen`); the design id is read when the screen unmounts (`RR.designReviewId` is written by
+  `RR.DesignReview`, after the screen's own render: reading it while rendering made the first turn after opening "Por aprobar" lose the design). Both texts follow rule 1b.
 - **Moving a pin**: drag (4 px threshold, pointer capture, the box follows) or arrow keys (1 %, Shift 5 %), through `RR.PinLayer` `api`. A sent pin is saved **once**, on release or on each
   key (`D_UPDATE_COMMENT` with `pin: { x, y }`, which changes only x / y); the unsent pin lives in the draft. Same lock as the comments (`editable`), never with the mode on.
   A drag on a pin never moves the image, zoomed or not. The point never leaves the file's content; coordinates are the file's (`RR.mediaMap` resolves the zoom).
 - **Selection and hover** (as Reels on desktop, `RR.PinLayer` `selN` / `hoverN`, no dimming of the neighbours): click a pin = selected, its card scrolls into view; the pin again, the
   card's "Punto N" label, Esc (after the box / mode is closed) or a loose click on the design let go. Mouse over a pin lights its card's label and the other way round (fainter ring).
   On desktop a card with a pin is not clickable as a whole (only the label); the phone keeps the old card click and dimming. `aria-pressed` on pins and labels.
-- Placing, moving or selecting never changes dots or counts (§1); only sending does. No time line: no marks, no fades, no "Mostrar puntos".
+- Placing, moving or selecting never changes dots or counts (§1); only sending does. No time line: no marks and no fades.
 
 ### Reels on desktop (v3.139 step 2, redesigned in v3.145 step 3d-1)
 - **Box layout rules**: library tags sit ABOVE the text, like the general box; the text uses the same size as the general box (15 px) and
@@ -149,9 +156,18 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 - **iPad: keyboard** (v3.146): the box is lifted above the keyboard using `visualViewport` (no arrow while lifted).
 - **iPad: turning the screen — DELIBERATE, do not simplify** (v3.146–v3.148). Turning an iPad between landscape (≥ 900 px, desktop layout) and
   portrait (< 900 px, phone layout) rebuilds the whole screen. The person must not lose what they were doing:
-  1. **Nothing is discarded by the turn.** The point, the box's text and tags and the general box's text survive. The cleanups that drop a point
-     (`RR.MainScreen`) and save the general draft (`RR.ChangesScreen`) read the width themselves (`matchMedia('(min-width: 900px)')`), because
-     the unmounting render still holds the old layout.
+  1. **Nothing is discarded by the turn.** The point, the box's text and tags and the general box's text survive. The cleanup that drops a point
+     (`RR.MainScreen`) only runs for a screen that was built as the desktop one and while the window is still wide (`matchMedia('(min-width: 900px)')`):
+     the unmounting screen of a landscape → portrait turn sees a narrow window, and that of a portrait → landscape turn is the phone's. The general draft
+     (`RR.panelDrafts`) is written after every render, never in an unmount cleanup: the new screen renders BEFORE the old one unmounts, so a hand-over
+     written on unmount arrived too late (the new box opened empty and the text surfaced on the next turn: lost, then "duplicated").
+  1b. **One box on a phone, two texts (v3.157, same rule for Reels and Diseño).** In portrait there is one box. **With a point (its chip) that box shows and edits the POINT's
+     text** (the draft's `text`; landscape's box next to the point shows the same). The general text is kept aside: not shown while the point exists, back in landscape's general
+     box (and in the portrait box again when there is no point). Without a point the portrait box is the general one. Sending in portrait sends only the point's text (with its
+     pin); the general text stays for later. Removing the chip unsent drops the point and moves its text to the general box: as its text when that is empty, otherwise added after
+     the general text on a new line, so nothing is lost or repeated. The leave sheet counts both boxes (the general text hidden behind a point is a card of its own); "Enviar y
+     salir" sends the point's change first, "Salir sin enviar" drops both and the point. Diseño keeps the general text in `RR.designDrafts` (`RR.setDesignGeneral`, `js/pins.js`),
+     Reels in `RR.panelDrafts[key].text` (`genText` in `RR.ChangesScreen`).
   2. **Intent opens the changes view.** Landscape → portrait lands on the phone's changes view of that reel, not on the home screen, when the
      person had shown intent: a point, any text, a tag, or having touched a text box or opened a library (`RR.panelDrafts[key].intent`). With no
      intent it lands on the home screen. The decision is in an effect in `js/app.js`. Going back to landscape clears that view (`changes`), so a
@@ -159,10 +175,10 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
   3. **The cursor follows.** If a text box had the cursor (or lost it < 1.5 s before the turn, because the turn rebuilt it), the new layout's box
      takes it back (landscape: the point's box, else the general one; portrait: the general one). iOS may refuse a `focus()` outside a tap, so the
      keyboard reopening is best effort.
-  4. The phone view reads the panel draft once and hands it back if the iPad returns to landscape with that view open.
+  4. The phone view reads the panel draft when it opens and keeps it up to date, so the iPad can return to landscape with that view open.
 - **Where it lives**: Reels › Semana, desktop (≥ 900 px: computer and iPad). The video is `Player` (`js/screens/main.js`), the panel is
   `RR.ChangesScreen` (`js/screens/changes.js`); `RR.MainScreen` owns the mode and the draft and connects them. The point not sent yet is one per
-  reel in `RR.reelPinDrafts` (`js/pins.js`, shared with the phone, see step 3b): `{ tok, pin, text, tags }`. On desktop that draft IS the open
+  reel in `RR.reelPinDrafts` (`js/pins.js`, shared with the phone, see step 3b): `{ pin, text, tags }`. On desktop that draft IS the open
   box next to the point (it exists while the box is open). Placing it changes nothing in the store (§1).
 - **A click on the video plays / pauses on phones and in the month preview; on the reels' desktop player (v3.153) it only lets go of the selection** (play / pause = Space or the button). No big play icon over the desktop video (nothing covers the frame); Space also plays / pauses
   (never while focus is in a text field, on a button or on anything editable; the exception is the "Señalar en el video" button, which carries
@@ -198,12 +214,16 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
   only when that box's "Enviar" is on. Enter alone is still a line break.
 - **What a video pin stores** (same object as a design pin, schema 1, design fields unchanged): `t` = `currentTime` when placed, 3 decimals (the
   reel is then seeked to exactly that `t`, so the frame on screen is the stored one); `frame` = `Math.round(t × fps)` (`fps` per file in
-  `RR.VIDEOS`, measured with ffprobe; `t` is what to seek to, `frame` is a label); `snapshot` = JPEG data URL of that frame, ~240 px wide,
-  quality 0.7 (≈ 15–30 KB each, saved in localStorage with the change: keep it small); `media` = { id: reel key `weekId-day`, src: video path,
+  `RR.VIDEOS`, measured with ffprobe; `t` is what to seek to, `frame` is a label); `media` = { id: reel key `weekId-day`, src: video path,
   w / h: `videoWidth` / `videoHeight` }. A change with a pin always carries its moment ("En 0:04" = `floor(t)`), even if the box wasn't ticked.
+  **No picture of the frame is stored** (v3.157; the old `snapshot` JPEG filled localStorage and had no use in the prototype). Progress saved by an older version may carry one: it is ignored on read and never written again (`js/store.js`).
 - **Known limitation**: the video files have no hash in their name (`assets/video/1.mp4`), so `media.src` doesn't identify the VERSION of the
-  reel the point refers to (a re-cut with the same name would silently move every point). In production `src` must identify the version
-  (hashed name, or a version id next to it); `w` / `h` and `snapshot` help catch a mismatch meanwhile.
+  reel the point refers to (a re-cut with the same name would silently move every point); `w` / `h` only catch a different size.
+- **For a real platform (recommendation to raise with the client; they decide):** the prototype stores no picture of the frame, only the position, `t`, `frame` and `media`.
+  Video files have no version id, so a re-cut uploaded with the same name would silently move every point. Before building this for real, recommend one of:
+  (a) give every uploaded video a version id or content hash and store it on the pin (preferred: points stay exact and nothing extra is stored); or
+  (b) have the server render a small thumbnail of the frame when the change is received (from the video and `t`), so the editor can check it sees the same picture.
+  Do not generate the thumbnail in the browser and store it with each comment: it fills local storage and duplicates what the server can make.
 - **When a pin shows** (v3.149): a sent pin only within **±1 s** of its `t` (`RR.pinNear`, `RR.PIN_WINDOW`), and only while "Mostrar puntos" is on; the
   point not sent yet always. **While the reel plays** the sent pins keep their size but are a little transparent (65 %: `.rr-pin-layer.is-playing`); paused they are as before.
   Every pin, selected and hovered ones included, fades in and out (180 ms) at the edges of its window: a pin keeps the same element while it fades
@@ -244,7 +264,7 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
   overlap and the nearest wins; marks closer than 10 px share one button that steps through them on each click ("Puntos 2, 3, segundo 0:04"). Enter on a mark
   also moves the focus to its pin, so the arrow keys move it. The month preview's controls have no marks.
 - **Moving a pin** (v3.149): drag it (pointer events; touch too, no page scroll) or press the arrow keys while it has the focus (1 % of the picture, Shift 5 %).
-  A movement under 4 px is a click. Only `x` / `y` change: `t`, `frame`, `snapshot` and the number stay (the snapshot is NOT redrawn). The point never leaves
+  A movement under 4 px is a click. Only `x` / `y` change: `t`, `frame` and the number stay. The point never leaves
   the file's content (clamped to 0–1, the empty bands do not count), measured on the canvas with the video's size in `#canvas`. Movable: the unsent pin while
   its box is open (the box follows), and a sent pin while its change can still be edited (`RR.reelTakesPins`, same as the card's "Editar"); never while
   "Señalar en el video" is on. A sent pin is saved on release / on each arrow press (`UPDATE_COMMENT` with the new pin), no Save / Cancel. Moving is not a decision (§1).
@@ -274,7 +294,7 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 - **Keyboard (iPhone workaround, see `AGENTS.md`)**: the placing tap calls `RR.primeKeyboard()` synchronously, before any state change;
   once the normal layout is back, `RR.takeKeyboard` moves the focus to the text box. Same on iPad (`pick` in `DesignReview`; SwipeImage
   calls it from pointerup).
-- **Draft**: the point not sent yet lives in `RR.designPinDrafts` (`{ tok, pin, text }`, shared with desktop), so it survives closing "Pedir cambios" and
+- **Draft**: the point not sent yet lives in `RR.designPinDrafts` (`{ pin, text }`, shared with desktop), so it survives closing "Pedir cambios" and
   turning an iPad between layouts. The "Punto N" chip with ✕ sits above the text box, as on desktop. Sending still needs text.
 - **iPad (≥ 900 px)**: the desktop layout works with the finger: a tap (moving less than 8 px) places / moves the point, a drag pans when
   zoomed, zoom stays on the +/− button. The stage hint says "Toca…" instead of "Haz clic…" on touch screens.
@@ -294,13 +314,10 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
   start of the controls row (and tapping the video). The main phone screen keeps its icon (the cue for the first tap, no autoplay).
 - **Keyboard**: the placing tap calls `RR.primeKeyboard()` synchronously, then `RR.takeKeyboard` once the normal layout is back
   (`markKeep` / `holdKeyboard` are off while marking: the keyboard is closed then). iPad: `pick` in `Player` primes it too.
-- **Snapshot**: as on desktop (`RR.seekAndSnap`: seek to the rounded `t`, wait for `seeked`, `RR.videoSnapshot` from the `<video>`, hidden or not).
 - **Draft**: one per reel in `RR.reelPinDrafts` (`js/pins.js`: `RR.setReelPinDraft`, `RR.useReelPinDrafts`, `RR.placeReelDraft`), shared by both
   layouts, so it survives closing "Pedir cambios" and turning an iPad. Not saved in progress (a reload drops it, like the text draft).
 - **Back to a reel with a point not sent yet**: the reel shows that frame (`t`), paused, on desktop (`Player` `holdAt`, no autoplay) and
   in the phone's "Pedir cambios".
-- **Storage quota**: if saving fails, `save()` (`js/store.js`) saves again without the snapshots not stored yet (then without any) and warns
-  in the console; the change is never lost. The snapshot stays in memory and is saved later if there is room.
 - **iPad (≥ 900 px)**: the desktop layout with the finger: a tap places / moves the point and opens the keyboard; the hint says "Toca…".
   The reel's size there (list drawer, keyboard that doesn't shrink the app): see §3 "iPad and narrow desktop windows".
 

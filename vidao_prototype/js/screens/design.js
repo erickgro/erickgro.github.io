@@ -297,9 +297,10 @@
     const slide = useSlide(index);
     const d = RR.getDesign(state, list[index].id);
     /* Pins (desktop). The point not sent yet is the open box next to it: one per design in RR.designPinDrafts (js/pins.js, shared with the phone's
-       "Pedir cambios", so turning an iPad keeps it), { tok, pin, text }. It is placed here (stage) after "Señalar en el diseño" and sent from here.
+       "Pedir cambios", so turning an iPad keeps it), { pin, text }. It is placed here (stage) after "Señalar en el diseño" and sent from here.
        Placing it is NOT a decision: nothing in the store changes, so no dot or count can move (DECISIONS.md §1, §8). */
     const drafts = RR.useDesignPinDrafts();
+    const general = RR.useDesignGeneral()[d.id] || '';   // the general box's text (it lives in RR.designDrafts, js/pins.js)
     // The panel accepts changes (DesignChanges is shown, see the panel below): only then can a point be marked
     const editable = d.status !== 'discarded' && !(d.status === 'approved' && d.comments.length === 0);
     const boxDraft = inline && editable ? drafts[d.id] || null : null;
@@ -317,6 +318,11 @@
     const stageMedia = () => (stageRef.current ? stageRef.current.querySelector('img[data-rr-media]') : null);
     const takes = inline && editable;
     const hasBoxContent = RR.reelDraftHasContent(boxDraft);
+    const hasGeneral = general.trim().length > 0;
+    const hasUnsent = takes && (hasBoxContent || hasGeneral);   // something typed in either box: leaving or approving asks first
+    // "Mostrar puntos": the sent pins on the picture (the point not sent yet always shows; so do the sent ones while aiming)
+    const [showPins, setShowPinsRaw] = useState(RR.designPrefs.showPins !== false);
+    const setShowPins = (v) => { RR.designPrefs.showPins = v; setShowPinsRaw(v); };
     useEffect(() => { pinFocus.clear(); setAiming(false); }, [d.id]);
     useEffect(() => { if (!takes) setAiming(false); }, [takes]);
     /* no box survives leaving the design or the screen on a desktop layout (a box with something in it asked first, see askLeave). Turning an
@@ -393,13 +399,18 @@
     sendBoxRef.current = sendBox;
     useEffect(() => {
       if (!inline) return undefined;
-      const mine = { key: d.id, active: hasBoxContent && takes, askLeave: (proceed) => { setLeave({ mode: 'leave', proceed }); return true; } };
+      const mine = { key: d.id, active: hasUnsent, askLeave: (proceed) => { setLeave({ mode: 'leave', proceed }); return true; } };
       RR.pendingDraft = mine;
       window.dispatchEvent(new Event('rr-pending'));
       return () => { if (RR.pendingDraft === mine) { RR.pendingDraft = null; window.dispatchEvent(new Event('rr-pending')); } };
-    }, [hasBoxContent, takes, d.id, inline]);
+    }, [hasUnsent, d.id, inline]);
     const sentPins = d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }));
-    const layerPins = !inline || !editable ? [] : newPin ? [...sentPins, { key: 'new', n: newPin.n, x: newPin.x, y: newPin.y, state: 'new' }] : sentPins;
+    const shownSent = showPins || aiming ? sentPins : [];
+    const layerPins = !inline || !editable ? [] : newPin ? [...shownSent, { key: 'new', n: newPin.n, x: newPin.x, y: newPin.y, state: 'new' }] : shownSent;
+    // a change just sent, or a card's "Punto N" label picked, turns the switch back on (a pin must never vanish the moment it is added or asked for)
+    const prevSent = useRef(sentPins.length);
+    useEffect(() => { if (sentPins.length > prevSent.current && !showPins) setShowPins(true); prevSent.current = sentPins.length; }, [sentPins.length]);
+    useEffect(() => { if (pinFocus.jump && !showPins) setShowPins(true); }, [pinFocus.jump]);
     /* The pins' pointer / keyboard model (RR.PinLayer `api`): drag or arrow keys move a point (1 %, Shift 5 %). Only x / y change. The open box's point
        lives in the draft and its box follows; a sent pin is saved once, on release (or on each arrow key), while its change can still be edited
        (same rule as the comments) and never while "Señalar en el diseño" is on. Moving is not a decision (§1). */
@@ -418,14 +429,15 @@
       ariaLabel: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), textLabel: 'Comentario del ' + RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n),
       onText: (v) => RR.patchDesignDraft(d.id, { text: v }), onSend: sendBox, onDiscard: () => closeBox(true),
     } : null;
-    // the tip of the open box's point on screen, or null while it is outside the visible part of the design (zoomed in)
+    // the tip of the open box's point on screen ({ out: true } while it is outside the visible part of the design, zoomed in), or null while there is nothing to measure
     const boxPoint = () => {
       const img = stageMedia(), cur = RR.designPinDrafts[d.id], clip = clipRef.current;
       const m = img && cur && RR.mediaMap(img);
       const s = m && m.fromMedia(cur.pin);
       if (!s || !clip) return null;
       const r = clip.getBoundingClientRect(), v = m.visible;
-      return s.x >= Math.max(r.left, v.left) - 0.5 && s.x <= Math.min(r.right, v.right) + 0.5 && s.y >= Math.max(r.top, v.top) - 0.5 && s.y <= Math.min(r.bottom, v.bottom) + 0.5 ? s : null;
+      const inside = s.x >= Math.max(r.left, v.left) - 0.5 && s.x <= Math.min(r.right, v.right) + 0.5 && s.y >= Math.max(r.top, v.top) - 0.5 && s.y <= Math.min(r.bottom, v.bottom) + 0.5;
+      return inside ? s : { x: s.x, y: s.y, out: true };   // off the visible part (zoomed in): the box stays against the nearest edge, without its arrow
     };
     const stripRef = useRef(null);
     // inline: keep the open design's thumbnail in view
@@ -441,7 +453,7 @@
     // the person moves to another design (list, arrows): with something typed in the box next to a point, it asks first
     const goUser = (i) => {
       if (i === index) return;
-      if (takes && hasBoxContent) { setLeave({ mode: 'leave', proceed: () => go(i) }); return; }
+      if (hasUnsent) { setLeave({ mode: 'leave', proceed: () => go(i) }); return; }
       go(i);
     };
     // Next design still to review after position i (wraps around), or -1
@@ -457,7 +469,7 @@
        the review jumps to the next design still waiting, and a toast offers "Deshacer". The approved design is also placed first in its
        category library (RR.designLibrary). Do not add a "move after N seconds" timer or auto-remove it from this tab. */
     const approve = () => {
-      if (takes && hasBoxContent) { setLeave({ mode: 'approve', proceed: approveNow }); return; }
+      if (hasUnsent) { setLeave({ mode: 'approve', proceed: approveNow }); return; }
       approveNow();
     };
     const approveNow = () => {
@@ -481,29 +493,22 @@
     const share = () => showToast({ icon: 'link', text: 'Enlace copiado' });   // same confirmation as the library's "Compartir"
     const onNext = () => { const j = nextPending(state, index); go(j >= 0 ? j : (index + 1) % list.length); };
 
-    // each unsent box is drawn like the saved change it will become: its point's number, then its text
+    // each unsent box is drawn like the saved change it will become: the point's one with its number, the general one without
+    const sendGeneral = () => { if (hasGeneral) { dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: general.trim() }); RR.setDesignGeneral(d.id, ''); } };
     const leaveSheet = () => {
-      const txt = ((boxDraft && boxDraft.text) || '').trim();
       const approving = leave.mode === 'approve';
-      const done = () => { const f = leave.proceed; setLeave(null); if (f) f(); };
-      return html`<${RR.ActionSheet} onClose=${() => setLeave(null)}
-        title=${approving ? '¿Aprobar el diseño sin enviar tu cambio?' : '¿Salir sin enviar tu cambio?'}
-        body=${approving ? 'Aún no se lo has enviado al equipo. Si apruebas ahora, se descartará:' : 'Aún no se lo has enviado al equipo:'}
-        extra=${html`<div class="mt-3 flex flex-col gap-2"><div class="rr-cm-pending min-w-0 rounded-2xl px-3.5 py-3">
-          <div class="flex flex-wrap items-center gap-1.5"><${RR.PinBadge} n=${boxDraft.pin.n} /></div>
-          <p class="wrap-any mt-1 whitespace-pre-line text-[15px] leading-relaxed" style=${{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>${txt}</p>
-        </div></div>`}
-        actions=${[
-          { label: approving ? 'Enviar cambio' : 'Enviar y salir', variant: 'primary', onClick: () => {
-            sendBoxRef.current();
-            const f = leave.proceed; setLeave(null);
-            if (!approving && f) f();   // approving: the design stays under review with its new change
-          } },
-          { label: approving ? 'Aprobar sin enviar' : 'Salir sin enviar', variant: 'dangerGhost', onClick: () => { RR.setDesignPinDraft(d.id, null); done(); } },
-        ]} />`;
+      const items = [...(hasBoxContent ? [{ n: boxDraft.pin.n, text: boxDraft.text.trim() }] : []), ...(hasGeneral ? [{ n: null, text: general.trim() }] : [])];
+      return html`<${RR.DesignLeaveSheet} approving=${approving} items=${items} onClose=${() => setLeave(null)}
+        onSend=${() => {
+          if (hasBoxContent) sendBoxRef.current();   // the point's change goes first
+          sendGeneral();
+          const f = leave.proceed; setLeave(null);
+          if (!approving && f) f();   // approving: the design stays under review with its new change
+        }}
+        onDiscard=${() => { RR.setDesignPinDraft(d.id, null); RR.setDesignGeneral(d.id, ''); const f = leave.proceed; setLeave(null); if (f) f(); }} />`;
     };
     const dialogs = html`<${React.Fragment}>
-      ${leave && boxDraft && leaveSheet()}
+      ${leave && (hasBoxContent || hasGeneral) && leaveSheet()}
       ${confirmRedo && html`<${RR.Dialog}
         title=${RR.DESIGN_WORDS.redoTitle}
         body=${RR.DESIGN_WORDS.redoBody}
@@ -567,6 +572,8 @@
           </div>
           <div ref=${stageRef} style=${{ margin: '16px 8px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
+            ${inline && editable && (sentPins.length > 0 || newPin) && html`<button type="button" onClick=${() => setShowPins(!showPins)} aria-pressed=${showPins} aria-label=${RR.REEL_PIN_WORDS.showPoints} title=${RR.REEL_PIN_WORDS.showPoints}
+              class=${cx('rr-zoom-btn rr-stage-pins rr-pins-toggle inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${RR.REEL_PIN_WORDS.showIcon} class="text-[16px]" /></button>`}
             <button type="button" onClick=${share} aria-label="Compartir" title="Compartir"
               class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
             <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
@@ -668,23 +675,11 @@
     <//>`;
   }
 
-  /* what was typed but not sent, per design (the panel stays on screen while the person moves between designs) */
-  RR.designDrafts = {};
   /* Pins. Desktop panel: the point has its own box next to it on the stage (RR.DesignReview owns it, see RR.designPinDrafts in js/pins.js) and is
      independent of this general box; `aim` = { on, start, stop, btnRef } is the "Señalar en el diseño" button under the box, `pinFocus` = the highlight
      shared with the stage. Phone: this screen keeps its own highlight and places the point with "Marcar punto"; the point is a chip in the one composer.
      Cards of changes with a pin show its number; on the desktop panel only that label is a button (it selects the pin, which lights up on the stage). */
   function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false, headerAction = null, pinFocus = null, aim = null }) {
-    /* The general text of a design is kept per design (RR.designDrafts): the desktop panel starts from it and saves it when it goes away. The phone reads it once
-       (it takes it, so an old desktop draft never comes back later) and hands it back if the iPad turns to landscape while it is open. */
-    const [text, setText] = useState(() => {
-      const t = RR.designDrafts[d.id] || '';
-      if (!panel) delete RR.designDrafts[d.id];
-      return t;
-    });
-    const textRef = useRef(text);
-    textRef.current = text;
-    useEffect(() => () => { if (panel || window.matchMedia('(min-width: 900px)').matches) RR.designDrafts[d.id] = textRef.current; }, []);
     const [menu, setMenu] = useState(null);       // { id, replyId?, top, left }: the change (or answer) whose "⋮" menu is open, and where
     const composerRef = useRef(null);
     const [edit, setEdit] = useState(null);       // { mode: 'edit' | 'reply' | 'editReply', c, r? }
@@ -701,11 +696,23 @@
        Same rule as desktop for when a point can be marked. Placing it changes nothing in the store (DECISIONS §1). */
     const editable = d.status !== 'discarded' && !(d.status === 'approved' && d.comments.length === 0);
     const drafts = RR.useDesignPinDrafts();
-    const ownPin = !panel && editable && drafts[d.id] ? drafts[d.id].pin : null;
-    // the draft also holds the desktop box's text: moving the point keeps it
-    const setOwnPin = (p) => RR.setDesignPinDraft(d.id, (old) => (p ? { ...(old || {}), tok: Date.now() + Math.random(), pin: p } : null));
+    const general = RR.useDesignGeneral()[d.id] || '';   // the general box's text, per design (RR.designDrafts, js/pins.js): the desktop panel, the phone without a point and the iPad's turns share it
+    const ownDraft = !panel && editable && drafts[d.id] ? drafts[d.id] : null;
+    const ownPin = ownDraft ? ownDraft.pin : null;
+    /* Phone with a point: the one box edits the POINT's text (it lives in the draft, so landscape's box next to the point shows the same) and the general
+       text stays aside; without a point the box is the general one (DECISIONS.md §8, "iPad: turning the screen"). The desktop panel is always the general box. */
+    const text = ownDraft ? (ownDraft.text || '') : general;
+    const setText = (v) => (ownDraft ? RR.patchDesignDraft(d.id, { text: v }) : RR.setDesignGeneral(d.id, v));
+    const hiddenGen = !!ownDraft && general.trim().length > 0;
+    // moving the point keeps the draft's text
+    const setOwnPin = (p) => RR.setDesignPinDraft(d.id, (old) => (p ? { ...(old || {}), pin: p } : null));
     const curPin = ownPin;
-    const clearPin = () => setOwnPin(null);
+    // removing the chip (unsent point): its text moves to the general box when that is empty, otherwise it is added after the general text, so nothing is lost or repeated
+    const clearPin = () => {
+      const pt = ownDraft ? (ownDraft.text || '').trim() : '';
+      if (pt) RR.setDesignGeneral(d.id, general.trim() ? general.replace(/\s+$/, '') + '\n' + pt : pt);
+      setOwnPin(null);
+    };
     /* "Marcar punto" (phone): the keyboard closes and the list and composer hide, so the image has a predictable size
        (all the height, object-contain, no zoom) while the person aims. One tap on the design places the point (or moves it,
        same number) and ends the mode; a tap on the empty bands does nothing and the mode stays on. */
@@ -737,15 +744,12 @@
     RR.useAutosize(inputRef, text, 72);   // max 3 rows, then it scrolls inside
     // opened from "Pedir cambios": put the cursor in the text box (the keyboard was opened during the tap)
     useEffect(() => { if (typeNow && !panel) RR.takeKeyboard(inputRef.current); }, []);
+    // phone: leaving with something typed (in the point's box or the general one) asks the same question as the reels: send it or leave without sending
+    const [leaveAsk, setLeaveAsk] = useState(false);
+    const unsent = () => [...(ownDraft && (ownDraft.text || '').trim() ? [{ n: ownDraft.pin.n, text: ownDraft.text.trim() }] : []), ...(general.trim() ? [{ n: null, text: general.trim() }] : [])];
     const tryClose = () => {
-      if (!text.trim()) { onClose(); return; }
-      setDialog({
-        title: '¿Descartar tu comentario?', body: 'Todavía no lo has enviado.',
-        actions: [
-          { label: 'Seguir escribiendo', variant: 'secondary', onClick: () => setDialog(null) },
-          { label: 'Descartar', variant: 'inverse', onClick: () => { setDialog(null); onClose(); } },
-        ],
-      });
+      if (!unsent().length) { onClose(); return; }
+      setLeaveAsk(true);
     };
     RR.useBack(!panel, tryClose);   // not in the desktop panel
     RR.useBack(marking, () => setMarking(false));
@@ -763,8 +767,8 @@
     const send = () => {
       if (!text.trim()) return;
       dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: text.trim(), pin: curPin || undefined });
-      setText('');
-      if (curPin) clearPin();
+      if (curPin) setOwnPin(null);   // the point and its text are gone; the general text stays for later
+      else RR.setDesignGeneral(d.id, '');
     };
     /* The "⋮" menu is placed with exact screen coordinates (position: fixed), like the reels' menu in
        js/screens/changes.js: inside the scrolling list, the list would cut it off and the composer would cover it.
@@ -821,7 +825,7 @@
         ${pn != null
           ? html`<div class="flex min-w-0 flex-1 items-start gap-2">${panel
             ? html`<${RR.PinBadge} n=${pn} state=${pf.selN === pn ? 'on' : pf.hoverN === pn ? 'hover' : null}
-                onClick=${() => (pf.selN === pn ? pf.deselect() : pf.jumpTo(pn))} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`
+                onClick=${() => (pf.selN === pn && RR.designPrefs.showPins !== false ? pf.deselect() : pf.jumpTo(pn))} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`
             : html`<${RR.PinBadge} n=${pn} />`}<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p></div>`
           : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
         <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
@@ -918,6 +922,13 @@
         </div>
         <div class="flex min-w-0 flex-col gap-2.5 px-4 pb-3 pt-1">${d.comments.map(card)}</div>`}
       </div>
+      ${leaveAsk && html`<${RR.DesignLeaveSheet} approving=${false} items=${unsent()} onClose=${() => setLeaveAsk(false)}
+        onSend=${() => {
+          if (ownDraft && (ownDraft.text || '').trim()) { dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: ownDraft.text.trim(), pin: ownDraft.pin }); RR.setDesignPinDraft(d.id, null); }
+          if (general.trim()) { dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: general.trim() }); RR.setDesignGeneral(d.id, ''); }
+          setLeaveAsk(false); onClose();
+        }}
+        onDiscard=${() => { RR.setDesignPinDraft(d.id, null); RR.setDesignGeneral(d.id, ''); setLeaveAsk(false); onClose(); }} />`}
       ${marking && html`<div class="rr-dc-markbar relative z-[5] flex shrink-0 items-center gap-3 rounded-t-2xl bg-surface px-4 py-3">
         <${Icon} name="location-dot" class="rr-tag-accent" />
         <p class="min-w-0 flex-1 text-[15px]">${RR.DESIGN_WORDS.pinHintTouch}</p>
@@ -1092,10 +1103,15 @@
        there is something in it (a point, or text in the general box); portrait → landscape lands on the same design in "Por aprobar", where the point's box
        and the text come back from their drafts. The cursor follows in js/app.js. */
     const here = useRef(null);
-    here.current = { tab, id: desk ? RR.designReviewId : changes ? changes.id : review };
+    /* The design the desktop page shows is read when the screen unmounts, not while rendering: RR.designReviewId is written by RR.DesignReview, which renders
+       AFTER this screen when the "Por aprobar" tab has just opened. A render with the new layout can also run before the old screen unmounts (then `desk` is
+       already false while the state is still the desktop's), so a screen that was ever a desktop one answers with that id. */
+    const wasDesk = useRef(false);
+    if (desk) wasDesk.current = true;
+    here.current = { tab, phoneId: !desk ? (changes ? changes.id : review) : null };
     useEffect(() => () => {
-      const h = here.current;
-      RR.designTurn = h.tab === 'review' && h.id ? { id: h.id, at: Date.now() } : null;
+      const h = here.current, id = h.phoneId || (wasDesk.current ? RR.designReviewId : null);
+      RR.designTurn = h.tab === 'review' && id ? { id, at: Date.now() } : null;
     }, []);
     useEffect(() => {
       const tn = RR.designTurn; RR.designTurn = null;
