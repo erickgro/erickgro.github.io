@@ -249,7 +249,9 @@
         const n = RR.nextPinN(d);
         return { ...d, pinSeq: n, comments: [...d.comments, { ...c, pin: { ...a.pin, n } }] };
       });
-      case 'D_UPDATE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId ? { ...c, text: a.text } : c)) }));
+      // a.text edits the words; a.pin = { x, y } moves a pin that was already sent (only x / y change: number, createdAt and media stay)
+      case 'D_UPDATE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id !== a.commentId ? c
+        : { ...c, ...(a.text != null ? { text: a.text } : null), ...(a.pin && c.pin ? { pin: { ...c.pin, x: a.pin.x, y: a.pin.y } } : null) })) }));
       case 'D_DELETE_COMMENT': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.filter((c) => c.id !== a.commentId) }));
       // replies on a design change, like the reels' (ADD_REPLY / UPDATE_REPLY / DELETE_REPLY)
       case 'D_ADD_REPLY': return patchDesign(state, a.id, (d) => ({ ...d, comments: d.comments.map((c) => (c.id === a.commentId

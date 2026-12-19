@@ -38,7 +38,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3a | Crear pines en **Diseño** en móvil e iPad | **Hecho y verificado** (v3.142) |
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
-| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148). 3d-2 hecho (v3.151, commit `52b1a70`). 3d-2b **hecho y verificado** (v3.155; falta su commit). **Siguiente: 3d-3** (lo mismo en Diseño + hover de marcas en Reels; v3.156): prompt en `drafts/pines-prompt-paso-3d3.md`. El teléfono (marcas, mover pines, caja como hoja inferior) va en un paso propio |
+| 3d | **Rediseño de pines en escritorio** (botón "Señalar en el video", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 hecho (v3.148). 3d-2 hecho (v3.151, commit `52b1a70`). 3d-2b **hecho y verificado** (v3.155, commit `f046673`). **Siguiente: 3d-3** (lo mismo en Diseño + hover de marcas en Reels; v3.156): prompt en `drafts/pines-prompt-paso-3d3.md`. El teléfono (marcas, mover pines, caja como hoja inferior) va en un paso propio |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -80,7 +80,7 @@ Observaciones:
 - No se usó el navegador (regla del usuario): el implementador midió montajes con `PC.mounts()` y `PC.check()` maxPx 0.
 - Cambio de producto durante el paso (pedido por el usuario): en Reels de escritorio el **clic en el video ya no reproduce / pausa**, solo quita la selección; clic en un pin
   (aunque esté tenue) salta pausado a su segundo; seleccionar, hover o colocar un punto **no atenúa** a los vecinos. Teléfono y vista previa de Mes: el clic sigue reproduciendo.
-- Commit propuesto (del reporte, larguísimo; se puede acortar): `v. 3.155: pines sin parpadeo, fundido también al seleccionar, tamaño normal al reproducir, quitar selección (clic y Esc), marcas de comentario, clic en el video deselecciona, clic en pin lleva a su segundo, sin atenuar vecinos`.
+- Commit `f046673` (lo hizo el orquestador a pedido del usuario).
 
 ## Decisiones tras el Paso 3d-2b (usuario, 2026-12-18)
 - 3d-3 = Diseño en escritorio con **botón "Señalar en el diseño"** (como Reels; el clic suelto en el diseño solo quita la selección; sin el modo no se pone punto) y **todo en un paso**:

@@ -17,6 +17,8 @@
      PC.reel()        paso 3b: estado de "Pedir cambios" de un reel en el teléfono (modo marcar, object-fit, tamaño, qué partes se ven)
      PC.quota(extra)  paso 3b: hace fallar localStorage.setItem cuando el valor crece más de `extra` caracteres; PC.quota(null) lo devuelve
      PC.layout()      paso 3c: lista (px o "cajón abierto/cerrado"), botón y punto del cajón, medio, panel, --app-h, innerHeight, foco
+     PC.dstage()      paso 3d-3: estado de Diseño en escritorio: modo "Señalar" (marco blanco / aviso / botón), caja junto al punto (visible, texto, lado),
+                      zoom (--zs), pines { n, estado, clases, anillo } y puntos del panel; todo en un objeto corto
      PC.kb(px)        paso 3c: teclado simulado de `px` de alto (falsea visualViewport.height y dispara resize); PC.kb(0) lo quita
    Cálculo "independiente": no usa RR.mediaMap; toma el rect del elemento que se VE (img / video / canvas), su object-fit y el tamaño
    del archivo (naturalWidth o videoWidth; en modo canvas, el del <video> hermano). Supone sin borde ni padding en el medio.
@@ -64,7 +66,7 @@
     Object.entries(st.videos || {}).forEach(([k, v]) => (v.comments || []).forEach((c) => push(c.pin, 'sent', k)));
     Object.entries(st.designs || {}).forEach(([k, d]) => (d.comments || []).forEach((c) => push(c.pin, 'sent', k)));
     Object.entries(RR.reelPinDrafts || {}).forEach(([k, d]) => push(d && d.pin, 'new', k));
-    Object.entries(RR.designPinDrafts || {}).forEach(([k, p]) => push(p, 'new', k));
+    Object.entries(RR.designPinDrafts || {}).forEach(([k, d]) => push(d && d.pin, 'new', k));   // paso 3d-3: el borrador es { tok, pin, text }
     return out;
   }
 
@@ -229,6 +231,17 @@
       else Object.defineProperty(vv, 'height', { configurable: true, get: () => window.innerHeight - px });
       vv.dispatchEvent(new Event('resize'));
       return PC.layout();
+    },
+    dstage() {
+      const img = document.querySelector('.rr-dstage img[data-rr-media]');
+      const box = document.querySelector('.rr-dstage .rr-ctx');
+      const btn = document.querySelector('.rr-aim-btn');
+      const pins = [...document.querySelectorAll('.rr-dstage .rr-pin')].map((a) => ({ n: +a.dataset.pinN, st: a.dataset.pinState, cls: a.className.replace(/rr-pin\s?/, ''), vis: a.style.visibility !== 'hidden',
+        ring: getComputedStyle(a.querySelector('.rr-pin-drop')).boxShadow !== 'none' }));
+      const badges = [...document.querySelectorAll('.rr-panel .rr-pin-badge')].map((b) => b.className.replace(/.*(is-on|is-hover).*/, '$1').replace(/^rr-.*$/, ''));
+      return { aiming: !!(img && img.classList.contains('is-aiming')), banner: !!document.querySelector('.rr-dstage .rr-aim-banner'), btn: btn ? btn.getAttribute('aria-pressed') : null,
+        zs: img ? img.style.getPropertyValue('--zs') : null, box: box ? { vis: getComputedStyle(box).visibility !== 'hidden', side: box.dataset.side, text: box.querySelector('textarea').value, w: box.offsetWidth } : null,
+        pins, badges, hint: !!document.querySelector('.rr-pin-hint') };
     },
     mounts(on) {
       if (on === true) {

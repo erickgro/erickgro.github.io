@@ -534,7 +534,8 @@
      the pin (or the comment) and its card; clicking the selected one lets go without moving the video. They sit in their own strip above
      the track so they never catch a scrubber drag. Each button's hit area reaches up to 22 px to each side but stops halfway to its
      neighbour, so two close marks never overlap and the nearest one wins; marks closer than 10 px (the circle's size) share one button
-     that steps through them on each click (that button never lets go: Esc, the card's label or the pin do). "Mostrar puntos" off crosses
+     that steps through them on each click (that button never lets go: Esc, the card's label or the pin do). The mouse over a mark lights up the thing its NEXT click
+     would select (its card's label and, when the pin is on the video, the pin), so a group shows one element at a time. "Mostrar puntos" off crosses
      out only the marks that are all pins; comment marks never change. Marks are ordered by second, then pins by number, then comments. */
   function ScrubMarks({ marks, dur, focusN, hoverN = null, onMark, onDeselect, onHover = null, off = false }) {
     const rowRef = useRef(null);
@@ -564,8 +565,12 @@
       return html`<button key=${g.map((m) => m.key).join('+')} type="button" data-space-plays data-mark-n=${g[0].n} data-mark-kind=${g[0].kind} data-pin-state=${isNew ? 'new' : 'sent'} aria-label=${label} title=${label}
         aria-pressed=${isNew ? null : at >= 0}
         class=${cx('rr-mark', at >= 0 && 'is-on', hov && 'is-hover', isNew && 'is-new', allPins ? 'is-pin' : 'is-cm', off && allPins && 'is-off')} style=${{ left: (x - left) + 'px', width: (left + right) + 'px', '--cx': left + 'px' }}
-        onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(g.find((m) => m.kind === 'cm') ? g.find((m) => m.kind === 'cm').sel : null); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(null); }}
-        onClick=${(e) => { if (g.length === 1 && at === 0 && !isNew) onDeselect(); else onMark(g[(at + 1) % g.length], e.detail === 0); }}><span></span></button>`;
+        onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse' && !isNew) onHover(g[(at + 1) % g.length].sel); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(null); }}
+        onClick=${(e) => {
+          if (g.length === 1 && at === 0 && !isNew) onDeselect(); else onMark(g[(at + 1) % g.length], e.detail === 0);
+          // the hover follows the click: it keeps showing what the NEXT click would select
+          if (onHover && e.pointerType === 'mouse' && e.detail > 0 && !isNew) onHover(g[((g.length === 1 && at === 0 ? -1 : (at + 1) % g.length) + 1) % g.length].sel);
+        }}><span></span></button>`;
     })}</div>`;
   }
 
@@ -590,95 +595,6 @@
           </div>
         </div>
       </div>`;
-  }
-
-  /* The box next to a point (desktop): "Punto N · 0:04" + ✕, a text box, the library tags chosen for this point, "Eliminar" and
-     "Enviar cambio". Its text and tags live in the draft (RR.reelPinDrafts), the sending rules in RR.ChangesScreen (RR.panelApi).
-     It opens below the point when the point is in the top half of the video and above it otherwise, with an arrow to the point, and
-     is kept inside the video's frame (sideways too: only the arrow keeps pointing at the point). */
-  function PointBox({ box, pin, getPoint, wrapRef }) {
-    const elRef = useRef(null);
-    const taRef = useRef(null);
-    const sideRef = useRef(null);   // 'down' | 'up': the side the box is on
-    const flipTm = useRef(0);
-    const d = box.draft;
-    const text = d.text || '';
-    const tags = d.tags || [];
-    const [flashing, setFlashing] = useState(false);
-    const place = () => {
-      const el = elRef.current, wrap = wrapRef.current;
-      if (!el || !wrap) return;
-      const pt = getPoint();
-      if (!pt) { el.style.visibility = 'hidden'; return; }
-      const wr = wrap.getBoundingClientRect();
-      const W = wrap.clientWidth, H = wrap.clientHeight;
-      const px = pt.x - wr.left, py = pt.y - wr.top;
-      const bw = Math.min(296, W - 16);
-      el.style.width = bw + 'px';
-      const bh = el.offsetHeight;
-      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-      /* Which side: the half rule picks it when the box opens; after that it stays on its side for as long as it fits, so dragging the point
-         across the middle does not make it jump. It changes only when it no longer fits (then it glides over, .is-flip). */
-      const fitsDown = py + 12 + bh <= H - 8, fitsUp = py - 34 - 12 - bh >= 8;
-      let down = sideRef.current == null ? pin.y < 0.5 : sideRef.current === 'down';
-      if (down && !fitsDown && fitsUp) down = false;
-      else if (!down && !fitsUp && fitsDown) down = true;
-      else if (!fitsDown && !fitsUp) down = H - py > py;   // neither fits: the roomier side
-      if (sideRef.current != null && (sideRef.current === 'down') !== down) { el.classList.add('is-flip'); clearTimeout(flipTm.current); flipTm.current = setTimeout(() => el.classList.remove('is-flip'), 220); }
-      sideRef.current = down ? 'down' : 'up';
-      // the drop hangs 34px above the tip (css/theme.css .rr-pin-drop): below the point the arrow touches the tip, above it the top of the drop
-      const top = clamp(down ? py + 12 : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
-      let top2 = top;
-      // iPad keyboard: the layout does not shrink on this width, only the visual viewport does; lift the box so it stays above the keys
-      const vv = window.visualViewport;
-      if (vv && RR.isTouch) {
-        const room = vv.offsetTop + vv.height - 8 - wr.top;   // lowest point the box may reach, in the wrapper's coordinates
-        if (top2 + bh > room) top2 = Math.max(vv.offsetTop - wr.top + 8, room - bh);
-      }
-      const left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
-      el.style.left = left + 'px'; el.style.top = top2 + 'px';
-      el.style.setProperty('--arrow-x', clamp(px - left, 20, bw - 20) + 'px');
-      el.dataset.side = top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
-      el.style.visibility = '';
-    };
-    useLayoutEffect(place);
-    useEffect(() => {
-      const wrap = wrapRef.current;
-      if (!wrap) return undefined;
-      const ro = new ResizeObserver(place);
-      ro.observe(wrap);
-      window.addEventListener('resize', place);
-      const vv = window.visualViewport;
-      if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
-      return () => {
-        ro.disconnect(); window.removeEventListener('resize', place);
-        if (vv) { vv.removeEventListener('resize', place); vv.removeEventListener('scroll', place); }
-      };
-    }, []);
-    RR.useAutosize(taRef, text, 96);
-    // a point was just placed (or "Señalar en el video" was pressed with this box open): the cursor goes to the text box
-    useEffect(() => { if (box.focusTick) RR.takeKeyboard(taRef.current); }, [box.focusTick]);
-    useEffect(() => {
-      if (!box.flash) return undefined;
-      setFlashing(true);
-      const tm = setTimeout(() => setFlashing(false), 900);
-      return () => clearTimeout(tm);
-    }, [box.flash]);
-    const W = RR.REEL_PIN_WORDS;
-    const title = W.boxTitle(pin.n, RR.formatTime(Math.floor(pin.t || 0)));
-    return html`<div ref=${elRef} role="dialog" aria-label=${RR.DESIGN_WORDS.pinLabel(pin.n)} class=${cx('rr-ctx', flashing && 'is-flash')} style=${{ visibility: 'hidden' }}>
-      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${title}</span>
-        <button type="button" aria-label=${W.boxClose} title=${W.boxClose} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" class="text-[13px]" /></button></div>
-      ${tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${tags.map((tg) => html`<${RR.TagBadge} key=${tg.cat + tg.kind + (tg.assetId || '')} tag=${tg} size="sm" staged=${true} onRemove=${() => box.onRemoveTag(tg)} />`)}</div>`}
-      <textarea ref=${taRef} rows="1" value=${text} placeholder=${W.boxPlaceholder} aria-label=${'Comentario del ' + RR.DESIGN_WORDS.pinLabel(pin.n)}
-        onChange=${(e) => box.onText(e.target.value)}
-        onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (box.canSend) box.onSend(); } }}
-        class="rr-ctx-input"></textarea>
-      <div class="rr-ctx-actions">
-        <button type="button" onClick=${box.onDiscard} class="rr-ctx-del">${W.boxDelete}</button>
-        <button type="button" disabled=${!box.canSend} onClick=${box.onSend} class="rr-ctx-send rr-btn-fill">${RR.SAVE_LABEL}</button>
-      </div>
-    </div>`;
   }
 
   /* pinMode (desktop only, null otherwise) = pins on this reel, from RR.MainScreen:
@@ -931,7 +847,7 @@
              still shows its whole drop); pins whose tip leaves the frame are hidden (clipRef) */''}
         <div class="rr-reel-col"><div ref=${wrapRef} class="relative">${picture}${pinMode && html`<${RR.PinLayer} pins=${layerPins} focusN=${pinMode.focusN} selN=${pinMode.selN} hoverN=${pinMode.hoverN}
           getMedia=${shownMedia} getNatural=${videoSize} clipRef=${boxRef} onPinClick=${clickPin} api=${pinApi} />`}
-          ${aims && pinMode.box && html`<${PointBox} box=${pinMode.box} pin=${pinMode.box.draft.pin} wrapRef=${wrapRef}
+          ${aims && pinMode.box && html`<${RR.PointBox} box=${pinMode.box} pin=${pinMode.box.draft.pin} wrapRef=${wrapRef}
             getPoint=${() => { const m = mapNow(); return m ? m.fromMedia(pinMode.box.draft.pin) : null; }} />`}</div>${controls}</div>
       </div>
     </div>`;
@@ -1393,6 +1309,9 @@
       onOpen: () => setBoxTick((k) => k + 1),
       box: boxDraft ? {
         draft: boxDraft, focusTick: boxTick, flash: boxFlash, canSend: RR.reelDraftCanSend(boxDraft),
+        title: RR.REEL_PIN_WORDS.boxTitle(boxDraft.pin.n, RR.formatTime(Math.floor(boxDraft.pin.t || 0))), placeholder: RR.REEL_PIN_WORDS.boxPlaceholder,
+        closeLabel: RR.REEL_PIN_WORDS.boxClose, deleteLabel: RR.REEL_PIN_WORDS.boxDelete,
+        ariaLabel: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), textLabel: 'Comentario del ' + RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n),
         onText: (v) => RR.patchReelDraft(video.key, { text: v }),
         onRemoveTag: (tag) => RR.patchReelDraft(video.key, (d) => ({ tags: (d.tags || []).filter((p) => p !== tag) })),
         onSend: () => { const api = RR.panelApi[video.key]; if (api) api.sendCtx(); },

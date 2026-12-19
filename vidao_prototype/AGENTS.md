@@ -38,8 +38,13 @@ on screen, so measure the **canvas** but with the **video's** size: `RR.mediaMap
 also stores `t`, `frame` and `snapshot` (`RR.makePin`, `RR.videoSnapshot`, `RR.seekAndSnap`). Don't touch the canvas workaround itself.
 The reel point not sent yet lives in `RR.reelPinDrafts` (`js/pins.js`), shared by the desktop player (`RR.MainScreen`) and the phone
 "Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.patchReelDraft` / `RR.placeReelDraft` so both layouts follow.
-On desktop (v3.145) the draft is also the open box next to the point (`{ tok, pin, text, tags }`, drawn by `PointBox` in `js/screens/main.js`, sent through
+On desktop (v3.145) the draft is also the open box next to the point (`{ tok, pin, text, tags }`, drawn by `RR.PointBox` in `js/pins.js`, sent through
 `RR.panelApi`); a click on the video only lets go of the selection (it no longer plays / pauses) and only the "Señalar en el video" mode places a point (`DECISIONS.md` §8).
+
+Designs on desktop (v3.156) use the same pieces: the design point not sent yet lives in `RR.designPinDrafts` (`{ tok, pin, text }`, `js/pins.js`; change it only through
+`RR.setDesignPinDraft` / `RR.patchDesignDraft` / `RR.placeDesignDraft`), read by `RR.DesignReview` (desktop box) and the phone's `DesignChanges` (chip). `RR.PointBox` follows
+a zoomed image by watching the stage's style changes (ignoring its own and the pins' writes: otherwise the two layers wake each other up forever). Turning an iPad rebuilds
+`RR.DesignScreen`: `RR.designTurn` and `RR.designReviewId` carry the person back to the same design (`DECISIONS.md` §8, "Designs on desktop").
 
 ## Other things that break easily
 

@@ -19,6 +19,8 @@
    - RR.Pin / RR.PinChip / RR.PinBadge   the visuals (drop on the picture, "Punto N" chip in the text box, number on a card)
    - RR.usePinFocus()       which pin is highlighted (hover / click on a card or a pin)
    - RR.reelPinDrafts …     the reel point not sent yet, shared by the desktop player and the phone "Pedir cambios"
+   - RR.designPinDrafts …   the same for a design (desktop box next to the point + phone chip)
+   - RR.PointBox / RR.AimButton   the box next to a point and the "Señalar en…" button (desktop, reels and designs)
    - RR.exportPins()        console helper: the JSON the admin app would receive
    The pin number rule (stable, never reused) lives in js/store.js (RR.nextPinN), next to the reducer that applies it.
    ===================================================================== */
@@ -492,6 +494,154 @@
           ${dropOf(p, label)}
         </span>`;
       })}
+    </div>`;
+  };
+
+  /* ---------- The design point not sent yet (one per design) ----------
+     Same idea as RR.reelPinDrafts: shared by the desktop stage (RR.DesignReview) and the phone "Pedir cambios" (RR.DesignChanges), so it
+     survives closing "Pedir cambios" and turning an iPad between layouts. Key = design id; value = { tok, pin, text }. On desktop the draft IS
+     the open box next to the point (text = what is typed in it; the phone ignores that text and shows the point as its chip). UI state only:
+     never saved in progress, and placing it changes nothing in the store (DECISIONS.md §1, §8). */
+  RR.designPinDrafts = {};
+  RR.setDesignPinDraft = (id, fn) => {
+    const old = RR.designPinDrafts[id] || null;
+    const val = typeof fn === 'function' ? fn(old) : fn;
+    if (val === old) return;
+    const next = { ...RR.designPinDrafts };
+    if (val) next[id] = val; else delete next[id];
+    RR.designPinDrafts = next;
+    window.dispatchEvent(new Event('rr-design-pins'));
+  };
+  RR.patchDesignDraft = (id, patch) => RR.setDesignPinDraft(id, (old) => (old ? { ...old, ...patch } : old));
+  RR.useDesignPinDrafts = () => {
+    const [, bump] = useState(0);
+    useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-design-pins', h); return () => window.removeEventListener('rr-design-pins', h); }, []);
+    return RR.designPinDrafts;
+  };
+  /* Places (or moves: same number, same createdAt, same text) the design's point not sent yet. at = { x, y, w, h }: file coordinates and the file's size. */
+  RR.placeDesignDraft = (design, at) => {
+    RR.setDesignPinDraft(design.id, (old) => ({ ...(old || {}), tok: Date.now() + Math.random(), pin: RR.makePin({
+      n: old ? old.pin.n : RR.nextPinN(design), x: at.x, y: at.y, createdAt: old && old.pin.createdAt,
+      media: { id: design.id, src: design.img, w: at.w, h: at.h } }) }));
+  };
+
+  /* Something unsent that the person would lose by leaving (another design, tab or section): the screen that holds it registers itself in
+     RR.pendingDraft (Reels: js/screens/changes.js, Diseño: RR.DesignReview) and this asks first. True = the question was shown, `proceed` runs later. */
+  RR.askLeave = (proceed) => { const g = RR.pendingDraft; return !!(g && g.active && g.askLeave && g.askLeave(proceed)); };
+
+  /* "Señalar en el video / en el diseño" button under the general box (desktop). words = { aimButton, aimIcon, aimExit }.
+     Space still plays / pauses on the reels when it has the focus (data-space-plays); Enter presses it. */
+  RR.AimButton = function AimButton({ aim, words }) {
+    return html`<button type="button" ref=${aim.btnRef} data-space-plays aria-pressed=${aim.on} aria-label=${aim.on ? words.aimExit : null}
+      onClick=${aim.on ? aim.stop : aim.start} class=${cx('rr-aim-btn mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-medium', aim.on && 'is-on')}>
+      <${Icon} name=${words.aimIcon} class="text-[13px]" />${words.aimButton}${aim.on && html`<${Icon} name="xmark" class="ml-auto text-[13px]" />`}
+    </button>`;
+  };
+
+  /* The box next to a point (desktop; reels and designs): "Punto N" (+ " · 0:04" on a reel) + ✕, optional library tags, a text box (the cursor goes
+     there by itself), "Eliminar" and "Enviar cambio". Text and tags live in the draft (RR.reelPinDrafts / RR.designPinDrafts), the sending rules
+     with whoever owns the box. It opens below the point when the point is in the top half of the picture and above it otherwise, with an arrow to
+     the point, and is kept inside the wrapper (sideways too: only the arrow keeps pointing). getPoint() = the tip on screen, or null while it is
+     out of view (zoomed designs): the box hides then.
+     box = { draft: { text, tags? }, title, placeholder, closeLabel, deleteLabel, ariaLabel, focusTick, flash, canSend, onText, onRemoveTag?, onSend, onDiscard }. */
+  RR.PointBox = function PointBox({ box, pin, getPoint, wrapRef }) {
+    const elRef = useRef(null);
+    const taRef = useRef(null);
+    const sideRef = useRef(null);   // 'down' | 'up': the side the box is on
+    const flipTm = useRef(0);
+    const liveRef = useRef(null);
+    const d = box.draft;
+    const text = d.text || '';
+    const tags = d.tags || [];
+    const [flashing, setFlashing] = useState(false);
+    const place = () => {
+      const el = elRef.current, wrap = wrapRef.current;
+      if (!el || !wrap) return;
+      const pt = getPoint();
+      if (!pt) { el.style.visibility = 'hidden'; return; }
+      const wr = wrap.getBoundingClientRect();
+      const W = wrap.clientWidth, H = wrap.clientHeight;
+      const px = pt.x - wr.left, py = pt.y - wr.top;
+      const bw = Math.min(296, W - 16);
+      el.style.width = bw + 'px';
+      const bh = el.offsetHeight;
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      /* Which side: the half rule picks it when the box opens; after that it stays on its side for as long as it fits, so dragging the point
+         across the middle does not make it jump. It changes only when it no longer fits (then it glides over, .is-flip). */
+      const fitsDown = py + 12 + bh <= H - 8, fitsUp = py - 34 - 12 - bh >= 8;
+      let down = sideRef.current == null ? pin.y < 0.5 : sideRef.current === 'down';
+      if (down && !fitsDown && fitsUp) down = false;
+      else if (!down && !fitsUp && fitsDown) down = true;
+      else if (!fitsDown && !fitsUp) down = H - py > py;   // neither fits: the roomier side
+      if (sideRef.current != null && (sideRef.current === 'down') !== down) { el.classList.add('is-flip'); clearTimeout(flipTm.current); flipTm.current = setTimeout(() => el.classList.remove('is-flip'), 220); }
+      sideRef.current = down ? 'down' : 'up';
+      // the drop hangs 34px above the tip (css/theme.css .rr-pin-drop): below the point the arrow touches the tip, above it the top of the drop
+      const top = clamp(down ? py + 12 : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
+      let top2 = top;
+      // iPad keyboard: the layout does not shrink on this width, only the visual viewport does; lift the box so it stays above the keys
+      const vv = window.visualViewport;
+      if (vv && RR.isTouch) {
+        const room = vv.offsetTop + vv.height - 8 - wr.top;   // lowest point the box may reach, in the wrapper's coordinates
+        if (top2 + bh > room) top2 = Math.max(vv.offsetTop - wr.top + 8, room - bh);
+      }
+      const left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
+      el.style.left = left + 'px'; el.style.top = top2 + 'px';
+      el.style.setProperty('--arrow-x', clamp(px - left, 20, bw - 20) + 'px');
+      el.dataset.side = top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
+      el.style.visibility = '';
+    };
+    liveRef.current = place;
+    useLayoutEffect(place);
+    useEffect(() => {
+      const wrap = wrapRef.current;
+      if (!wrap) return undefined;
+      const now = () => liveRef.current && liveRef.current();
+      const ro = new ResizeObserver(now);
+      ro.observe(wrap);
+      /* the picture under the point can move without this box re-rendering (a design zoomed or dragged writes its transform; a slide runs a
+         transition): follow it every frame for a moment. Writes by the box itself and by the pins are ignored, or they would wake it up forever. */
+      let raf = 0, until = 0, tail = 0;
+      const loop = () => { now(); raf = performance.now() < until ? requestAnimationFrame(loop) : 0; };
+      const burst = (ms) => {
+        until = Math.max(until, performance.now() + ms);
+        if (!raf) raf = requestAnimationFrame(loop);
+        clearTimeout(tail); tail = setTimeout(now, until - performance.now() + 20);
+      };
+      const mo = new MutationObserver((records) => {
+        const own = (n) => (elRef.current && elRef.current.contains(n)) || (n.closest && n.closest('.rr-pin-layer'));
+        if (records.some((r) => !own(r.target))) burst(260);
+      });
+      mo.observe(wrap, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
+      window.addEventListener('resize', now);
+      const vv = window.visualViewport;
+      if (vv) { vv.addEventListener('resize', now); vv.addEventListener('scroll', now); }
+      return () => {
+        ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); clearTimeout(tail);
+        window.removeEventListener('resize', now);
+        if (vv) { vv.removeEventListener('resize', now); vv.removeEventListener('scroll', now); }
+      };
+    }, []);
+    RR.useAutosize(taRef, text, 96);
+    // a point was just placed (or "Señalar" was pressed with this box open): the cursor goes to the text box
+    useEffect(() => { if (box.focusTick) RR.takeKeyboard(taRef.current); }, [box.focusTick]);
+    useEffect(() => {
+      if (!box.flash) return undefined;
+      setFlashing(true);
+      const tm = setTimeout(() => setFlashing(false), 900);
+      return () => clearTimeout(tm);
+    }, [box.flash]);
+    return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class=${cx('rr-ctx', flashing && 'is-flash')} style=${{ visibility: 'hidden' }}>
+      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${box.title}</span>
+        <button type="button" aria-label=${box.closeLabel} title=${box.closeLabel} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" class="text-[13px]" /></button></div>
+      ${tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${tags.map((tg) => html`<${RR.TagBadge} key=${tg.cat + tg.kind + (tg.assetId || '')} tag=${tg} size="sm" staged=${true} onRemove=${() => box.onRemoveTag(tg)} />`)}</div>`}
+      <textarea ref=${taRef} rows="1" value=${text} placeholder=${box.placeholder} aria-label=${box.textLabel}
+        onChange=${(e) => box.onText(e.target.value)}
+        onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (box.canSend) box.onSend(); } }}
+        class="rr-ctx-input"></textarea>
+      <div class="rr-ctx-actions">
+        <button type="button" onClick=${box.onDiscard} class="rr-ctx-del">${box.deleteLabel}</button>
+        <button type="button" disabled=${!box.canSend} onClick=${box.onSend} class="rr-ctx-send rr-btn-fill">${RR.SAVE_LABEL}</button>
+      </div>
     </div>`;
   };
 

@@ -1281,10 +1281,7 @@
                 </div>`}
                 <div ref=${composerRef}>${composerBox}</div>
                 ${/* desktop: "Señalar en el video" mode (RR.MainScreen owns it). Space still plays / pauses when this button has the focus (data-space-plays); Enter presses it */''}
-                ${aim && html`<button type="button" ref=${aim.btnRef} data-space-plays aria-pressed=${aim.on} aria-label=${aim.on ? RR.REEL_PIN_WORDS.aimExit : null}
-                  onClick=${aim.on ? aim.stop : aim.start} class=${cx('rr-aim-btn mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-medium', aim.on && 'is-on')}>
-                  <${Icon} name=${RR.REEL_PIN_WORDS.aimIcon} class="text-[13px]" />${RR.REEL_PIN_WORDS.aimButton}${aim.on && html`<${Icon} name="xmark" class="ml-auto text-[13px]" />`}
-                </button>`}
+                ${aim && html`<${RR.AimButton} aim=${aim} words=${RR.REEL_PIN_WORDS} />`}
               </div>`}
             </div>
             ${/* the libraries area only takes the height it needs, so "Tus cambios" sits right below the accordion; when the accordion is tall it shrinks and scrolls */''}

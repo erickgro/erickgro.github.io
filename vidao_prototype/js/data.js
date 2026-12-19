@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v3.155';
+RR.VERSION = 'v3.156';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -351,12 +351,21 @@ RR.DESIGN_WORDS = {
   allDone: 'Revisaste todos los diseños',
   allDoneBody: 'El equipo ya tiene tus respuestas. Te avisaremos cuando haya diseños nuevos.',
   /* pins (points marked on the design) */
-  pinHint: 'Haz clic en el diseño para marcar un punto',
   pinHintTouch: 'Toca el diseño para marcar un punto',
   pinMark: 'Marcar punto',
   pinLabel: (n) => `Punto ${n}`,
   pinRemove: 'Quitar punto',
   pinPlaceholder: 'Escribe qué quieres cambiar en este punto',
+  /* desktop: the "Señalar en el diseño" mode (button + banner) and the box next to the point. In step 4 ("Seleccionar elemento") change the words and
+     the icon here, and what the click does in `pick` (RR.DesignReview, js/screens/design.js), as for RR.REEL_PIN_WORDS. */
+  aimButton: 'Señalar en el diseño',
+  aimIcon: 'location-dot',
+  aimExit: 'Salir de Señalar en el diseño',
+  aimBanner: 'Haz clic sobre lo que quieres cambiar · Esc para salir',
+  aimBannerTouch: 'Toca sobre lo que quieres cambiar',
+  boxPlaceholder: '¿Qué quieres cambiar aquí?',
+  boxClose: 'Cerrar y descartar el punto',
+  boxDelete: 'Eliminar',
 };
 /* pins on a reel; the chip and the card number reuse RR.DESIGN_WORDS.pinLabel / pinRemove, the phone button RR.DESIGN_WORDS.pinMark.
    Desktop: the "Señalar en el video" mode (button + banner) and the box next to the point. In step 4 the button becomes
