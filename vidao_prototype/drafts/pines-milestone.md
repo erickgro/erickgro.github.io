@@ -39,8 +39,8 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
 | 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`), 3d-3 Diseño (v3.156, `8432752`) y 3d-4 cierre (v3.157, `db0c1b3`) **hechos y verificados**. Escritorio cerrado |
-| 3e | **Pines en el teléfono** (sin hoja inferior, por decisión del usuario): mover con el dedo y lupa, "Mostrar puntos", selección, marcas en la barra, etiqueta "Punto N · 0:04" | Partes 1 Diseño y 2 Reels (v3.158–v3.162, `e6c436c`) **hechas y verificadas**. **Siguiente: 3e-3** (pulido: gota invertida arriba, texto de ayuda en una línea, franja de "Marcar punto" arriba con ✕, barra propia en el teléfono; v3.163): prompt en `drafts/pines-prompt-paso-3e3.md`. Después, Paso 4 |
-| 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
+| 3e | **Pines en el teléfono** (sin hoja inferior, por decisión del usuario): mover con el dedo y lupa, "Mostrar puntos", selección, marcas en la barra, etiqueta "Punto N · 0:04"; 3e-3 pulido (barra propia, gota invertida, franja arriba con ✕) | **Hecho y verificado**: partes 1–2 (v3.158–v3.162, `e6c436c`) y 3e-3 (v3.163–v3.164, `66866bd`). **Etapa 3 cerrada** |
+| 4 | Elementos detectados + etiquetas (4a generar etiquetas, 4b interfaz). Empieza la **v4.0** | **Siguiente.** Falta que el usuario elija cómo se generan las etiquetas (ver "Decisiones tras el Paso 3e-3") |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
@@ -73,6 +73,23 @@ Observaciones:
 - A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Paso 3e-3 (2026-12-19) · aprobado
+- v3.163 + corrección v3.164 (globo del segundo más chico y en vivo, margen del tiempo total, controles pegados al video en "Marcar punto" en el iPad). Commit `66866bd` (un solo mensaje para las dos).
+- El usuario hizo las pruebas 1–20: sin problemas. Revisión del orquestador: `git diff --stat`, `node --check` sin errores, textos de ayuda y nota de `.rr-scrub-hit` en `AGENTS.md`.
+- Nota abierta (opcional, fuera del milestone): la barra del escritorio (`js/screens/main.js`) podría usar la misma espera a `seeked` para ir más fluida.
+- Sin comprobar en un Samsung real (modo canvas): queda para cuando el usuario tenga uno a mano.
+- `main` va 13 commits por delante de `origin`: el sitio publicado aún no tiene los pines. Publicar (push) lo decide el usuario.
+
+## Decisiones tras el Paso 3e-3 (usuario, 2026-12-19)
+- **Pruebas siempre en tabla** numerada: columnas #, Prioridad, Qué hacer, Qué debe pasar (sin columna ✅/❌; el usuario contesta con los números que fallen). Vale para todos los pasos.
+- El Paso 4 empieza la **v4.0** (después, +0.1 por iteración). El implementador del 4 ajusta la regla de versiones de `AGENTS.md`.
+- **Red de seguridad: copia fija de la v3.164** en otra dirección del sitio (p. ej. `/vidao_prototype_v3/`), con su propio acceso. La versión con detección es la principal
+  (`/vidao_prototype/`, la que se abre por defecto). Si el usuario descarta la de pines, se borra esa carpeta (~15 MB) y nada más.
+  Ojo al hacerla: las dos copias comparten el mismo origen (`erickgro.github.io`) y por tanto el `localStorage`; la copia v3 debe usar otra clave (no `rr-prototype-v1`) para que no se pisen.
+  Lo ideal es generarla desde el commit `66866bd` (`git archive` o `git worktree`), no copiando a mano.
+- Pendiente: el usuario pidió entender, en lenguaje sencillo, cómo se generan las etiquetas antes de elegir (el cliente prueba desde github.io y los videos reales serán de cualquier tema).
+  Opciones explicadas: (1) precalcular en la Mac con modelos abiertos que reconocen cualquier cosa, (2) en el navegador del cliente (Paso 6), (3) servicio de pago en la nube, (4) a mano.
 
 ## Paso 3e, partes 1 y 2 (2026-12-19) · aprobado
 - v3.158–v3.162, commit `e6c436c` (un solo commit para las dos partes y sus correcciones). Reporte en `drafts/pines-reporte-paso-3e.md`; pruebas en `pines-pruebas-paso-3e.md` (Diseño) y `-reels.md`.
@@ -275,7 +292,7 @@ Reparto: 3a (Diseño) usa 1, 2, 6, 8 y las dos decisiones añadidas. 3b (Reels) 
 - Reportes de ≤ 60 líneas con secciones fijas: Qué se hizo · Archivos · Decisiones/desviaciones · Verificación · No comprobado · Preguntas.
 - **Pruebas manuales (desde el paso 3c)**: para gastar menos, el implementador hace solo una comprobación automática mínima
   (lo que el usuario no puede hacer a mano: medidas, teclado simulado, `PC.check()`, consola) y deja una lista de pruebas en
-  lenguaje sencillo en `drafts/pines-pruebas-paso-N.md` (prueba, qué hacer, qué debe pasar, prioridad). El usuario las hace y
+  lenguaje sencillo en `drafts/pines-pruebas-paso-N.md`, **en tabla** numerada (#, Prioridad, Qué hacer, Qué debe pasar; sin columna ✅/❌). El usuario las hace y
   anota ✅ / ❌ en ese archivo; el orquestador lee esas marcas al verificar y solo repite en el navegador lo marcado ❌ o dudoso.
 - **El orquestador tampoco prueba en el navegador** (regla del usuario, 2026-12-18): verifica con `git diff --stat`, lectura
   dirigida de los cambios clave y las marcas del usuario. Solo usa el navegador si algo es crítico y el usuario no puede
