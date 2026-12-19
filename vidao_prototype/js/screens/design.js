@@ -922,11 +922,17 @@
     </aside>`;
 
     return html`<div class=${cx('rr-dmodal absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up', marking && 'is-marking')}>
+      ${marking && html`<div class="rr-dc-markbar relative z-[7] flex shrink-0 items-center gap-3 bg-surface py-1 pl-4 pr-1">
+        <${Icon} name="location-dot" class="rr-tag-accent" />
+        <p class="min-w-0 flex-1 text-[15px]">${RR.DESIGN_WORDS.pinHintTouch}</p>
+        <button type="button" onClick=${() => setMarking(false)} aria-label="Cancelar" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-foreground/10">
+          <${Icon} name="xmark" class="text-[18px]" /></button>
+      </div>`}
       <div ref=${imgBoxRef} class="relative flex min-h-0 flex-1 flex-col bg-player" style=${{ minHeight: 180 }}>
-        <button type="button" onClick=${marking ? () => setMarking(false) : tryClose} aria-label=${marking ? 'Cancelar' : 'Cerrar'}
+        ${!marking && html`<button type="button" onClick=${tryClose} aria-label="Cerrar"
           class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full text-white hover:bg-white/10">
           <${Icon} name="xmark" class="text-[18px]" />
-        </button>
+        </button>`}
         ${/* Tapping the design closes the keyboard, so the image gets its full size back; in "Marcar punto" it places the point */''}
         <div class="rr-dc-stage flex min-h-0 flex-1 items-center justify-center px-14 py-3" onClick=${marking ? markAt : () => { if (pf.selN != null) { pf.deselect(); return; } if (inputRef.current) inputRef.current.blur(); }}>
           <img ref=${imgRef} src=${RR.src(d.img)} alt=${d.name} draggable="false" class="max-h-full max-w-full rounded-lg object-contain" />
@@ -953,11 +959,6 @@
           setLeaveAsk(false); onClose();
         }}
         onDiscard=${() => { RR.setDesignPinDraft(d.id, null); RR.setDesignGeneral(d.id, ''); setLeaveAsk(false); onClose(); }} />`}
-      ${marking && html`<div class="rr-dc-markbar relative z-[5] flex shrink-0 items-center gap-3 rounded-t-2xl bg-surface px-4 py-3">
-        <${Icon} name="location-dot" class="rr-tag-accent" />
-        <p class="min-w-0 flex-1 text-[15px]">${RR.DESIGN_WORDS.pinHintTouch}</p>
-        <${Button} variant="secondary" onClick=${() => setMarking(false)}>Cancelar<//>
-      </div>`}
       <div ref=${composerRef} class="rr-dc-composer relative z-[5] shrink-0 rounded-t-2xl bg-surface px-4 pb-3 pt-3">
         <div class="rounded-2xl border border-border bg-background focus-within:border-foreground/50">
           ${ownPin && html`<div class="flex gap-1.5 px-3 pt-3"><${RR.PinChip} key=${ownPin.n} n=${ownPin.n} onRemove=${clearPin} /></div>`}

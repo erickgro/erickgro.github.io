@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v3.162';
+RR.VERSION = 'v3.164';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -355,7 +355,7 @@ RR.DESIGN_WORDS = {
   pinMark: 'Marcar punto',
   pinLabel: (n) => `Punto ${n}`,
   pinRemove: 'Quitar punto',
-  pinPlaceholder: 'Escribe qué quieres cambiar en este punto',
+  pinPlaceholder: '¿Qué quieres cambiar en este punto?',
   /* desktop: the "Señalar en el diseño" mode (button + banner) and the box next to the point. In step 4 ("Seleccionar elemento") change the words and
      the icon here, and what the click does in `pick` (RR.DesignReview, js/screens/design.js), as for RR.REEL_PIN_WORDS. */
   aimButton: 'Señalar en el diseño',
@@ -372,7 +372,7 @@ RR.DESIGN_WORDS = {
    "Seleccionar elemento": change the words and the icon here, and what the click does in `pick` (Player, js/screens/main.js). */
 RR.REEL_PIN_WORDS = {
   hintTouch: 'Toca el video para marcar un punto',   // phone "Marcar punto" mode
-  placeholder: 'Escribe qué quieres cambiar en este punto del video',
+  placeholder: '¿Qué quieres cambiar en este punto?',
   timeLocked: 'El punto ya marca este momento del video',
   aimButton: 'Señalar en el video',
   aimIcon: 'location-dot',

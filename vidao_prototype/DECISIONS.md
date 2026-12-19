@@ -370,3 +370,14 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
   Known limit: in a side placement, dragging the finger all the way to that screen edge can bring the finger under the loupe.
 - **Seconds bubble** has a pointer toward the thumb, and also shows on Android: the browser cancels the pointer while a range drag takes over, so only touch / pointer end (350 ms later) or an idle second hides it, and each value change shows it.
 - **A hidden pin shows when its card is tapped** (Reels and Diseño, even when it was already the selected one); hiding the pins also lets go of the selection.
+
+#### Phones, closing step (v3.163)
+- **Upside-down drop near the top edge** (`RR.PinLayer`, all layouts): when the tip is closer to the top of what is visible than the drop's head (38 px), the drop turns over (`data-inv="1"`, head below the tip, number still upright) so a finger can grab it and drag it inward. Back to normal only with 8 px to spare (no flicker at the limit). The stored point is still the tip. The desktop `RR.PointBox` clears the turned head.
+- **"Marcar punto" strip above the picture** (Reels and Diseño, phones): same text, with a ✕ (44 px, `aria-label="Cancelar"`) instead of "Cancelar". Nothing sits over the video / design, so any spot can be aimed at.
+- **One-line help text** for a box with a point: "¿Qué quieres cambiar en este punto?" (Reels and Diseño); it must fit on one line at 360 px so the box does not change height when typing starts.
+- **The phone's reel timeline is our own touch layer** (`.rr-scrub-hit`, 44 px tall, `touch-action: none`, pointer capture) over the native `<input type="range">`, which keeps no pointer events and stays as the slider for screen readers and keyboards. Safari only drags the native control when the finger starts on the thumb, and takes any other press for a long press (system loupe). A touch anywhere moves the thumb there; while dragging, a new frame is asked only after `seeked` (last wanted value); on release the video goes to the exact second. The desktop timeline (`js/screens/main.js`) is unchanged.
+
+#### Phones, corrections (v3.164)
+- **Seconds bubble**: smaller (12 px, 24 px tall, 8 px side padding, as the time labels) and written straight into the page on every touch move (`paintBubble`), so a slow re-render of the screen cannot leave a stale number.
+- **Controls row** keeps a 16 px margin on the right (`.rr-ctl-row`; `pr-4` / `pl-1` are not in the pre-built Tailwind file).
+- **"Marcar punto" on wide screens (iPad)**: the video box takes the video's own aspect ratio and the video + controls are centred together, so the controls sit right under the picture instead of at the bottom edge.

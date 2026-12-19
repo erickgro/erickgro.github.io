@@ -39,7 +39,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3b | Crear pines en **Reels** en móvil e iPad | **Hecho y verificado** (v3.143) |
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
 | 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`), 3d-3 Diseño (v3.156, `8432752`) y 3d-4 cierre (v3.157, `db0c1b3`) **hechos y verificados**. Escritorio cerrado |
-| 3e | **Pines en el teléfono**: caja del punto como hoja inferior, mover pines, marcas en la línea de tiempo, "Mostrar puntos", selección (v3.158) | **Siguiente**: prompt en `drafts/pines-prompt-paso-3e.md`. El implementador propone el plan y espera aprobación antes de programar |
+| 3e | **Pines en el teléfono** (sin hoja inferior, por decisión del usuario): mover con el dedo y lupa, "Mostrar puntos", selección, marcas en la barra, etiqueta "Punto N · 0:04" | Partes 1 Diseño y 2 Reels (v3.158–v3.162, `e6c436c`) **hechas y verificadas**. **Siguiente: 3e-3** (pulido: gota invertida arriba, texto de ayuda en una línea, franja de "Marcar punto" arriba con ✕, barra propia en el teléfono; v3.163): prompt en `drafts/pines-prompt-paso-3e3.md`. Después, Paso 4 |
 | 4 | Elementos detectados + etiquetas (4a script offline, 4b interfaz) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -73,6 +73,21 @@ Observaciones:
 - A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Paso 3e, partes 1 y 2 (2026-12-19) · aprobado
+- v3.158–v3.162, commit `e6c436c` (un solo commit para las dos partes y sus correcciones). Reporte en `drafts/pines-reporte-paso-3e.md`; pruebas en `pines-pruebas-paso-3e.md` (Diseño) y `-reels.md`.
+- El usuario probó en Android e iPad reales: casi todo bien. Revisión del orquestador: `git diff --stat` y `node --check` de los JS sin errores.
+- Desviación aceptada por el usuario: **sin hoja inferior**; el texto del punto se escribe en la caja de siempre con la etiqueta "Punto N".
+- Pendientes que van al 3e-3: (a) un pin con la punta cerca del borde de arriba queda con la cabeza fuera de la vista y no se puede arrastrar; (b) el texto de ayuda de la caja con punto ocupa dos
+  líneas y la caja salta al escribir; (c) la ✕ de "Marcar punto" está encima del video; (d) barra del reel: en iPad a veces no arrastra o sale la lupa del sistema (causa probable: el control
+  nativo de Safari solo arrastra desde la bolita), en Android la imagen va a saltos (se piden cuadros antes de que llegue el anterior) y el pico del globo no tiene borde.
+
+## Decisiones tras el Paso 3e (usuario, 2026-12-19)
+- Los cuatro pendientes van en una parte corta, **3e-3**, que cierra el teléfono antes del Paso 4 (el Paso 4 es otro tema).
+- Pin cerca del borde de arriba: **la gota se invierte** (cabeza bajo la punta); el punto guardado sigue siendo la punta.
+- Texto de ayuda con punto: **"¿Qué quieres cambiar en este punto?"** (Reels y Diseño), en una línea y sin cambiar el alto de la caja.
+- "Marcar punto": la franja "Toca el video / el diseño para marcar un punto" pasa **arriba** del video o del diseño, y su "Cancelar" se vuelve una **✕**; se quita la ✕ que estaba sobre el video.
+- Barra del teléfono: arrastre propio (desde cualquier punto, sin lupa del sistema) y un cuadro nuevo solo cuando llegó el anterior; pico del globo con borde.
 
 ## Paso 3d-4 (2026-12-18) · aprobado
 - v3.157, commit `db0c1b3`. El usuario hizo las pruebas manuales: todas bien. Revisión del orquestador (sin navegador): `git diff --stat`, `node --check` de los JS

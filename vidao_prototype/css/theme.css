@@ -1129,6 +1129,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   background: rgb(var(--foreground)); color: rgb(var(--background)); font: 600 13px/1 var(--font-sans);
   box-shadow: 0 0 0 2px rgb(var(--background)), 0 4px 10px rgb(0 0 0 / .45); transition: opacity .15s, box-shadow .15s, scale .15s, translate .15s; }
 .rr-pin-drop > span { transform: rotate(45deg); }
+/* upside down (js/pins.js, tip near the top edge): the sharp corner points up at the tip, the head hangs below it, the number stays upright */
+.rr-pin[data-inv="1"] .rr-pin-drop { top: 5.8px; transform: rotate(135deg); }
+.rr-pin[data-inv="1"] .rr-pin-drop > span { transform: rotate(-135deg); }
 .rr-pin-drop.is-click { pointer-events: auto; cursor: pointer; }
 /* hit area of 44px around the 28px drop; movable pins take the finger (no page scroll while dragging) */
 .rr-pin-layer.is-fade .rr-pin-drop { animation: rr-pin-fade 180ms ease-out; }
@@ -1155,9 +1158,16 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-tick.is-pin.is-off { opacity: .3; }
 .rr-tick.is-on { transform: scale(1.5); }
 .rr-tick.is-pin.is-new { background: rgb(var(--selected)); box-shadow: 0 0 0 2px rgb(var(--selected) / .45); }   /* the point being added: the same green as its pin */
-.rr-scrub-bubble { position: absolute; bottom: 100%; margin: 0 0 4px -22px; width: 44px; height: 28px; display: flex; align-items: center; justify-content: center; border-radius: 8px;
-  background: rgb(0 0 0 / .85); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); color: #fff; font: 600 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none; z-index: 12; }
-.rr-scrub-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: -5px; border: 5px solid transparent; border-top-color: rgb(0 0 0 / .85); border-bottom: 0; }
+.rr-scrub-bubble { position: absolute; bottom: 100%; margin: 0 0 6px; transform: translateX(-50%); min-width: 40px; height: 24px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 8px;
+  background: rgb(0 0 0 / .85); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); color: #fff; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 12; }
+.rr-scrub-bubble::before, .rr-scrub-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; border-style: solid; border-color: transparent; border-bottom-width: 0; }
+.rr-scrub-bubble::before { margin-left: -6px; border-width: 6px; border-top-color: rgb(255 255 255 / .25); border-bottom-width: 0; }   /* the tip has the bubble's light edge */
+.rr-scrub-bubble::after { margin-left: -5px; border-width: 5px; border-top-color: rgb(0 0 0 / .85); border-bottom-width: 0; }
+/* Our own touch layer over the phone's timeline (see the note in js/screens/changes.js): 44px tall even though the track looks thin; the native input under it has no pointer events */
+.scrubber.is-phone { pointer-events: none; }
+.rr-ctl-row { padding: 0 16px 0 4px; }   /* the phone player's controls: the total time keeps the screen's 16px margin */
+.rr-scrub-hit { position: absolute; left: 0; right: 0; top: 50%; height: 44px; margin-top: -22px; z-index: 2; touch-action: none; cursor: pointer;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .rr-rc-pins { position: absolute; right: 8px; bottom: 8px; z-index: 6; }
 .rr-rc-marking .rr-rc-pins { display: none; }
 .rr-rc-marking .rr-pin-drop { pointer-events: none !important; }
@@ -1241,7 +1251,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
    (it is already object-contain, no zoom) and nearly all the width (the side margin only keeps clear of the ✕, so it moves on top), and the tap that places the point never zooms the page or opens the magnifier /
    selection menu. */
 .rr-dmodal.is-marking .rr-dc-list, .rr-dmodal.is-marking .rr-dc-composer { display: none; }
-.rr-dmodal.is-marking .rr-dc-stage { padding: 60px 12px 12px; cursor: crosshair; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.rr-dmodal.is-marking .rr-dc-stage { padding: 12px; cursor: crosshair; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 /* Phone "Pedir cambios" of a reel. "Marcar punto" floats on the player's top-right corner (the ✕ is on the left). While marking,
    the chips, the list and the composer hide (.rr-cs-part only groups them: display: contents keeps the normal layout) and the video
    takes all the height and width, object-contain; the top padding keeps the frame clear of the ✕. The tap that places the point
@@ -1249,7 +1259,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-mark-btn { background: rgb(0 0 0 / 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .rr-cs-part { display: contents; }
 .is-marking .rr-cs-part { display: none; }
-.rr-cs-stage { padding: 60px 12px 8px; }
+.rr-cs-stage { padding: 8px 12px; }
 .rr-cs-aim { cursor: crosshair; touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 
 /* List drawer, 900px to 1199px (RR.LIST_DRAWER_MAX in js/ui.js; RR.SideCol in js/app.js). An iPad held sideways is ~1024-1180px:

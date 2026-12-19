@@ -51,6 +51,7 @@ Diseño's "Mostrar puntos" is `RR.designPrefs.showPins` (apart from the reels' `
 
 Phones (v3.158 designs, v3.161 reels): the phone's pins use `RR.PinLayer`'s `api` (drag with a loupe, tap selects, `phonePinApi` in `js/screens/design.js`; `DECISIONS.md` §8 "Phones, step 3e").
 A finger press on a pin must not take the focus (the keyboard would close): `RR.PinLayer` prevents the touch `pointerdown`'s default and `RR.keepKeyboard` does the same for the "Mostrar puntos" switch. On touch a pin moves only after a 250 ms hold. There is no bottom sheet: the point's text stays in the phone's composer. Reels' phone marks (`RR.ScrubTicks`) are indicators only: keep them `pointer-events: none` and inside the scrubber's height. The reel loupe reads the `<video>` (not the Samsung canvas copy). The loupe's place is picked once per gesture (never recompute it while dragging: it made it jump). Reels that are not 9:16 use `contain` and their own aspect ratio in `RR.ChangesScreen` (`oddShape`).
+The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over the native range (which has `pointer-events: none` but stays for screen readers / keyboards): Safari only drags the native control when the finger starts on its thumb and shows the system loupe otherwise. Keep it; seeks while dragging wait for `seeked` (`seekDrag` in `js/screens/changes.js`). A pin near the top edge is drawn upside down (`data-inv`, `RR.PinLayer`); never set it by hand.
 
 ## Other things that break easily
 

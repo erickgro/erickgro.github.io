@@ -562,6 +562,59 @@
       if (d && !panel && !(d.text || '').trim() && !(d.tags || []).length && !staged.length && !stagedScript) RR.setReelPinDraft(key, null);
     };
     const scrub = (s) => { dropEmptyPoint(); seek(s); setTsOn(true); };  // scrubbing turns the timestamp on
+    /* The phone's timeline is dragged by our own touch layer, not by the native <input type="range">: Safari only drags that control when the finger
+       starts exactly on its thumb, and it takes a press elsewhere for a long press on text (system loupe). The <input> stays under the layer
+       (no pointer events) as the slider for screen readers and keyboards. While dragging, a new frame is asked only when the previous one arrived
+       (`seeked`), always with the last wanted value; on release the video goes to the exact second. (`fastSeek` is not used: it lands on keyframes.) */
+    const scrubDrag = useRef(null);
+    const seekDrag = (d, s) => {
+      const v = vRef.current;
+      if (!v || scrubDrag.current !== d) return;
+      if (d.busy) { d.pending = s; return; }
+      d.busy = true; d.pending = null;
+      let over = false;
+      const done = () => {
+        if (over) return; over = true; clearTimeout(tm); v.removeEventListener('seeked', done); d.busy = false;
+        if (d.pending != null) seekDrag(d, d.pending);
+      };
+      const tm = setTimeout(done, 400);   // a seek to the same instant may never fire `seeked`
+      v.addEventListener('seeked', done);
+      v.currentTime = s;
+    };
+    const scrubFrom = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      return dur ? Math.min(dur, Math.max(0, ((e.clientX - r.left - 6.5) / Math.max(1, r.width - 13)) * dur)) : 0;
+    };
+    /* the seconds bubble is also written straight into the page on every move: re-rendering this whole screen per touch event can lag behind a finger */
+    const bubbleRef = useRef(null);
+    const paintBubble = (s) => {
+      const b = bubbleRef.current, w = scrubWrapRef.current;
+      if (!b || !w || !dur) return;
+      b.textContent = RR.formatTime(s);
+      b.style.left = (6.5 + Math.max(0, w.clientWidth - 13) * (s / dur)) + 'px';
+    };
+    const scrubDown = (e) => {
+      if (!dur || scrubDrag.current) return;
+      e.preventDefault();   // the press must not take the focus (an open keyboard stays open)
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* no capture: the move events still arrive over the layer */ }
+      const d = { id: e.pointerId, busy: false, pending: null, last: 0 };
+      scrubDrag.current = d;
+      dropEmptyPoint(); setTsOn(true); setScrubbing(true);
+      d.last = scrubFrom(e); setT(d.last); paintBubble(d.last); seekDrag(d, d.last);
+    };
+    const scrubMove = (e) => {
+      const d = scrubDrag.current;
+      if (!d || d.id !== e.pointerId) return;
+      d.last = scrubFrom(e); setT(d.last); paintBubble(d.last); seekDrag(d, d.last);
+    };
+    const scrubUp = (e) => {
+      const d = scrubDrag.current;
+      if (!d || d.id !== e.pointerId) return;
+      scrubDrag.current = null;
+      const v = vRef.current;
+      if (v) v.currentTime = d.last;
+      setT(d.last);
+    };
     // playing does not clear the red dot (see RR.needsDecision)
 
     const preview = (asset) => {
@@ -987,9 +1040,10 @@
 
     /* =================== Render pieces =================== */
     const pct = dur ? (t / dur) * 100 : 0;
-    const scrubber = html`<input type="range" class="scrubber" min="0" max=${dur || 0} step="0.05" value=${t}
+    const scrubber = html`<input type="range" class="scrubber is-phone" min="0" max=${dur || 0} step="0.05" value=${t}
       style=${{ '--pct': pct + '%' }} aria-label="Posición del reel" onChange=${(e) => { setScrubbing(true); scrub(parseFloat(e.target.value)); }}
-      onPointerDown=${() => setScrubbing(true)} />`;
+      />`;
+    const scrubHit = html`<div class="rr-scrub-hit" onPointerDown=${scrubDown} onPointerMove=${scrubMove} onPointerUp=${scrubUp} onPointerCancel=${scrubUp} onContextMenu=${(e) => e.preventDefault()}></div>`;
 
     /* Zone 1 — one video player. It is always the first thing at the top of the screen and never moves.
        - small player (130–160px): when there are comments or a library / script editor is open
@@ -1000,23 +1054,23 @@
        - "Marcar punto" mode: all the height and width, object-contain (the whole frame), the rest of the screen hidden.
        Play / pause: tapping the video or the button in the controls row (no icon over the video, so nothing covers the frame). */
     const fz = flexZone || marking;
-    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', fz ? 'min-h-0 flex-1' : 'shrink-0', marking && 'rr-rc-marking')}
+    const zone1 = html`<div class=${cx('relative z-[6] flex flex-col bg-player', fz ? 'min-h-0 flex-1' : 'shrink-0', marking && 'rr-rc-marking justify-center')}
       style=${fz && !hideWorkspace && !marking ? { minHeight: MIN_ZONE1 } : null}>
-      <button type="button" onClick=${marking ? () => setMarking(false) : tryClose} aria-label=${marking ? 'Cancelar' : libCat || scriptEdit ? 'Volver' : 'Cerrar'}
+      ${!marking && html`<button type="button" onClick=${tryClose} aria-label=${libCat || scriptEdit ? 'Volver' : 'Cerrar'}
         class="absolute left-2 top-2 z-10 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white hover:bg-white/10">
-        <${Icon} name=${!marking && (libCat || scriptEdit) ? 'arrow-left' : 'xmark'} class="text-[18px]" />
-      </button>
+        <${Icon} name=${libCat || scriptEdit ? 'arrow-left' : 'xmark'} class="text-[18px]" />
+      </button>`}
       ${!panel && takesPins && !marking && !scriptEdit && html`<button type="button" onClick=${startMark}
         class="rr-mark-btn absolute right-2 top-2 z-10 inline-flex h-11 items-center gap-2 rounded-full px-3.5 text-[14px] font-medium text-white">
         <${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinMark}</button>`}
-      <div class=${cx('relative flex', fz ? cx('min-h-0 flex-1 items-center justify-center', marking ? 'rr-cs-stage' : 'px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
+      <div class=${cx('relative flex', fz ? cx('min-h-0 items-center justify-center', marking ? 'rr-cs-stage shrink' : 'flex-1 px-4', hideWorkspace ? 'py-1' : 'py-2') : 'shrink-0 justify-center')}>
         <div ref=${vBoxRef} onClick=${marking ? markAt : tapVideo} onMouseDown=${marking ? undefined : holdKeyboard} onTouchStart=${marking ? undefined : markKeep}
-          class=${cx('relative shrink-0 overflow-hidden rounded-lg', marking ? 'rr-cs-aim h-full w-full' : cx('cursor-pointer bg-surface aspect-[9/16]', fz ? (oddShape ? 'w-full max-h-full' : 'h-full max-w-full') : 'mt-2'))}
-          style=${{ ...(fz ? null : { height: 'clamp(130px, 20vh, 160px)' }), ...(oddShape && !marking ? { aspectRatio: String(vAspect) } : null) }}>
+          class=${cx('relative shrink-0 overflow-hidden rounded-lg', marking ? 'rr-cs-aim w-full max-h-full' : cx('cursor-pointer bg-surface aspect-[9/16]', fz ? (oddShape ? 'w-full max-h-full' : 'h-full max-w-full') : 'mt-2'))}
+          style=${{ ...(fz ? null : { height: 'clamp(130px, 20vh, 160px)' }), ...(oddShape || marking ? { aspectRatio: String(vAspect) } : null) }}>
           <video ref=${(el) => { vRef.current = el; RR.lockVideo(el); }} src=${videoSrc} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
             class=${cx('h-full w-full', marking || oddShape ? 'object-contain' : 'object-cover', useCanvas && 'rr-video-hidden')}
             onLoadedMetadata=${(e) => { setDur(e.target.duration); if (e.target.videoWidth) setVAspect(e.target.videoWidth / e.target.videoHeight); e.target.currentTime = startAt || 0.001; }}
-            onTimeUpdate=${(e) => { setT(e.target.currentTime); }}
+            onTimeUpdate=${(e) => { if (!scrubDrag.current) setT(e.target.currentTime); }}
             onPlay=${() => { setPlaying(true); dropEmptyPoint(); }} onPause=${() => setPlaying(false)}></video>
           ${/* canvas copy of the reel in Samsung Internet (see the note in js/ui.js); it follows the video's object-fit */''}
           ${useCanvas && html`<${RR.ReelCanvas} videoRef=${vRef} poster=${RR.src(video.media.poster)} fit=${marking || oddShape ? 'contain' : 'cover'} onFallback=${() => setUseCanvas(false)} />`}
@@ -1031,21 +1085,23 @@
           focusN=${pf.on} clipRef=${vBoxRef} getMedia=${shownVideo} getNatural=${videoSize} api=${phonePinApi}
           onPinClick=${(n) => (pf.selN === n ? pf.deselect() : pf.jumpTo(n))} />
       </div>
-      <div class=${cx('flex shrink-0 items-center gap-2 pl-1 pr-4', hideWorkspace ? 'h-9' : 'h-11')}>
+      <div class=${cx('flex shrink-0 items-center gap-2 rr-ctl-row', hideWorkspace ? 'h-9' : 'h-11')}>
         <button type="button" onClick=${togglePlay} onMouseDown=${holdKeyboard} onTouchStart=${markKeep} aria-label=${playing ? 'Pausar' : 'Reproducir'}
           class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white"><${Icon} name=${playing ? 'pause' : 'play'} /></button>
         <span onClick=${tapDebug} class="w-9 shrink-0 font-mono text-[12px] text-white">${RR.formatTime(t)}</span>
-        <div ref=${scrubWrapRef} class="relative min-w-0 flex-1">${scrubber}
+        <div ref=${scrubWrapRef} class="relative min-w-0 flex-1">${scrubber}${scrubHit}
           ${!panel && html`<${RR.ScrubTicks} marks=${tickMarks} dur=${dur} selN=${pf.selN} off=${!showPins} />`}
-          ${scrubbing && dur > 0 && scrubWrapRef.current && html`<span class="rr-scrub-bubble" style=${{ left: (6.5 + Math.max(0, scrubWrapRef.current.clientWidth - 13) * (t / dur)) + 'px' }}>${RR.formatTime(t)}</span>`}
+          ${scrubbing && dur > 0 && scrubWrapRef.current && html`<span ref=${bubbleRef} class="rr-scrub-bubble" style=${{ left: (6.5 + Math.max(0, scrubWrapRef.current.clientWidth - 13) * (t / dur)) + 'px' }}>${RR.formatTime(t)}</span>`}
         </div>
         <span class="w-9 shrink-0 text-right font-mono text-[12px] text-white/45">${RR.formatTime(dur)}</span>
       </div>
     </div>`;
-    const markBar = marking && html`<div class="relative z-[5] flex shrink-0 items-center gap-3 rounded-t-2xl bg-surface px-4 py-3">
+    // the "Marcar punto" strip sits above the video (never over it, so any spot can be aimed at); its ✕ leaves the mode
+    const markBar = marking && html`<div class="relative z-[7] flex shrink-0 items-center gap-3 bg-surface py-1 pl-4 pr-1">
       <${Icon} name="location-dot" class="rr-tag-accent" />
       <p class="min-w-0 flex-1 text-[15px]">${RR.REEL_PIN_WORDS.hintTouch}</p>
-      <${Button} variant="secondary" onClick=${() => setMarking(false)}>Cancelar<//>
+      <button type="button" onClick=${() => setMarking(false)} aria-label="Cancelar" class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-foreground/10">
+        <${Icon} name="xmark" class="text-[18px]" /></button>
     </div>`;
 
     /* Zone 3 — element chips
@@ -1399,8 +1455,8 @@
     }
 
     return html`<div ref=${rootRef} style=${{ paddingTop: padTop }} class=${cx('absolute inset-0 z-30 flex flex-col overflow-hidden bg-background slide-up', marking && 'is-marking')}>
-      ${zone1}
       ${markBar}
+      ${zone1}
       ${/* hidden (not unmounted) while marking, so the list keeps its scroll and the text box its draft and size */''}
       <div class="rr-cs-part">
       ${chipsAbove}

@@ -284,6 +284,7 @@
        - a click or Enter on a sent pin calls onPinClick(n), on the new pin api.onOpen(pin). Arrow keys on a focused pin never reach
          anything else (video, lists), movable or not; Space is left to the player (data-space-plays). */
   const FADE_MS = 180;   // keep in step with the pin fade in css/theme.css
+  const DROP_H = 38, INV_GAP = 8;   // height of a pin's head above its tip (28px drop + ring) and the margin before it turns back
   RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null, api: pinApi = null, selN, hoverN = null }) {
     const sel = selN !== undefined ? selN : focusN;   // callers with a single highlight (Diseño, phone) pass focusN
     const layerRef = useRef(null);
@@ -348,6 +349,10 @@
           const show = s && s.x >= vis.left - 0.5 && s.x <= vis.right + 0.5 && s.y >= vis.top - 0.5 && s.y <= vis.bottom + 0.5;
           if (!show) { el.style.visibility = 'hidden'; return; }
           el.style.visibility = '';
+          /* A tip near the top edge of what is visible has its head out of view (and out of reach of a finger): the drop turns upside down, head below
+             the tip. Back to normal only once the head fits with INV_GAP px to spare, so it does not flicker at the limit. The stored point stays the tip. */
+          const room = s.y - vis.top, inv = el.dataset.inv === '1' ? room < DROP_H + INV_GAP : room < DROP_H;
+          if (inv) el.dataset.inv = '1'; else delete el.dataset.inv;
           el.style.transform = `translate(${s.x - L.left}px, ${s.y - L.top}px)`;
         });
       };
@@ -643,7 +648,7 @@
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       /* Which side: the half rule picks it when the box opens; after that it stays on its side for as long as it fits, so dragging the point
          across the middle does not make it jump. It changes only when it no longer fits (then it glides over, .is-flip). */
-      const fitsDown = py + 12 + bh <= H - 8, fitsUp = py - 34 - 12 - bh >= 8;
+      const fitsDown = py + (wrap.querySelector('.rr-pin[data-pin-state="new"][data-inv="1"]') ? DROP_H + 8 : 12) + bh <= H - 8, fitsUp = py - 34 - 12 - bh >= 8;
       let down = sideRef.current == null ? pin.y < 0.5 : sideRef.current === 'down';
       if (down && !fitsDown && fitsUp) down = false;
       else if (!down && !fitsUp && fitsDown) down = true;
@@ -651,7 +656,10 @@
       if (sideRef.current != null && (sideRef.current === 'down') !== down) { el.classList.add('is-flip'); clearTimeout(flipTm.current); flipTm.current = setTimeout(() => el.classList.remove('is-flip'), 220); }
       sideRef.current = down ? 'down' : 'up';
       // the drop hangs 34px above the tip (css/theme.css .rr-pin-drop): below the point the arrow touches the tip, above it the top of the drop
-      let top = clamp(down ? py + 12 : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
+      // a pin turned upside down (near the top edge, see RR.PinLayer) has its head below the tip: the box clears it
+      const pe = wrap.querySelector('.rr-pin[data-pin-state="new"]');
+      const below = pe && pe.dataset.inv === '1' ? DROP_H + 8 : 12;
+      let top = clamp(down ? py + below : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
       let left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
       if (pt.out) {
         /* the point is off the visible part: the box sticks to the nearest edge of the wrapper (60 px from the top where the stage's corner buttons are) */
