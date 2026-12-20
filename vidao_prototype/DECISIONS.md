@@ -412,16 +412,18 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
 - **Turning over at the top edge (v4.5)**: the drop turns around its own tip (`transform-origin` = the sharp corner, which sits on the anchor; 220 ms ease-in-out between `rotate(-45deg)` and `rotate(135deg)`; the number counter-rotates), so the tip never moves, neither on the flip nor on the active-state scale (no `translate` compensation any more). A box below the point eases its gap from 12 px to `DROP_H + 8` as the pin goes from 90 px to 46 px of room under the top edge (`data-room`, `RAMP_ROOM`), following the drag continuously, so the flip itself moves nothing. None with `prefers-reduced-motion`.
 - The `PointBox` observer ignores writes inside any `.rr-ctx` and the pin layer, so two boxes at once (label + new point) do not wake each other forever.
 
-### Marks row, mark labels, lit card and "Cambios · N" (v4.6–v4.8, step 4d-2; Reels on desktop only)
+### Marks row, mark labels, lit card and "Con cambios · N" (v4.6–v4.9, step 4d-2; Reels on desktop only)
 - **First frame**: a paused `<video>` never seeked keeps showing its `poster`, so the first seek (a click placing a pin) swapped the picture. `Player` seeks to `0.001` (or the point's `holdAt`) on `loadedmetadata`, like the phone. Playback still starts from ~0.
 - **Marks row**: `.rr-marks` is its own 28 px row above the track; each mark's hit area stays inside it (nothing reaches into the scrubber). Grouping (< 10 px; a group with any pin is drawn as a filled pin circle, hollow only when all are comments), `kind` / `sel`, `data-space-plays` and click = jump are unchanged. The phone's `RR.ScrubTicks` is untouched.
 - **Label over a mark** (mouse only): `RR.PointBox` mode `'tip'` with `anchor: 'mark'` (always above the mark's circle, may reach below the picture). One change = the pin's own label (a comment with a second and no pin: "Comentario · 0:04", clock icon, not the pin); near an edge the tip may stick out of the picture so its arrow still points at the mark;
   a group = "0:04 · N cambios" + up to 3 lines (`box.lines`, one line each, "…") + "y N más". One tip at a time (`tip` for pins, `markTip` for marks). Click is still the jump; no globe.
 - **Lit card**: `.rr-cm.is-hl` (surface-2 fill + 1 px inset ring) while the mouse is over its pin or mark; a group lights all its cards (`RR.usePinFocus().hoverKeys`). Only a class: nothing remounts.
-- **"Cambios · N"** (`RR.REEL_PIN_WORDS.changesRequested`): where "Aprobar reel" sits (the reel header on desktop), information only, shown when the reel has changes and the week is not sent. It does not touch `RR.needsDecision` / `RR.isPending`, dots or counts (§1).
+- **"Con cambios · N"** (`RR.REEL_PIN_WORDS.changesRequested`): where "Aprobar reel" sits (the reel header on desktop), information only, shown when the reel has changes and the week is not sent. It does not touch `RR.needsDecision` / `RR.isPending`, dots or counts (§1).
 
 - **v4.8**: pin labels are icon + number (+ moment), never the word "Punto" (card badge `RR.PinBadge`, phone chip `RR.PinChip`, box titles `RR.REEL_PIN_WORDS.boxTitle`, the leave-without-sending dialog; aria labels keep "Punto N"). Time-only badges (`RR.TimeBadge`, desktop and phone) carry a clock icon.
-  A box or tip near the left / right edge may stick out of the picture so its arrow points at the pin (`RR.PointBox`, pins and marks alike). The group tip has no icon in its title; each line is icon (pin or clock) + number + preview. "Cambios · N" lines up with the title at the top of the header.
+  A box or tip near the left / right edge may stick out of the picture so its arrow points at the pin (`RR.PointBox`, pins and marks alike). The group tip has no icon in its title; each line is icon (pin or clock) + number + preview. "Con cambios · N" lines up with the title at the top of the header.
+
+- **v4.9**: the status reads "Con cambios · N". Box / tip titles, icons and lines match the cards' badges: 11 px icon at .8 opacity, medium number, every moment in the mono face (`.rr-time`, `titleNodes` in `RR.PointBox`); a group line is icon + number + "·" + preview (a comment with a second: clock + preview, no number).
 
 ## 9. Detected elements (labels for designs and reel frames) — v4.0 (step 4a)
 

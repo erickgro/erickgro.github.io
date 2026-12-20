@@ -1,4 +1,4 @@
-# Pruebas a mano · Paso 4d-2 (v4.8)
+# Pruebas a mano · Paso 4d-2 (v4.9)
 
 Reels en escritorio (ventana ≥ 900 px). Anota los números que fallen.
 
@@ -15,9 +15,9 @@ Reels en escritorio (ventana ≥ 900 px). Anota los números que fallen.
 | 9 | Media | Pasa el ratón sobre un comentario con segundo pero sin pin. | Misma etiqueta, sin número de punto. |
 | 10 | Media | Pasa el ratón sobre un pin y luego sobre un puntito. | Nunca hay dos etiquetas a la vez. |
 | 11 | Alta | Pasa el ratón sobre un pin o puntito y mira el panel. | La tarjeta entera se resalta (fondo y borde suave) sin moverse. |
-| 12 | Vital | Envía un cambio en un reel por aprobar. | Bajo el título, en lugar de "Aprobar reel", dice "Cambios · N" (no es botón). Los puntos rojos funcionan como antes. |
+| 12 | Vital | Envía un cambio en un reel por aprobar. | Bajo el título, en lugar de "Aprobar reel", dice "Con cambios · N" (no es botón). Los puntos rojos funcionan como antes. |
 | 13 | Alta | Borra todos los cambios del reel. | Vuelve "Aprobar reel". |
-| 14 | Media | Abre un reel de una semana ya enviada. | Se ve igual que antes (sin "Cambios · N"). |
+| 14 | Media | Abre un reel de una semana ya enviada. | Se ve igual que antes (sin "Con cambios · N"). |
 | 15 | Media | Pantalla completa con puntitos. | Fila de puntitos y etiquetas funcionan igual. |
 | 16 | Media | En iPad (horizontal), toca un puntito. | Salta al segundo; no hay etiqueta. |
 | 17 | Opcional | Activa "Reducir movimiento" en el sistema y pasa el ratón sobre un puntito. | La etiqueta aparece sin animación. |
@@ -28,4 +28,5 @@ Reels en escritorio (ventana ≥ 900 px). Anota los números que fallen.
 | 22 | Media | Mira las tarjetas del panel con un comentario que tiene segundo y sin pin (escritorio y teléfono). | Su etiqueta de tiempo lleva un reloj. |
 | 23 | Alta | Pasa el ratón sobre un puntito con varios cambios. | Título solo "0:04 · N cambios"; cada línea: icono (pin o reloj) + número + vista previa. |
 | 24 | Alta | Revisa las etiquetas de pin en tarjetas, teléfono y el aviso de salir sin enviar. | Solo icono + número + tiempo; ninguna dice "Punto". |
-| 25 | Media | Con cambios enviados, mira "Cambios · N". | Está alineado arriba con el título del reel. |
+| 25 | Media | Con cambios enviados, mira "Con cambios · N". | Está alineado arriba con el título del reel. |
+| 26 | Media | Pasa el ratón sobre un puntito agrupado y mira iconos y tiempos. | Iconos chicos y suaves como en las tarjetas; los tiempos en la misma tipografía; cada línea "icono número · texto"; el comentario con reloj sin hueco. |

@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v4.8';
+RR.VERSION = 'v4.9';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -374,7 +374,7 @@ RR.REEL_PIN_WORDS = {
   timeLocked: 'El punto ya marca este momento del video',
   boxPlaceholder: '¿Qué quieres cambiar aquí?',
   boxTitle: (n, time) => `${n} · ${time}`,   // icon + number + moment, no word "Punto" (same as the card's badge)
-  changesRequested: (n) => `Cambios · ${n}`,   // desktop, under the picture, instead of "Aprobar reel" once the reel has changes (information only)
+  changesRequested: (n) => `Con cambios · ${n}`,   // desktop, under the picture, instead of "Aprobar reel" once the reel has changes (information only)
   boxClose: 'Cerrar y descartar el punto',
   showPoints: 'Mostrar puntos',   // the phone's switch and the desktop eye while the pins are hidden (only on a reel with pins)
   showIcon: 'location-dot',       // the phone's switch

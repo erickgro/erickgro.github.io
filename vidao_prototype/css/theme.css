@@ -1281,9 +1281,12 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 @media (prefers-reduced-motion: reduce) { .rr-ctx.rr-tip, .rr-ctx.rr-tip.is-out { animation: none; } }
 /* the tip over a group of marks: one line per change, cut with "…" */
 .rr-tip-lines { margin: 2px 0 0; padding: 0 12px; list-style: none; font-size: 14px; line-height: 20px; }
-.rr-tip-lines li { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-.rr-tip-lines li > svg, .rr-tip-lines li > i { flex: none; font-size: 11px; opacity: .8; }
-.rr-tip-lines li > b { flex: none; font-weight: 600; }
+.rr-tip-lines li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+/* icons, number and moment match the cards' badges (.rr-pin-badge): 11px icon at .8, medium number, mono time */
+.rr-ctx-title > i, .rr-tip-lines li > i { flex: none; font-size: 11px; opacity: .8; }
+.rr-ctx-title .rr-time { font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
+.rr-tip-lines li > b { flex: none; font-weight: 500; font-size: 12px; }
+.rr-tip-lines li > em { flex: none; font-style: normal; opacity: .5; margin: 0 -2px; }
 .rr-tip-lines li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* desktop, under the picture: the reel has changes (information only, not a button; same height as "Aprobar reel") */
 .rr-desk-requested { display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; margin: 0; font-size: 15px; font-weight: 500; }

@@ -690,6 +690,8 @@
      out of view: the box hides. getPoint() may also return { x, y, out: true } (zoomed designs: the point is off the visible part): the box then stays
      on screen, against the edge of the wrapper nearest to the point, with no arrow, and goes back next to the point when it returns.
      box = { draft: { text, tags? }, title, placeholder, closeLabel, ariaLabel, focusTick, canSend, onText, onRemoveTag?, onSend, onDiscard }. */
+  /* a box title ("2 · 0:04", "0:05 · 2 cambios"): every moment in the mono face the cards' time badges use */
+  const titleNodes = (t) => String(t).split(/(\d+:\d{2})/).map((part, i) => (i % 2 ? html`<span key=${i} class="rr-time">${part}</span>` : part));
   RR.PointBox = function PointBox({ box, pin, getPoint, wrapRef }) {
     const mode = box.mode || 'new';   // 'new': the point not sent yet (text, tags, send) · 'tip': label over a hovered sent pin · 'sent': a sent pin's text with Editar / Eliminar
     const onMark = box.anchor === 'mark';   // a tip anchored to a mark under the picture (the scrubber's strip), not to a pin: it always sits above its anchor
@@ -804,15 +806,15 @@
     useEffect(() => { if (edit != null && taRef.current && document.activeElement !== taRef.current) RR.takeKeyboard(taRef.current); }, [edit == null]);
     if (mode === 'tip') {
       return html`<div ref=${elRef} role="tooltip" class=${'rr-ctx rr-tip' + (box.out ? ' is-out' : '')} style=${{ visibility: 'hidden' }}>
-        <div class="rr-ctx-head"><span class="rr-ctx-title">${box.icon !== null && html`<${Icon} name=${box.icon || 'location-dot'} />`}${box.title}</span></div>
+        <div class="rr-ctx-head"><span class="rr-ctx-title">${box.icon !== null && html`<${Icon} name=${box.icon || 'location-dot'} />`}${titleNodes(box.title)}</span></div>
         ${box.body && html`<p class="rr-tip-body">${box.body}</p>`}
-        ${box.lines && html`<ul class="rr-tip-lines">${box.lines.map((l, i) => html`<li key=${i}>${typeof l === 'string' ? l : html`<${Icon} name=${l.icon} /><b>${l.n}</b><span>${l.text}</span>`}</li>`)}</ul>`}
+        ${box.lines && html`<ul class="rr-tip-lines">${box.lines.map((l, i) => html`<li key=${i}>${typeof l === 'string' ? l : html`<${Icon} name=${l.icon} />${l.n != null && html`<b>${l.n}</b><em aria-hidden="true">·</em>`}<span>${l.text}</span>`}</li>`)}</ul>`}
       </div>`;
     }
     if (mode === 'sent') {
       const saveEdit = () => { const v = (edit || '').trim(); if (!v && !box.canSaveEmpty) return; box.onSave(v); setEdit(null); };
       return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class="rr-ctx" style=${{ visibility: 'hidden' }}>
-        <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${box.title}</span>
+        <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${titleNodes(box.title)}</span>
           <button type="button" aria-label=${edit != null ? 'Cancelar la edición' : 'Cerrar'} title=${edit != null ? 'Cancelar la edición' : 'Cerrar'} onClick=${() => (edit != null ? setEdit(null) : box.onClose())} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
         ${edit == null && box.tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${box.tags.map((tg, i) => html`<${RR.TagBadge} key=${i} tag=${tg} size="sm" />`)}</div>`}
         ${edit == null
@@ -834,7 +836,7 @@
       </div>`;
     }
     return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class="rr-ctx" style=${{ visibility: 'hidden' }}>
-      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${box.title}${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ RR.demo ? RR.demo.suffix(pin) : ''}</span>
+      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${titleNodes(box.title)}${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ RR.demo ? RR.demo.suffix(pin) : ''}</span>
         <button type="button" aria-label=${box.closeLabel} title=${box.closeLabel} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
       ${tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${tags.map((tg) => html`<${RR.TagBadge} key=${tg.cat + tg.kind + (tg.assetId || '')} tag=${tg} size="sm" staged=${true} onRemove=${() => box.onRemoveTag(tg)} />`)}</div>`}
       <textarea ref=${taRef} rows="1" value=${text} placeholder=${box.placeholder} aria-label=${box.textLabel}

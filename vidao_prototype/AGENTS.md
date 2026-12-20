@@ -43,7 +43,7 @@ On desktop (v3.145) the draft is also the open box next to the point (`{ pin, te
 A sent pin (v4.5, `DECISIONS.md` §8 "A sent pin"): hover label and click globe are `RR.PointBox` modes `'tip'` / `'sent'` (no second component); edit / delete go through `RR.panelApi[key]` (`edit`, `remove`) so they are the panel's own actions;
 the pulse is a class added to the existing `.rr-pin`. Don't make any of them remount a pin (`PC.mounts()`), and keep `PointBox`'s observer ignoring every `.rr-ctx`.
 Marks row and labels (v4.6, `DECISIONS.md` §8): marks live in their own 28 px row (`.rr-marks`) that never overlaps the scrubber; the label over a mark is `RR.PointBox` `'tip'` with `anchor: 'mark'` (no second component);
-a paused reel seeks to 0.001 on `loadedmetadata` so the real first frame shows instead of the `poster`. "Cambios · N" is information only and must not change dots or counts.
+a paused reel seeks to 0.001 on `loadedmetadata` so the real first frame shows instead of the `poster`. "Con cambios · N" is information only and must not change dots or counts.
 Look and motion of pins (v4.4, `DECISIONS.md` §8 "Pin look, cursor and motion"): pins are drawn only in `css/theme.css` (shadow on the unturned `.rr-pin`, ring/line as `box-shadow`, active scale with a compensating `translate` so the tip stays put);
 the cursor is a native CSS cursor, never an element following the mouse. A click that moves an open box with text is the normal case now (no flash): `RR.glide` makes the pin and its box glide 180 ms, a drag never does.
 
