@@ -1,0 +1,9 @@
+{
+ "5.mp4": {
+  "segundos": 377.4,
+  "elem_por_muestra": 3.0,
+  "mem_pico_GB": 5.02,
+  "kb": 11.1,
+  "gpu": "Tesla T4"
+ }
+}

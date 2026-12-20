@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Revisar etiquetas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #f5f5f4; --card: #fff; --ink: #1c1917; --mute: #78716c; --line: #e7e5e4; --ok: #16a34a; --bad: #dc2626; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+  header { padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  .note { color: var(--mute); font-size: 12px; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  #stage { position: relative; height: calc(100vh - 210px); min-height: 360px; background: #111; border-radius: 8px; overflow: hidden; }
+  #stage video, #stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #boxes { position: absolute; inset: 0; pointer-events: none; }
+  .box { position: absolute; border: 2px solid; border-radius: 3px; pointer-events: auto; cursor: pointer; }
+  .box.gen { border-style: dashed; }
+  .box.ok { background: rgba(22, 163, 74, .25); }
+  .box.bad { background: rgba(220, 38, 38, .3); }
+  .box span { position: absolute; left: -2px; top: -20px; font-size: 11px; color: #fff; padding: 1px 5px; border-radius: 3px; white-space: nowrap; }
+  .box.low span { top: auto; bottom: -20px; }
+  .controls { display: flex; gap: 6px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  button:hover { background: #fafaf9; }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  input[type=range] { flex: 1; min-width: 160px; }
+  #time { font-variant-numeric: tabular-nums; min-width: 120px; }
+  h2 { font-size: 14px; margin: 0 0 8px; }
+  .moments { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px; }
+  .moments button { width: 34px; padding: 5px 0; }
+  .moments button.done { border-color: var(--ok); color: var(--ok); }
+  .moments button.on.done { color: #fff; }
+  ul { list-style: none; padding: 0; margin: 0 0 10px; }
+  li { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  li .lab { flex: 1; }
+  li .k { font-size: 11px; color: var(--mute); }
+  li button { padding: 2px 8px; }
+  li button.ok.on { background: var(--ok); border-color: var(--ok); }
+  li button.bad.on { background: var(--bad); border-color: var(--bad); }
+  .count { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+  .count .n { min-width: 24px; text-align: center; font-weight: 600; }
+  .count .t { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px; text-align: left; }
+  .info { font-size: 12px; color: var(--mute); margin: 6px 0 0; }
+  .empty { color: var(--mute); padding: 40px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Revisar etiquetas</h1>
+  <label><button onclick="document.getElementById('pick').click()">Abrir archivos…</button>
+    <input id="pick" type="file" multiple accept="video/*,image/*,.json" hidden></label>
+  <select id="which"></select>
+  <span class="note">Elige a la vez el video o imagen y su JSON (mismo nombre). Se abren aquí, no se suben a ningún lado.</span>
+</header>
+<main>
+  <section class="card">
+    <div id="stage"><div class="empty">Abre un video o imagen y su JSON.</div></div>
+    <div class="controls" id="ctrls" hidden>
+      <button id="prevS" title="Muestra anterior">⏮</button>
+      <button id="back" title="Un cuadro atrás">−1</button>
+      <button id="play">▶</button>
+      <button id="fwd" title="Un cuadro adelante">+1</button>
+      <button id="nextS" title="Muestra siguiente">⏭</button>
+      <input id="seek" type="range" min="0" max="1000" value="0">
+      <span id="time"></span>
+      <button id="toggle" class="on">Cajas</button>
+    </div>
+    <p class="info" id="sinfo"></p>
+  </section>
+  <aside class="card">
+    <h2>10 momentos al azar</h2>
+    <div class="moments" id="moments"></div>
+    <p class="info" id="mhelp">Elige un momento. Marca cada caja: ✓ si nombre y lugar son correctos, ✗ si no (también puedes tocar la caja).</p>
+    <ul id="list"></ul>
+    <div class="count"><span class="t">Heredadas (de algo que ya no está)</span><button data-c="her" data-d="-1">−</button><span class="n" id="c-her">0</span><button data-c="her" data-d="1">+</button></div>
+    <div class="count"><span class="t">En borroso o transición</span><button data-c="blur" data-d="-1">−</button><span class="n" id="c-blur">0</span><button data-c="blur" data-d="1">+</button></div>
+    <div class="count"><span class="t">Faltantes (algo claro sin caja)</span><button data-c="miss" data-d="-1">−</button><span class="n" id="c-miss">0</span><button data-c="miss" data-d="1">+</button></div>
+    <h2 style="margin-top:14px">Totales</h2>
+    <table id="totals"></table>
+    <div class="controls"><button id="copy">Copiar tabla para el reporte</button><span class="note" id="copied"></span></div>
+  </aside>
+</main>
+<script>
+// Herramienta local: abre el material del cliente desde el disco (el prototipo es público y ese material no puede entrar en él).
+// Dibuja las cajas con la misma regla que RR.elementsAt (js/pins.js): la última muestra con t ≤ al tiempo actual.
+const GENERIC = ['Personaje', 'Rostro', 'Objeto', 'Texto', 'Logo', 'Interfaz', 'Gráfico'];
+const KIND_COLOR = { person: '#ff3b6b', face: '#ffb400', text: '#00b36b', logo: '#8a3ffc', object: '#0a84ff', ui: '#00a3bf', graphic: '#e8590c', background: '#888' };
+const STORE = 'rr-revisar-v1';
+const state = JSON.parse(localStorage.getItem(STORE) || '{}');   // { [archivo]: { moments: { [i]: { v: {id: 'ok'|'bad'}, her, blur, miss } } } }
+const save = () => localStorage.setItem(STORE, JSON.stringify(state));
+const items = {};       // nombre base → { media: File, json: data }
+let cur = null, mediaEl = null, moment = null, showBoxes = true;
+const $ = (id) => document.getElementById(id);
+
+const base = (n) => n.replace(/\.elementos\.json$/i, '').replace(/\.[^.]+$/, '');
+$('pick').onchange = async (ev) => {
+  for (const f of ev.target.files) {
+    if (f.name.startsWith('_')) continue;   // _tiempos.json no es un resultado
+    const k = base(f.name);
+    items[k] = items[k] || {};
+    if (/\.json$/i.test(f.name)) { if (!/\.elementos\.json$/i.test(f.name)) items[k].json = JSON.parse(await f.text()); }
+    else items[k].media = f;
+  }
+  const ready = Object.keys(items).filter((k) => items[k].media && items[k].json).sort();
+  $('which').innerHTML = ready.map((k) => `<option>${k}</option>`).join('');
+  if (ready.length) open(cur && ready.includes(cur) ? cur : ready[0]);
+  ev.target.value = '';
+};
+$('which').onchange = (e) => open(e.target.value);
+
+const elementsAt = (det, t) => {
+  if (det.elements) return { s: null, els: det.elements };
+  let best = det.samples[0];
+  for (const s of det.samples) if (s.t <= t + 0.001) best = s; else break;
+  return { s: best, els: best ? best.elements : [] };
+};
+const isVideo = () => mediaEl && mediaEl.tagName === 'VIDEO';
+const now = () => (isVideo() ? mediaEl.currentTime : 0);
+const det = () => items[cur].json;
+const fps = () => (det().media && det().media.fps) || 30;
+
+function rng(seed) {   // mulberry32: los mismos 10 momentos cada vez que se abre el mismo archivo
+  return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+function momentTimes() {
+  const d = det();
+  if (d.elements) return [0];
+  let h = 0; for (const c of cur) h = Math.imul(h ^ c.charCodeAt(0), 2654435761);
+  const r = rng(h), dur = d.media.duration, f = fps(), out = new Set();
+  while (out.size < 10) out.add(Math.round(Math.floor(r() * (dur - 0.2) * f) / f * 1000) / 1000);
+  return [...out].sort((a, b) => a - b);
+}
+// las marcas van por archivo y por corrida (createdAt): un resultado nuevo con el mismo nombre empieza sin marcas
+const sk = (k) => k + '|' + (items[k].json.createdAt || '');
+const mstate = (i) => { const s = (state[sk(cur)] = state[sk(cur)] || { moments: {} }); return (s.moments[i] = s.moments[i] || { v: {}, her: 0, blur: 0, miss: 0 }); };
+
+function open(k) {
+  cur = k; moment = null; $('which').value = k;
+  const st = $('stage'); st.innerHTML = '';
+  const f = items[k].media, url = URL.createObjectURL(f);
+  mediaEl = document.createElement(f.type.startsWith('image') ? 'img' : 'video');
+  mediaEl.src = url;
+  if (isVideo()) { mediaEl.muted = true; mediaEl.playsInline = true; mediaEl.preload = 'auto';
+    ['timeupdate', 'seeked', 'loadedmetadata', 'play', 'pause'].forEach((e) => mediaEl.addEventListener(e, draw)); }
+  else mediaEl.onload = draw;
+  st.appendChild(mediaEl);
+  const layer = document.createElement('div'); layer.id = 'boxes'; st.appendChild(layer);
+  $('ctrls').hidden = !isVideo();
+  renderMoments(); drawPanel(); totals();
+  loop();
+}
+let looping = false;   // redibuja mientras el video avanza (timeupdate solo llega ~4 veces por segundo)
+function loop() {
+  if (looping) return; looping = true;
+  (function f() { if (isVideo() && !mediaEl.paused) draw(); requestAnimationFrame(f); })();
+}
+window.addEventListener('resize', () => draw());
+
+function mediaRect() {
+  const st = $('stage').getBoundingClientRect();
+  const w = isVideo() ? mediaEl.videoWidth : mediaEl.naturalWidth, h = isVideo() ? mediaEl.videoHeight : mediaEl.naturalHeight;
+  if (!w || !h) return null;
+  const s = Math.min(st.width / w, st.height / h);
+  return { x: (st.width - w * s) / 2, y: (st.height - h * s) / 2, w: w * s, h: h * s };
+}
+function draw() {
+  if (!cur || !mediaEl) return;
+  const t = now(), { s, els } = elementsAt(det(), t);
+  const layer = $('boxes'); layer.innerHTML = '';
+  const r = mediaRect();
+  const v = moment != null ? mstate(moment).v : {};
+  if (r && showBoxes) els.forEach((e, i) => {
+    const b = document.createElement('div');
+    const spec = !GENERIC.includes(e.label);
+    b.className = 'box' + (spec ? '' : ' gen') + (v[e.id] ? ' ' + v[e.id] : '') + (e.box.y < 0.04 ? ' low' : '');
+    const c = KIND_COLOR[e.kind] || '#0a84ff';
+    Object.assign(b.style, { left: r.x + e.box.x * r.w + 'px', top: r.y + e.box.y * r.h + 'px', width: e.box.w * r.w + 'px', height: e.box.h * r.h + 'px', borderColor: c });
+    b.innerHTML = `<span style="background:${c}">${i + 1} · ${e.label}</span>`;
+    b.onclick = () => { if (moment == null) return; const m = mstate(moment); m.v[e.id] = m.v[e.id] === 'ok' ? 'bad' : m.v[e.id] === 'bad' ? undefined : 'ok'; save(); draw(); drawPanel(); totals(); };
+    layer.appendChild(b);
+  });
+  if (isVideo()) {
+    const d = mediaEl.duration || det().media.duration;
+    $('time').textContent = t.toFixed(2) + ' / ' + d.toFixed(2) + ' s';
+    if (document.activeElement !== $('seek')) $('seek').value = Math.round(t / d * 1000);
+    $('play').textContent = mediaEl.paused ? '▶' : '❚❚';
+  }
+  $('sinfo').textContent = s ? `Muestra t=${s.t}${s.scene ? ' · corte' : ''}${s.skip ? ' · sin etiquetas: ' + s.skip : ''} · ${els.length} cajas`
+    : `${els.length} cajas`;
+  if (moment != null) drawPanel();
+}
+
+function renderMoments() {
+  const ts = momentTimes();
+  $('moments').innerHTML = ts.map((t, i) => {
+    const m = state[sk(cur)] && state[sk(cur)].moments[i];
+    return `<button data-i="${i}" class="${i === moment ? 'on' : ''} ${m && Object.keys(m.v).length ? 'done' : ''}" title="${t} s">${i + 1}</button>`;
+  }).join('');
+  $('moments').querySelectorAll('button').forEach((b) => b.onclick = () => goMoment(+b.dataset.i));
+}
+function goMoment(i) {
+  moment = i; const t = momentTimes()[i];
+  if (isVideo()) { mediaEl.pause(); mediaEl.currentTime = t; }
+  renderMoments(); draw(); drawPanel();
+}
+function drawPanel() {
+  if (moment == null) { $('list').innerHTML = ''; ['her', 'blur', 'miss'].forEach((c) => $('c-' + c).textContent = '–'); return; }
+  const t = momentTimes()[moment], m = mstate(moment), { els } = elementsAt(det(), t);
+  $('mhelp').textContent = `Momento ${moment + 1}: t = ${t} s. ✓ si nombre y lugar son correctos, ✗ si no.`;
+  $('list').innerHTML = els.length ? els.map((e, i) => `<li><span class="lab">${i + 1} · ${e.label} <span class="k">${GENERIC.includes(e.label) ? 'genérica' : 'del guion'}</span></span>
+    <button class="ok ${m.v[e.id] === 'ok' ? 'on' : ''}" data-id="${e.id}" data-v="ok">✓</button>
+    <button class="bad ${m.v[e.id] === 'bad' ? 'on' : ''}" data-id="${e.id}" data-v="bad">✗</button></li>`).join('')
+    : '<li><span class="lab k">Sin cajas en este momento.</span></li>';
+  $('list').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    m.v[b.dataset.id] = m.v[b.dataset.id] === b.dataset.v ? undefined : b.dataset.v; save(); draw(); drawPanel(); totals(); renderMoments(); });
+  ['her', 'blur', 'miss'].forEach((c) => $('c-' + c).textContent = m[c]);
+}
+document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => {
+  if (moment == null) return; const m = mstate(moment);
+  m[b.dataset.c] = Math.max(0, m[b.dataset.c] + +b.dataset.d); save(); drawPanel(); totals();
+});
+
+function sums(k) {
+  const d = items[k] && items[k].json, s = d && state[sk(k)];
+  const r = { so: 0, sn: 0, go: 0, gn: 0, her: 0, blur: 0, miss: 0, rev: 0 };
+  if (!d || !s) return r;
+  const ts = (() => { const c = cur; cur = k; const x = momentTimes(); cur = c; return x; })();
+  for (const [i, m] of Object.entries(s.moments)) {
+    const { els } = elementsAt(d, ts[i]); let any = false;
+    for (const e of els) {
+      const v = m.v[e.id]; if (!v) continue; any = true;
+      if (GENERIC.includes(e.label)) { r.gn++; if (v === 'ok') r.go++; } else { r.sn++; if (v === 'ok') r.so++; }
+    }
+    r.her += m.her; r.blur += m.blur; r.miss += m.miss; if (any || m.her || m.blur || m.miss) r.rev++;
+  }
+  return r;
+}
+const pct = (a, b) => (b ? `${a}/${b} (${Math.round(a / b * 100)} %)` : '—');
+function totals() {
+  const ks = Object.keys(items).filter((k) => items[k].json).sort();
+  $('totals').innerHTML = '<tr><th>Archivo</th><th>Del guion</th><th>Genéricas</th><th>Her.</th><th>Borr.</th><th>Falt.</th></tr>' +
+    ks.map((k) => { const r = sums(k); return `<tr><td>${k} <span class="k">(${r.rev} rev.)</span></td><td>${pct(r.so, r.sn)}</td><td>${pct(r.go, r.gn)}</td><td>${r.her}</td><td>${r.blur}</td><td>${r.miss}</td></tr>`; }).join('');
+}
+$('copy').onclick = () => {
+  const ks = Object.keys(items).filter((k) => items[k].json).sort();
+  const txt = ks.map((k) => { const r = sums(k); return `| ${k} | ${pct(r.so, r.sn)} | ${pct(r.go, r.gn)} | ${r.her} | ${r.blur} | ${r.miss} | |`; }).join('\n');
+  navigator.clipboard.writeText(txt).then(() => { $('copied').textContent = 'Copiado'; setTimeout(() => $('copied').textContent = '', 1500); });
+};
+
+// controles del video
+const samples = () => det().samples || [];
+$('play').onclick = () => (mediaEl.paused ? mediaEl.play() : mediaEl.pause());
+$('back').onclick = () => { mediaEl.pause(); mediaEl.currentTime = Math.max(0, now() - 1 / fps()); };
+$('fwd').onclick = () => { mediaEl.pause(); mediaEl.currentTime = now() + 1 / fps(); };
+$('prevS').onclick = () => { mediaEl.pause(); const p = samples().filter((s) => s.t < now() - 0.002).pop(); if (p) mediaEl.currentTime = p.t; };
+$('nextS').onclick = () => { mediaEl.pause(); const n = samples().find((s) => s.t > now() + 0.002); if (n) mediaEl.currentTime = n.t; };
+$('seek').oninput = (e) => { mediaEl.currentTime = e.target.value / 1000 * (mediaEl.duration || det().media.duration); };
+$('toggle').onclick = (e) => { showBoxes = !showBoxes; e.target.classList.toggle('on', showBoxes); draw(); };
+document.addEventListener('keydown', (e) => {
+  if (!isVideo() || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); $('play').click(); }
+  if (e.key === 'ArrowLeft') $(e.shiftKey ? 'prevS' : 'back').click();
+  if (e.key === 'ArrowRight') $(e.shiftKey ? 'nextS' : 'fwd').click();
+});
+</script>
+</body>
+</html>

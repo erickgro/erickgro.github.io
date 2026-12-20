@@ -16,7 +16,7 @@
    - RR.toMedia / RR.fromMedia   screen px <-> normalised file coordinates
    - RR.makePin(...)        the stored shape of a pin (schema 1)
    - RR.PinLayer            draws pins over any <img> / <video> / <canvas> and keeps them glued to their point
-   - RR.Pin / RR.PinChip / RR.PinBadge   the visuals (drop on the picture, "Punto N" chip in the text box, number on a card)
+   - RR.Pin / RR.PinChip / RR.PinBadge   the visuals (drop on the picture, number chip (icon + N) in the text box, number on a card)
    - RR.usePinFocus()       which pin is highlighted (hover / click on a card or a pin)
    - RR.reelPinDrafts …     the reel point not sent yet, shared by the desktop player and the phone "Pedir cambios"
    - RR.designPinDrafts …   the same for a design (desktop box next to the point + phone chip)
@@ -153,6 +153,9 @@
       document.head.appendChild(sc);
     });
   }
+  /* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md): with `#demo` the portfolio demo (js/demo-detections.js, not a product feature) is written into the page right here, so it exists before
+     the screens render; without it nothing is requested. */
+  if (/(^|[#&,])demo\b/.test(window.location.hash)) document.write('<script src="js/demo-detections.js"><\/script>');
   RR.detectionsFor = (src) => (detectionCache[src] && detectionCache[src].value) || null;
   // Design: its elements. Reel: the last sample at or before `t` (what was on screen at that instant; the player shows whole seconds, so the
   // "closest" sample would show the next second's elements up to 0.5 s early). Before the first sample: the first. Returns [] when there is nothing.
@@ -200,12 +203,25 @@
     useEffect(() => { const h = () => bump((x) => x + 1); window.addEventListener('rr-reel-pins', h); return () => window.removeEventListener('rr-reel-pins', h); }, []);
     return RR.reelPinDrafts;
   };
+  /* A point already open that is placed again (a click elsewhere) moves with a 180 ms glide, for the pin and its box (RR.PinLayer, RR.PointBox).
+     Both look at `glideId` the next time they measure and glide once per id; a drag or an arrow key never calls this. */
+  RR.glideId = 0; RR.glideUntil = 0;
+  RR.glide = () => { if (!window.matchMedia('(min-width: 900px)').matches) return; RR.glideId++; RR.glideUntil = performance.now() + 250; };
+  RR.glideNow = (el) => {
+    if (!el || el._glide === RR.glideId || performance.now() > RR.glideUntil) return false;
+    el._glide = RR.glideId;
+    el.classList.add('is-glide');
+    clearTimeout(el._glideTm);
+    el._glideTm = setTimeout(() => el.classList.remove('is-glide'), 200);
+    return true;
+  };
   /* Places (or moves: same number, same createdAt, same box content) the reel's point not sent yet; 
      at = { x, y, t, w, h }: file coordinates, the rounded instant and the video's size. */
   RR.placeReelDraft = (video, at) => {
     const key = video.key; const media = video.media;
+    if (RR.reelPinDrafts[key]) RR.glide();
     RR.setReelPinDraft(key, (old) => ({ ...(old || {}), pin: RR.makePin({
-      n: old ? old.pin.n : RR.nextPinN(video), x: at.x, y: at.y, t: at.t, fps: media.fps, createdAt: old && old.pin.createdAt,
+      n: old ? old.pin.n : RR.nextPinN(video), x: at.x, y: at.y, t: at.t, fps: media.fps, createdAt: old && old.pin.createdAt, element: at.element,
       media: { id: key, src: media.file, w: at.w, h: at.h } }) }));
   };
   /* can a point be marked on this reel? The same rules that make "Pedir cambios" editable: week not sent, reel not
@@ -227,6 +243,7 @@
   RR.usePinFocus = (alive = null) => {
     const [hoverN, setHoverN] = useState(null);
     const [selN, setSelN] = useState(null);
+    const [hoverKeys, setHoverKeys] = useState(null);   // the mouse over a group of marks: every card of the group is lit (hoverN is only the one its next click selects)
     const [jump, setJump] = useState(null);
     const aliveKey = alive ? alive.join(',') : null;
     useEffect(() => {
@@ -236,11 +253,11 @@
     }, [aliveKey, hoverN, selN]);
     return {
       on: hoverN != null ? hoverN : selN,
-      hoverN, selN, jump, setHoverN,
+      hoverN, selN, jump, setHoverN, hoverKeys, setHoverKeys,
       toggle: (n) => setSelN((s) => (s === n ? null : n)),
       deselect: () => setSelN(null),
-      jumpTo: (n) => { setSelN(n); setJump({ n, t: Date.now() }); },
-      clear: () => { setSelN(null); setHoverN(null); },
+      jumpTo: (n, pulse = false) => { setSelN(n); setJump({ n, t: Date.now(), pulse }); },   // pulse: the pin makes a wave (a click on its card)
+      clear: () => { setSelN(null); setHoverN(null); setHoverKeys(null); },
     };
   };
 
@@ -269,14 +286,15 @@
     if (el && (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') && !String(el.value || '').trim()) el.blur();
   };
 
-  /* "Punto N" in the text box. RR.TagBadge is not reused: it is built around the reels' library categories (RR.category /
+  /* Icon + number (+ moment) in the text box. RR.TagBadge is not reused: it is built around the reels' library categories (RR.category /
      RR.tagLabel need a cat from RR.CATEGORIES), so this copies its "staged" look (.rr-tag-staged / .rr-tag-accent) instead. */
   RR.PinChip = function PinChip({ n, time = null, onJump = null, onRemove }) {
-    const label = RR.DESIGN_WORDS.pinLabel(n) + (time != null ? ' · ' + RR.formatTime(Math.floor(time)) : '');
+    const label = n + (time != null ? ' · ' + RR.formatTime(Math.floor(time)) : '');   // icon + number (+ moment): no word "Punto" on any pin label
+    const aria = RR.DESIGN_WORDS.pinLabel(n) + (time != null ? ', segundo ' + RR.formatTime(Math.floor(time)) : '');
     // onJump (reels, phone): the label is a button that takes the video back to the point's moment, paused
     return html`<span class="rr-pin-chip inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg rr-tag-staged pl-2.5 pr-1 text-[13px] text-foreground pill-pop">
       <${Icon} name="location-dot" class="rr-tag-accent text-[11px]" />${onJump
-        ? html`<button type="button" onClick=${onJump} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${label + ', ir a ese momento'}
+        ? html`<button type="button" onClick=${onJump} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${aria + ', ir a ese momento'}
             class="-my-1 h-8 whitespace-nowrap px-0.5">${label}</button>`
         : label}
       <button type="button" aria-label=${RR.DESIGN_WORDS.pinRemove} title=${RR.DESIGN_WORDS.pinRemove} onMouseDown=${(e) => e.preventDefault()} onClick=${onRemove}
@@ -286,12 +304,12 @@
   /* The pin's number on a change card: a chip shaped like the card's tags (same height, fill and icon weight) with the pin's own icon.
      With onClick it is a button (the card itself is not): it highlights the pin and shows its moment; onHover(true / false)
      follows the mouse so the pin on the picture lights up too. */
-  /* With `time` (a reel's pin) the badge is one label, "Punto 2 · 0:04", like the header of the box next to the point; without it just the number.
+  /* With `time` (a reel's pin) the badge is one label, icon + "2 · 0:04", like the header of the box next to the point; without it just the number.
      state 'on' | 'hover' draws the thin ring that matches the pin's own selected / hover look on the picture. */
   RR.PinBadge = function PinBadge({ n, time = null, state = null, onClick, onHover }) {
     const label = RR.DESIGN_WORDS.pinLabel(n) + (time != null ? ', segundo ' + RR.formatTime(time) : '');
     const inner = time != null
-      ? html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${RR.DESIGN_WORDS.pinLabel(n)}</span><span class="opacity-50" aria-hidden="true">·</span><span class="font-mono">${RR.formatTime(time)}</span>`
+      ? html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span><span class="opacity-50" aria-hidden="true">·</span><span class="font-mono">${RR.formatTime(time)}</span>`
       : html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span>`;
     const cls = cx('rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-xs text-foreground', state === 'on' && 'is-on', state === 'hover' && 'is-hover');
     if (!onClick) return html`<span class=${cls} aria-label=${label} title=${label}>${inner}</span>`;
@@ -315,7 +333,7 @@
      <canvas> copy of a reel passes the VIDEO's { w: videoWidth, h: videoHeight }. While it returns null (metadata not loaded) the
      pins stay hidden, rather than being placed with the canvas' default 300×150 bitmap. */
   /* api (optional, desktop reels only) makes the pins buttons of a full pointer / keyboard model:
-       { playing, movable(pin) -> bool, onMove(pin, { x, y }, final), onOpen(pin), onHover(n | null) (mouse over a sent pin) }.
+       { playing, movable(pin) -> bool, onMove(pin, { x, y }, final), onOpen(pin), focusAfterDrag (the open box's pin: releasing a drag calls onOpen), onHover(n | null) (mouse over a sent pin) }.
        - playing: the sent pins are drawn small and a little transparent (the highlighted and the new one stay normal);
        - movable pins follow a drag (a movement under 4 px is a click) and the arrow keys (1 % of the picture, Shift 5 %); the point
          never leaves the file's content (the empty bands do not count) and is stored in file coordinates. onMove is called while
@@ -323,6 +341,7 @@
        - a click or Enter on a sent pin calls onPinClick(n), on the new pin api.onOpen(pin). Arrow keys on a focused pin never reach
          anything else (video, lists), movable or not; Space is left to the player (data-space-plays). */
   const FADE_MS = 180;   // keep in step with the pin fade in css/theme.css
+  const RAMP_ROOM = 90;   // px of room above the tip at which a box below the point starts moving down to clear the turned drop
   const DROP_H = 38, INV_GAP = 8;   // height of a pin's head above its tip (28px drop + ring) and the margin before it turns back
   RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null, api: pinApi = null, selN, hoverN = null }) {
     const sel = selN !== undefined ? selN : focusN;   // callers with a single highlight (Diseño, phone) pass focusN
@@ -388,10 +407,12 @@
           const show = s && s.x >= vis.left - 0.5 && s.x <= vis.right + 0.5 && s.y >= vis.top - 0.5 && s.y <= vis.bottom + 0.5;
           if (!show) { el.style.visibility = 'hidden'; return; }
           el.style.visibility = '';
+          if (p.state === 'new' && !(live.current.drag.current && live.current.drag.current.key === p.key)) RR.glideNow(el);
           /* A tip near the top edge of what is visible has its head out of view (and out of reach of a finger): the drop turns upside down, head below
              the tip. Back to normal only once the head fits with INV_GAP px to spare, so it does not flicker at the limit. The stored point stays the tip. */
           const room = s.y - vis.top, inv = el.dataset.inv === '1' ? room < DROP_H + INV_GAP : room < DROP_H;
           if (inv) el.dataset.inv = '1'; else delete el.dataset.inv;
+          el.dataset.room = String(Math.round(room));
           el.style.transform = `translate(${s.x - L.left}px, ${s.y - L.top}px)`;
         });
       };
@@ -534,6 +555,7 @@
         if (s.touch) { s.cancelled = true; clearTimeout(s.timer); return; }
       }
       s.moved = true;
+      if (layerRef.current) layerRef.current.setAttribute('data-drag', '');   // keeps the grabbing cursor for the whole drag (css/theme.css)
       clearTimeout(s.timer);
       const c = (mapNow() || s.map).content;
       if (!c.width || !c.height) return;
@@ -545,9 +567,13 @@
       press.current = null;
       clearTimeout(s.timer);
       hideLoupe();
+      if (layerRef.current) layerRef.current.removeAttribute('data-drag');
       if (s.touch && keepField.current && document.activeElement !== keepField.current && keepField.current.isConnected) keepField.current.focus({ preventScroll: true });
-      if (s.moved && s.last) moveTo(s.p, s.last.x, s.last.y, true);
-      else if (e.type === 'pointerup' && !s.cancelled) openPin(s.p);
+      if (s.moved && s.last) {
+        moveTo(s.p, s.last.x, s.last.y, true);
+        // the open box (desktop / iPad layout) takes the cursor back, ready to type; inside this gesture so the iPad keyboard opens (js/ui.js, RR.primeKeyboard)
+        if (pinApi.focusAfterDrag && s.p.state === 'new' && e.type === 'pointerup') { RR.primeKeyboard(); pinApi.onOpen(s.p); }
+      } else if (e.type === 'pointerup' && !s.cancelled) openPin(s.p);
     };
     const onKey = (e, p) => {
       if (e.key.indexOf('Arrow') !== 0) return;
@@ -610,8 +636,9 @@
   };
   /* Places (or moves: same number, same createdAt, same text) the design's point not sent yet. at = { x, y, w, h }: file coordinates and the file's size. */
   RR.placeDesignDraft = (design, at) => {
+    if (RR.designPinDrafts[design.id]) RR.glide();
     RR.setDesignPinDraft(design.id, (old) => ({ ...(old || {}), pin: RR.makePin({
-      n: old ? old.pin.n : RR.nextPinN(design), x: at.x, y: at.y, createdAt: old && old.pin.createdAt,
+      n: old ? old.pin.n : RR.nextPinN(design), x: at.x, y: at.y, createdAt: old && old.pin.createdAt, element: at.element,
       media: { id: design.id, src: design.img, w: at.w, h: at.h } }) }));
   };
 
@@ -647,8 +674,8 @@
      RR.pendingDraft (Reels: js/screens/changes.js, Diseño: RR.DesignReview) and this asks first. True = the question was shown, `proceed` runs later. */
   RR.askLeave = (proceed) => { const g = RR.pendingDraft; return !!(g && g.active && g.askLeave && g.askLeave(proceed)); };
 
-  /* "Señalar en el video / en el diseño" button under the general box (desktop). words = { aimButton, aimIcon, aimExit }.
-     Space still plays / pauses on the reels when it has the focus (data-space-plays); Enter presses it. */
+  /* "Señalar en el diseño" button under the general box (desktop, designs only: on a reel a click on the video always marks a point).
+     words = { aimButton, aimIcon, aimExit }. */
   RR.AimButton = function AimButton({ aim, words }) {
     return html`<button type="button" ref=${aim.btnRef} data-space-plays aria-pressed=${aim.on} aria-label=${aim.on ? words.aimExit : null}
       onClick=${aim.on ? aim.stop : aim.start} class=${cx('rr-aim-btn mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-medium', aim.on && 'is-on')}>
@@ -656,23 +683,26 @@
     </button>`;
   };
 
-  /* The box next to a point (desktop; reels and designs): "Punto N" (+ " · 0:04" on a reel) + ✕, optional library tags, a text box (the cursor goes
-     there by itself), "Eliminar" and "Enviar cambio". Text and tags live in the draft (RR.reelPinDrafts / RR.designPinDrafts), the sending rules
+  /* The box next to a point (desktop; reels and designs): number N (+ " · 0:04" on a reel) + ✕ (discards the point), optional library tags, a text box (the cursor goes
+     there by itself) and "Enviar cambio". Text and tags live in the draft (RR.reelPinDrafts / RR.designPinDrafts), the sending rules
      with whoever owns the box. It opens below the point when the point is in the top half of the picture and above it otherwise, with an arrow to
      the point, and is kept inside the wrapper (sideways too: only the arrow keeps pointing). getPoint() = the tip on screen, or null while it is
      out of view: the box hides. getPoint() may also return { x, y, out: true } (zoomed designs: the point is off the visible part): the box then stays
      on screen, against the edge of the wrapper nearest to the point, with no arrow, and goes back next to the point when it returns.
-     box = { draft: { text, tags? }, title, placeholder, closeLabel, deleteLabel, ariaLabel, focusTick, flash, canSend, onText, onRemoveTag?, onSend, onDiscard }. */
+     box = { draft: { text, tags? }, title, placeholder, closeLabel, ariaLabel, focusTick, canSend, onText, onRemoveTag?, onSend, onDiscard }. */
   RR.PointBox = function PointBox({ box, pin, getPoint, wrapRef }) {
+    const mode = box.mode || 'new';   // 'new': the point not sent yet (text, tags, send) · 'tip': label over a hovered sent pin · 'sent': a sent pin's text with Editar / Eliminar
+    const onMark = box.anchor === 'mark';   // a tip anchored to a mark under the picture (the scrubber's strip), not to a pin: it always sits above its anchor
+    const pinSel = mode === 'new' ? '.rr-pin[data-pin-state="new"]' : `.rr-pin[data-pin-state="sent"][data-pin-n="${pin.n}"]`;
+    const [edit, setEdit] = useState(null);   // 'sent' mode: the text being edited, or null
     const elRef = useRef(null);
     const taRef = useRef(null);
     const sideRef = useRef(null);   // 'down' | 'up': the side the box is on
     const flipTm = useRef(0);
     const liveRef = useRef(null);
-    const d = box.draft;
-    const text = d.text || '';
+    const d = box.draft || {};
+    const text = mode === 'sent' ? (edit == null ? '' : edit) : (d.text || '');
     const tags = d.tags || [];
-    const [flashing, setFlashing] = useState(false);
     const place = () => {
       const el = elRef.current, wrap = wrapRef.current;
       if (!el || !wrap) return;
@@ -681,25 +711,33 @@
       const wr = wrap.getBoundingClientRect();
       const W = wrap.clientWidth, H = wrap.clientHeight;
       const px = pt.x - wr.left, py = pt.y - wr.top;
-      const bw = Math.min(296, W - 16);
+      const bw = Math.min(box.width || 296, W - 16);
       el.style.width = bw + 'px';
       const bh = el.offsetHeight;
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       /* Which side: the half rule picks it when the box opens; after that it stays on its side for as long as it fits, so dragging the point
          across the middle does not make it jump. It changes only when it no longer fits (then it glides over, .is-flip). */
-      const fitsDown = py + (wrap.querySelector('.rr-pin[data-pin-state="new"][data-inv="1"]') ? DROP_H + 8 : 12) + bh <= H - 8, fitsUp = py - 34 - 12 - bh >= 8;
-      let down = sideRef.current == null ? pin.y < 0.5 : sideRef.current === 'down';
-      if (down && !fitsDown && fitsUp) down = false;
+      /* Gap between the point and a box below it: 12 px, growing smoothly to DROP_H + 8 while the pin nears the top edge (its `data-room`, set by RR.PinLayer),
+         so by the time the drop turns over (and its head hangs below the tip) the box is already clear of it and does not jump with the flip. */
+      const pe = wrap.querySelector(pinSel);
+      const room = pe ? parseFloat(pe.dataset.room) : NaN;
+      const ramp = Number.isFinite(room) ? Math.max(0, Math.min(1, (RAMP_ROOM - room) / (RAMP_ROOM - DROP_H - INV_GAP))) : (pe && pe.dataset.inv === '1' ? 1 : 0);
+      const below = 12 + (DROP_H + 8 - 12) * ramp;
+      const fitsDown = py + below + bh <= H - 8, fitsUp = onMark || py - 34 - 12 - bh >= 8;
+      let down = onMark ? false : sideRef.current == null ? pin.y < 0.5 : sideRef.current === 'down';
+      if (onMark) down = false;
+      else if (down && !fitsDown && fitsUp) down = false;
       else if (!down && !fitsUp && fitsDown) down = true;
       else if (!fitsDown && !fitsUp) down = H - py > py;   // neither fits: the roomier side
       if (sideRef.current != null && (sideRef.current === 'down') !== down) { el.classList.add('is-flip'); clearTimeout(flipTm.current); flipTm.current = setTimeout(() => el.classList.remove('is-flip'), 220); }
       sideRef.current = down ? 'down' : 'up';
       // the drop hangs 34px above the tip (css/theme.css .rr-pin-drop): below the point the arrow touches the tip, above it the top of the drop
       // a pin turned upside down (near the top edge, see RR.PinLayer) has its head below the tip: the box clears it
-      const pe = wrap.querySelector('.rr-pin[data-pin-state="new"]');
-      const below = pe && pe.dataset.inv === '1' ? DROP_H + 8 : 12;
-      let top = clamp(down ? py + below : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));
-      let left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8));
+
+      let top = onMark ? Math.max(8, py - 8 - bh) : clamp(down ? py + below : py - 34 - 12 - bh, 8, Math.max(8, H - bh - 8));   // a mark's tip may reach below the picture (the strip is under it)
+      // near either edge the box may stick out of the picture a little so its arrow still points at the point (pins and marks alike)
+      const lo = Math.min(8, px - 14), hi = Math.max(lo, W - bw - Math.min(8, W - px - 14));
+      let left = clamp(px - bw / 2, lo, hi);
       if (pt.out) {
         /* the point is off the visible part: the box sticks to the nearest edge of the wrapper (60 px from the top where the stage's corner buttons are) */
         const ex = (px - W / 2) / (W / 2), ey = (py - H / 2) / (H / 2);
@@ -713,13 +751,24 @@
         const room = vv.offsetTop + vv.height - 8 - wr.top;   // lowest point the box may reach, in the wrapper's coordinates
         if (top2 + bh > room) top2 = Math.max(vv.offsetTop - wr.top + 8, room - bh);
       }
+      RR.glideNow(el);
       el.style.left = left + 'px'; el.style.top = top2 + 'px';
-      el.style.setProperty('--arrow-x', clamp(px - left, 20, bw - 20) + 'px');
+      const ax = clamp(px - left, 14, bw - 14);
+      el.style.setProperty('--arrow-x', ax + 'px');
+      el.style.transformOrigin = ax + 'px ' + (down ? '0' : '100%');   // the opening animation grows from the arrow
       el.dataset.side = pt.out || top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
       el.style.visibility = '';
     };
     liveRef.current = place;
     useLayoutEffect(place);
+    // the hover label follows its pin while the pin is dragged (the pin layer's writes are ignored by the observer below), so it re-places every frame while it shows
+    useEffect(() => {
+      if (mode !== 'tip') return undefined;
+      let raf = 0;
+      const loop = () => { if (liveRef.current) liveRef.current(); raf = requestAnimationFrame(loop); };
+      raf = requestAnimationFrame(loop);
+      return () => cancelAnimationFrame(raf);
+    }, [mode]);
     useEffect(() => {
       const wrap = wrapRef.current;
       if (!wrap) return undefined;
@@ -736,7 +785,7 @@
         clearTimeout(tail); tail = setTimeout(now, until - performance.now() + 20);
       };
       const mo = new MutationObserver((records) => {
-        const own = (n) => (elRef.current && elRef.current.contains(n)) || (n.closest && n.closest('.rr-pin-layer'));
+        const own = (n) => n.closest && n.closest('.rr-ctx, .rr-pin-layer');   // any box (this one, the tip, the sent pin's) and the pins
         if (records.some((r) => !own(r.target))) burst(260);
       });
       mo.observe(wrap, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
@@ -752,22 +801,47 @@
     RR.useAutosize(taRef, text, 96);
     // a point was just placed (or "Señalar" was pressed with this box open): the cursor goes to the text box
     useEffect(() => { if (box.focusTick) RR.takeKeyboard(taRef.current); }, [box.focusTick]);
-    useEffect(() => {
-      if (!box.flash) return undefined;
-      setFlashing(true);
-      const tm = setTimeout(() => setFlashing(false), 900);
-      return () => clearTimeout(tm);
-    }, [box.flash]);
-    return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class=${cx('rr-ctx', flashing && 'is-flash')} style=${{ visibility: 'hidden' }}>
-      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${box.title}</span>
-        <button type="button" aria-label=${box.closeLabel} title=${box.closeLabel} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" class="text-[13px]" /></button></div>
+    useEffect(() => { if (edit != null && taRef.current && document.activeElement !== taRef.current) RR.takeKeyboard(taRef.current); }, [edit == null]);
+    if (mode === 'tip') {
+      return html`<div ref=${elRef} role="tooltip" class=${'rr-ctx rr-tip' + (box.out ? ' is-out' : '')} style=${{ visibility: 'hidden' }}>
+        <div class="rr-ctx-head"><span class="rr-ctx-title">${box.icon !== null && html`<${Icon} name=${box.icon || 'location-dot'} />`}${box.title}</span></div>
+        ${box.body && html`<p class="rr-tip-body">${box.body}</p>`}
+        ${box.lines && html`<ul class="rr-tip-lines">${box.lines.map((l, i) => html`<li key=${i}>${typeof l === 'string' ? l : html`<${Icon} name=${l.icon} /><b>${l.n}</b><span>${l.text}</span>`}</li>`)}</ul>`}
+      </div>`;
+    }
+    if (mode === 'sent') {
+      const saveEdit = () => { const v = (edit || '').trim(); if (!v && !box.canSaveEmpty) return; box.onSave(v); setEdit(null); };
+      return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class="rr-ctx" style=${{ visibility: 'hidden' }}>
+        <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${box.title}</span>
+          <button type="button" aria-label=${edit != null ? 'Cancelar la edición' : 'Cerrar'} title=${edit != null ? 'Cancelar la edición' : 'Cerrar'} onClick=${() => (edit != null ? setEdit(null) : box.onClose())} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
+        ${edit == null && box.tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${box.tags.map((tg, i) => html`<${RR.TagBadge} key=${i} tag=${tg} size="sm" />`)}</div>`}
+        ${edit == null
+          ? (box.body ? html`<p class="rr-sent-text">${box.body}</p>` : null)
+          : html`<textarea ref=${taRef} rows="1" value=${edit} aria-label=${'Comentario del ' + box.ariaLabel} class="rr-ctx-input"
+              onChange=${(e) => setEdit(e.target.value)}
+              onKeyDown=${(e) => {
+                if (e.key === 'Escape') { e.preventDefault(); setEdit(null); }   // first Esc cancels the edit; the screen's Esc (close, then let go) waits
+                else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); saveEdit(); }
+              }}></textarea>`}
+        <div class="rr-ctx-actions">
+          ${edit != null
+            ? html`<${RR.Button} variant="secondary" class="h-11" onClick=${() => setEdit(null)}>Cancelar<//>
+              <${RR.Button} variant="primary" class="h-11" disabled=${!edit.trim() && !box.canSaveEmpty} onClick=${saveEdit}>Guardar<//>`
+            : box.editable && html`
+              <${RR.Button} variant="secondary" class="h-11 rr-btn-del" onClick=${box.onDelete}>Eliminar<//>
+              <${RR.Button} variant="secondary" class="h-11" onClick=${() => { if (box.external) box.onEditExternal(); else { RR.primeKeyboard(); setEdit(box.body || ''); } }}>Editar<//>`}
+        </div>
+      </div>`;
+    }
+    return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class="rr-ctx" style=${{ visibility: 'hidden' }}>
+      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${box.title}${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ RR.demo ? RR.demo.suffix(pin) : ''}</span>
+        <button type="button" aria-label=${box.closeLabel} title=${box.closeLabel} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
       ${tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${tags.map((tg) => html`<${RR.TagBadge} key=${tg.cat + tg.kind + (tg.assetId || '')} tag=${tg} size="sm" staged=${true} onRemove=${() => box.onRemoveTag(tg)} />`)}</div>`}
       <textarea ref=${taRef} rows="1" value=${text} placeholder=${box.placeholder} aria-label=${box.textLabel}
         onChange=${(e) => box.onText(e.target.value)}
         onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (box.canSend) box.onSend(); } }}
         class="rr-ctx-input"></textarea>
       <div class="rr-ctx-actions">
-        <button type="button" onClick=${box.onDiscard} class="rr-ctx-del">${box.deleteLabel}</button>
         <button type="button" disabled=${!box.canSend} onClick=${box.onSend} class="rr-ctx-send rr-btn-fill">${RR.SAVE_LABEL}</button>
       </div>
     </div>`;

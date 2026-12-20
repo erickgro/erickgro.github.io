@@ -130,7 +130,7 @@
       <div ref=${boxRef} class="absolute inset-0 flex items-center justify-center p-4" style=${{ touchAction: 'none', cursor: view.s > 1 ? 'grab' : onBlank ? 'default' : 'zoom-in' }}
         onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onCancel}>
         <img src=${RR.src(src)} alt=${alt} draggable="false" data-rr-media=""
-          style=${{ transform: `translate(${tx}px, ${view.y}px) scale(${view.s})`, transition: live ? 'none' : 'transform 220ms ease-out', cursor: aiming ? 'crosshair' : undefined, '--zs': view.s }}
+          style=${{ transform: `translate(${tx}px, ${view.y}px) scale(${view.s})`, transition: live ? 'none' : 'transform 220ms ease-out', '--zs': view.s }}
           class=${cx('max-h-full max-w-full select-none rounded-lg object-contain', aiming && 'is-aiming')} />
       </div>
       ${/* A real button, "+" to zoom in and "−" to zoom out. Dark fill with a
@@ -310,7 +310,6 @@
     const pinFocus = RR.usePinFocus(d.comments.filter((c) => c.pin).map((c) => c.pin.n));
     const [aiming, setAiming] = useState(false);   // the "Señalar en el diseño" mode
     const [boxTick, setBoxTick] = useState(0);     // +1 = the cursor goes into the box (a point was just placed)
-    const [boxFlash, setBoxFlash] = useState(0);   // +1 = highlight the open box
     const [leave, setLeave] = useState(null);      // the "¿Salir sin enviar tu cambio?" sheet: { mode: 'leave' | 'approve', proceed }
     const aimBtnRef = useRef(null);                // the panel's button: the focus goes back to it when a box closes
     const stageRef = useRef(null);
@@ -337,7 +336,7 @@
     const startAim = () => {
       if (!takes) return;
       const dr = RR.designPinDrafts[d.id];
-      if (RR.reelDraftHasContent(dr)) { setBoxTick((k) => k + 1); setBoxFlash((k) => k + 1); return; }   // one box at a time: back to the open one
+      if (dr && RR.reelDraftHasContent(dr)) { setAiming(true); return; }   // a box with text stays: the next click moves it with its text
       if (dr) RR.setDesignPinDraft(d.id, null);   // an empty box closes (and its point goes)
       setAiming(true);
     };
@@ -353,7 +352,8 @@
       const at = map && map.toMedia(clientX, clientY);
       if (!at) return;
       RR.primeKeyboard();   // iPad: still inside the tap (SwipeImage calls pick from pointerup), see js/ui.js
-      RR.placeDesignDraft(d, { x: at.x, y: at.y, w: map.natural.w, h: map.natural.h });
+      const element = RR.demo ? RR.demo.pick(d.img, 0, at) : null;   // PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md)
+      RR.placeDesignDraft(d, { x: at.x, y: at.y, w: map.natural.w, h: map.natural.h, element });
       pinFocus.clear();
       setAiming(false);   // the cursor goes to the point's box, not back to the button
       setBoxTick((k) => k + 1);
@@ -407,7 +407,7 @@
     const sentPins = d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }));
     const shownSent = showPins || aiming ? sentPins : [];
     const layerPins = !inline || !editable ? [] : newPin ? [...shownSent, { key: 'new', n: newPin.n, x: newPin.x, y: newPin.y, state: 'new' }] : shownSent;
-    // a change just sent, or a card's "Punto N" label picked, turns the switch back on (a pin must never vanish the moment it is added or asked for)
+    // a change just sent, or a card's pin label picked, turns the switch back on (a pin must never vanish the moment it is added or asked for)
     const prevSent = useRef(sentPins.length);
     useEffect(() => { if (sentPins.length > prevSent.current && !showPins) setShowPins(true); prevSent.current = sentPins.length; }, [sentPins.length]);
     useEffect(() => { if (pinFocus.jump && !showPins) setShowPins(true); }, [pinFocus.jump]);
@@ -421,12 +421,13 @@
         if (final) dispatch({ type: 'D_UPDATE_COMMENT', id: d.id, commentId: p.key, pin: at });
       },
       onOpen: () => setBoxTick((k) => k + 1),
+      focusAfterDrag: true,
       onHover: pinFocus.setHoverN,
       loupe: () => ({ src: RR.src(d.img) }),
     } : null;
     const box = boxDraft ? {
-      draft: boxDraft, focusTick: boxTick, flash: boxFlash, canSend: RR.reelDraftCanSend(boxDraft),
-      title: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), placeholder: RR.DESIGN_WORDS.boxPlaceholder, closeLabel: RR.DESIGN_WORDS.boxClose, deleteLabel: RR.DESIGN_WORDS.boxDelete,
+      draft: boxDraft, focusTick: boxTick, canSend: RR.reelDraftCanSend(boxDraft),
+      title: String(boxDraft.pin.n), placeholder: RR.DESIGN_WORDS.boxPlaceholder, closeLabel: RR.DESIGN_WORDS.boxClose,
       ariaLabel: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), textLabel: 'Comentario del ' + RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n),
       onText: (v) => RR.patchDesignDraft(d.id, { text: v }), onSend: sendBox, onDiscard: () => closeBox(true),
     } : null;
@@ -589,6 +590,7 @@
                  pin of the design left behind never fades out over the next one. */''}
             <${RR.PinLayer} key=${d.id} pins=${layerPins} focusN=${pinFocus.on} selN=${pinFocus.selN} hoverN=${pinFocus.hoverN} getMedia=${stageMedia} clipRef=${clipRef}
               onPinClick=${(n) => (pinFocus.selN === n ? pinFocus.deselect() : pinFocus.jumpTo(n))} api=${pinApi} />
+            ${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ inline && RR.DemoLayer && html`<${RR.DemoLayer} src=${d.img} getMedia=${stageMedia} clipRef=${clipRef} aiming=${aiming} selN=${pinFocus.selN} hoverN=${pinFocus.hoverN} sent=${d.comments} draft=${boxDraft} />`}
             ${aiming && html`<span role="status" class="rr-aim-banner"><${Icon} name=${RR.DESIGN_WORDS.aimIcon} />${RR.isTouch ? RR.DESIGN_WORDS.aimBannerTouch : RR.DESIGN_WORDS.aimBanner}</span>`}
             ${box && html`<${RR.PointBox} box=${box} pin=${box.draft.pin} wrapRef=${stageRef} getPoint=${boxPoint} />`}
           </div>

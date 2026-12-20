@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "media": {
+  "src": "assets/diseño/f273893346e46e1d56662adf7afdf960.jpg",
+  "kind": "image",
+  "width": 1200,
+  "height": 1786
+ },
+ "source": {
+  "name": "manual",
+  "version": "1"
+ },
+ "createdAt": "2026-12-19T00:00:00Z",
+ "elements": [
+  {
+   "id": "patron",
+   "label": "Patrón de cuartos de círculo",
+   "kind": "object",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 1
+   }
+  },
+  {
+   "id": "forma-1",
+   "label": "Cuarto de círculo azul",
+   "kind": "object",
+   "box": {
+    "x": 0.008,
+    "y": 0,
+    "w": 0.242,
+    "h": 0.165
+   }
+  },
+  {
+   "id": "forma-2",
+   "label": "Cuarto de círculo azul",
+   "kind": "object",
+   "box": {
+    "x": 0.255,
+    "y": 0,
+    "w": 0.245,
+    "h": 0.165
+   }
+  }
+ ]
+}

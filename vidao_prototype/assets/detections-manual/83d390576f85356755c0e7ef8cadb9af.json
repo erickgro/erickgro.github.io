@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "media": {
+  "src": "assets/diseño/83d390576f85356755c0e7ef8cadb9af.jpg",
+  "kind": "image",
+  "width": 735,
+  "height": 524
+ },
+ "source": {
+  "name": "manual",
+  "version": "1"
+ },
+ "createdAt": "2026-12-19T00:00:00Z",
+ "elements": [
+  {
+   "id": "logo",
+   "label": "Logo",
+   "kind": "logo",
+   "box": {
+    "x": 0.04,
+    "y": 0.19,
+    "w": 0.86,
+    "h": 0.7
+   }
+  },
+  {
+   "id": "forma-superior",
+   "label": "Forma superior",
+   "kind": "object",
+   "box": {
+    "x": 0.19,
+    "y": 0.19,
+    "w": 0.77,
+    "h": 0.31
+   }
+  },
+  {
+   "id": "forma-inferior",
+   "label": "Forma inferior",
+   "kind": "object",
+   "box": {
+    "x": 0.545,
+    "y": 0.76,
+    "w": 0.185,
+    "h": 0.13
+   }
+  }
+ ]
+}

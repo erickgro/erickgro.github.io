@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v4.1';
+RR.VERSION = 'v4.8';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -365,27 +365,22 @@ RR.DESIGN_WORDS = {
   aimBannerTouch: 'Toca sobre lo que quieres cambiar',
   boxPlaceholder: '¿Qué quieres cambiar aquí?',
   boxClose: 'Cerrar y descartar el punto',
-  boxDelete: 'Eliminar',
 };
 /* pins on a reel; the chip and the card number reuse RR.DESIGN_WORDS.pinLabel / pinRemove, the phone button RR.DESIGN_WORDS.pinMark.
-   Desktop: the "Señalar en el video" mode (button + banner) and the box next to the point. In step 4 the button becomes
-   "Seleccionar elemento": change the words and the icon here, and what the click does in `pick` (Player, js/screens/main.js). */
+   Desktop: the box next to the point (a click on the video places it, `pick` in Player, js/screens/main.js). */
 RR.REEL_PIN_WORDS = {
   hintTouch: 'Toca el video para marcar un punto',   // phone "Marcar punto" mode
   placeholder: '¿Qué quieres cambiar en este punto?',
   timeLocked: 'El punto ya marca este momento del video',
-  aimButton: 'Señalar en el video',
-  aimIcon: 'location-dot',
-  aimExit: 'Salir de Señalar en el video',
-  aimBanner: 'Haz clic sobre lo que quieres cambiar · Esc para salir',
-  aimBannerTouch: 'Toca sobre lo que quieres cambiar',
   boxPlaceholder: '¿Qué quieres cambiar aquí?',
-  boxTitle: (n, time) => `Punto ${n} · ${time}`,
+  boxTitle: (n, time) => `${n} · ${time}`,   // icon + number + moment, no word "Punto" (same as the card's badge)
+  changesRequested: (n) => `Cambios · ${n}`,   // desktop, under the picture, instead of "Aprobar reel" once the reel has changes (information only)
   boxClose: 'Cerrar y descartar el punto',
-  boxDelete: 'Eliminar',
-  libTarget: (n) => `Se agregará al Punto ${n}`,
-  showPoints: 'Mostrar puntos',   // the controls' switch (only on a reel with pins)
-  showIcon: 'location-dot',
+  showPoints: 'Mostrar puntos',   // the phone's switch and the desktop eye while the pins are hidden (only on a reel with pins)
+  showIcon: 'location-dot',       // the phone's switch
+  hidePoints: 'Ocultar puntos',   // the desktop eye while the pins show
+  eyeOn: 'eye',
+  eyeOff: 'eye-slash',
 };
 
 /* LONG-NAME TEST MODE. Add #largos to the end of the address (e.g. .../index.html#largos) to replace every

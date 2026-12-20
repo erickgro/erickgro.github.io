@@ -155,6 +155,8 @@ html, body {
 /* solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
    take the calmer --primary-fill. Text stays dark (--primary-fg). */
 .rr-btn-fill { background-color: rgb(var(--primary-fill)); color: rgb(var(--primary-fg)); }
+.rr-btn-danger { background-color: rgb(var(--danger)); color: rgb(var(--primary-fg)); }
+@media (hover: hover) { .rr-btn-danger:hover { background-color: rgb(var(--danger) / .9); } }
 @media (hover: hover) { .rr-btn-fill:hover { background-color: rgb(var(--primary-fill) / .9); } }
 
 /* a tag waiting in the text box (chosen, not sent yet). A faint tint of the accent colour plus a thin
@@ -183,6 +185,19 @@ html, body {
    Added automatically by GridBadge in js/screens/library.js: first "tight", then "tighter" if still too wide. */
 .rr-badge-tight { letter-spacing: 0 !important; padding-left: 4px !important; padding-right: 4px !important; }
 .rr-badge-tighter { font-size: 10px !important; }
+
+/* Reels on desktop: JS sets `cursor: default` on the empty bands (the pin cursor, below, is over the picture only).
+   Fullscreen is the picture's whole column (.rr-reel-col: picture + pins + the point's box + our controls): the picture fills the height left
+   by the controls, centred on black. */
+/* The pin cursor (reels while pointing; designs in "Señalar en el diseño"): a native CSS cursor, a plain white drop (24×24, 48×48 for 2x screens) whose
+   bottom tip is the hot spot (12, 21), so the point lands exactly where the tip is. The 1x line comes first for browsers that do not understand image-set in `cursor`. */
+.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 12 21, crosshair; }
+.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: -webkit-image-set(url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 1x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 2x) 12 21, crosshair; }
+.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: image-set(url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 1x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 2x) 12 21, crosshair; }
+.rr-reel-col:fullscreen, .rr-reel-col:-webkit-full-screen { width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; background: #000; padding: 0 0 12px; box-sizing: border-box; }
+.rr-reel-col:fullscreen .rr-reel-pic, .rr-reel-col:-webkit-full-screen .rr-reel-pic { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; }
+.rr-reel-col:fullscreen .rr-reel-box, .rr-reel-col:-webkit-full-screen .rr-reel-box { width: auto; height: 100%; border-radius: 0; }
+.rr-reel-col:fullscreen .rr-controls, .rr-reel-col:-webkit-full-screen .rr-controls { width: min(560px, calc(100% - 48px)); flex: none; }
 
 /* Samsung Internet video workaround (see the note above RR.ReelCanvas in js/ui.js before removing).
    .rr-video-hidden hides the real <video> while a <canvas> copy shows the picture (canvas mode only).
@@ -1117,30 +1132,34 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 
 /* PINS (points marked on a design or a reel frame; js/pins.js). Look from drafts/pines-en-diseno.png.
    Geometry: .rr-pin is a 0×0 anchor placed exactly AT the marked point (the stored point is the TIP, not the centre).
-   .rr-pin-drop is a 28px square with one sharp corner (bottom-left), turned -45° so that corner points straight down: after the turn
-   the corner sits 14·√2 = 19.8px below the square's centre, so the square's centre is put 19.8px above the anchor and the tip lands
-   on it. Pins live outside the zoomed picture, so they keep their size at any zoom. States: sent (white), new (green + halo,
+   .rr-pin-drop is a 28px square with one sharp corner (bottom-left) placed ON the anchor and turned -45° around that corner (transform-origin), so the corner
+   points straight down at the point and the head sits 19.8px above it. Turned 135° around the same corner it hangs below (data-inv); the tip never moves,
+   neither when it turns over nor when it grows (scale). Pins live outside the zoomed picture, so they keep their size at any zoom. States: sent (white), new (green + halo,
    not sent yet), is-dim (another pin is highlighted), is-on (highlighted: ring in the "you are here" colour). */
 .rr-pin-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-.rr-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform; }
+.rr-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform;
+  /* the shadow is on the (unturned) anchor: on the turned drop it would turn with it and point sideways */
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / .35)) drop-shadow(0 2px 6px rgb(0 0 0 / .25)); }
+/* a point moved by a click glides to its new place (RR.glide in js/pins.js); a drag never does */
+.rr-pin.is-glide { transition: transform 180ms ease-out; }
 .rr-pin.is-new, .rr-pin.is-on, .rr-pin.is-hover { z-index: 2; }
-.rr-pin-drop { position: absolute; left: -14px; top: -33.799px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50% 50% 50% 0;
+.rr-pin-drop { position: absolute; left: 0; top: -28px; transform-origin: 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg); display: flex; align-items: center; justify-content: center;
-  background: rgb(var(--foreground)); color: rgb(var(--background)); font: 600 13px/1 var(--font-sans);
-  box-shadow: 0 0 0 2px rgb(var(--background)), 0 4px 10px rgb(0 0 0 / .45); transition: opacity .15s, box-shadow .15s, scale .15s, translate .15s; }
-.rr-pin-drop > span { transform: rotate(45deg); }
+  background: #fff; color: #111; font: 600 13px/1 var(--font-sans);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .55); transition: opacity .15s, box-shadow 150ms ease-out, background-color 150ms ease-out, scale 150ms ease-out, translate 150ms ease-out, transform 220ms ease-in-out; }   /* the drop turns over smoothly when it flips near the top edge */
+.rr-pin-drop > span { transform: rotate(45deg); transition: transform 220ms ease-in-out; }
 /* upside down (js/pins.js, tip near the top edge): the sharp corner points up at the tip, the head hangs below it, the number stays upright */
-.rr-pin[data-inv="1"] .rr-pin-drop { top: 5.8px; transform: rotate(135deg); }
+.rr-pin[data-inv="1"] .rr-pin-drop { transform: rotate(135deg); }
 .rr-pin[data-inv="1"] .rr-pin-drop > span { transform: rotate(-135deg); }
 .rr-pin-drop.is-click { pointer-events: auto; cursor: pointer; }
 /* hit area of 44px around the 28px drop; movable pins take the finger (no page scroll while dragging) */
-.rr-pin-layer.is-fade .rr-pin-drop { animation: rr-pin-fade 180ms ease-out; }
+.rr-pin-layer.is-fade .rr-pin:not(.is-new) .rr-pin-drop { animation: rr-pin-fade 180ms ease-out; }   /* the point being added appears at once */
 .rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { opacity: 0 !important; transition: opacity 180ms ease-in; pointer-events: none; }
 @keyframes rr-pin-fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .rr-pin-layer.is-fade .rr-pin-drop { animation: none; } .rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rr-pin-layer.is-fade .rr-pin-drop { animation: none; } .rr-pin-layer .rr-pin.is-leaving .rr-pin-drop { transition: none; } .rr-pin.is-glide { transition: none; } }
 .rr-pin-drop.is-click::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
 .rr-pin-drop.is-move { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.rr-pin-drop.is-move:active { cursor: grabbing; }
+.rr-pin-drop.is-move:active, .rr-pin-layer[data-drag] .rr-pin-drop { cursor: grabbing; }   /* data-drag: set by RR.PinLayer for the whole drag */
 /* Finger loupe (RR.PinLayer api.loupe): 96px round view, ×3, of the spot under the dragged pin's tip; the cross marks the tip */
 .rr-loupe { display: none; position: absolute; left: 0; top: 0; z-index: 9; width: 96px; height: 96px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%;
   background-color: rgb(0 0 0 / .85); background-repeat: no-repeat; box-shadow: 0 4px 16px rgb(0 0 0 / .55); pointer-events: none; }
@@ -1157,7 +1176,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-tick.is-cm { border: 1.5px solid rgb(var(--foreground) / .8); background: rgb(0 0 0 / .4); }
 .rr-tick.is-pin.is-off { opacity: .3; }
 .rr-tick.is-on { transform: scale(1.5); }
-.rr-tick.is-pin.is-new { background: rgb(var(--selected)); box-shadow: 0 0 0 2px rgb(var(--selected) / .45); }   /* the point being added: the same green as its pin */
+.rr-tick.is-pin.is-new { background: rgb(var(--selected)); box-shadow: 0 0 0 1px rgb(0 0 0 / .5); }   /* the point being added: the same green as its pin */
 .rr-scrub-bubble { position: absolute; bottom: 100%; margin: 0 0 6px; transform: translateX(-50%); min-width: 40px; height: 24px; padding: 0 8px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 8px;
   background: rgb(0 0 0 / .85); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); color: #fff; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; pointer-events: none; z-index: 12; }
 .rr-scrub-bubble::before, .rr-scrub-bubble::after { content: ''; position: absolute; left: 50%; top: 100%; border-style: solid; border-color: transparent; border-bottom-width: 0; }
@@ -1181,11 +1200,16 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* a sent pin is fully visible at its own second and fades out toward the edges of its ±1 s window: --near (0–1) is set by the player on every frame
    (updateNear in js/screens/main.js); --k is the state's own transparency (stepped back, playing). Selected, hovered and the open box's pin stay normal. */
 .rr-pin-layer.is-fade .rr-pin:not(.is-new):not(.is-on):not(.is-hover) .rr-pin-drop { opacity: calc(var(--near, 1) * var(--k, 1)); }
-.rr-pin.is-new .rr-pin-drop { background: rgb(var(--selected)); color: rgb(var(--primary-fg)); }
-.rr-pin.is-new .rr-pin-drop::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid rgb(var(--selected) / .5); pointer-events: none; }
+/* Active (the point being added, the selected sent one): brand green with a dark number (white on it is 2.4:1, the dark one 7.4:1), a white ring inside and a
+   thin dark line outside. It grows 15 % from its tip (the transform origin is the sharp corner), so the tip stays put with no compensation. */
+.rr-pin.is-new .rr-pin-drop, .rr-pin.is-on .rr-pin-drop { background: rgb(var(--selected)); color: rgb(var(--primary-fg)); box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px rgb(0 0 0 / .6); scale: 1.15; }
 .rr-pin.is-dim { --k: .45; }
-.rr-pin.is-hover .rr-pin-drop { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--current) / .45), 0 4px 10px rgb(0 0 0 / .45); }
-.rr-pin.is-on .rr-pin-drop { box-shadow: 0 0 0 2px rgb(var(--background)), 0 0 0 4px rgb(var(--current)), 0 4px 10px rgb(0 0 0 / .45); }
+/* A click on a card: one wave out of the pin's drop (js/screens/main.js adds .is-pulse for 700 ms). The ring is centred on the drop (19.8px above the tip, below it when upside down). */
+.rr-pin.is-pulse::after { content: ''; position: absolute; left: -14px; top: -33.8px; width: 28px; height: 28px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgb(var(--selected));
+  pointer-events: none; animation: rr-pin-pulse 600ms ease-out 1 both; }
+.rr-pin[data-inv="1"].is-pulse::after { top: 5.8px; }
+@keyframes rr-pin-pulse { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(2.4); } }
+@media (prefers-reduced-motion: reduce) { .rr-pin.is-pulse::after { animation: none; display: none; } }
 /* Number on a change card */
 /* A card with a pin can be clicked (highlights its pin); the other cards step back while one is highlighted */
 /* the card's pin label shows the same state as its pin on the picture: selected = ring, hover = a fainter ring */
@@ -1206,23 +1230,18 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm.is-pin-on,
   .rr-cm-card .rr-cm-list.rr-cm-list .rr-cm.rr-cm.is-pin-on:hover { box-shadow: inset 0 0 0 1px rgb(var(--current) / .6); }
 }
-@media (prefers-reduced-motion: reduce) { .rr-pin-drop, .rr-cm { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .rr-pin-drop, .rr-pin-drop > span, .rr-cm { transition: none; } }
 
-/* "Señalar en el video / en el diseño" (desktop): the panel's button, the white frame and the banner on the picture, the same button in a reel's fullscreen,
+/* "Señalar en el diseño" (desktop): the panel's button, the white frame and the banner on the picture,
    and the box next to a point (.rr-ctx, placed by RR.PointBox in js/pins.js; --arrow-x = where its arrow points, data-side = which edge has it). */
 .rr-aim-btn { background: transparent; color: rgb(var(--foreground)); transition: background-color 150ms, border-color 150ms; }
 .rr-aim-btn:hover { background: rgb(var(--surface-2)); }
 .rr-aim-btn.is-on { background: rgb(var(--surface-2)); border-color: rgb(var(--foreground)); }
-.rr-reel-box.is-aiming { outline: 3px solid #fff; outline-offset: 0; cursor: crosshair; }
 .rr-dstage .rr-aim-banner { max-width: calc(100% - 300px); }   /* keeps clear of the share / download buttons in the corner */
 .rr-dstage img.is-aiming { outline: calc(3px / var(--zs, 1)) solid #fff; outline-offset: 0; }   /* the image scales with the zoom, the frame keeps 3px */
 .rr-aim-banner { position: absolute; left: 50%; top: 12px; z-index: 4; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px;
   max-width: calc(100% - 24px); min-height: 32px; padding: 6px 12px; border-radius: 16px; background: rgb(0 0 0 / .72); color: #fff;
   font-size: 13px; line-height: 1.25; text-align: center; pointer-events: none; }
-.rr-fs-aim { display: none; position: absolute; top: 16px; right: 16px; z-index: 6; height: 44px; align-items: center; gap: 8px; padding: 0 16px;
-  border: 0; border-radius: 12px; background: rgb(0 0 0 / .7); color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; }
-.rr-reel-box:fullscreen .rr-fs-aim { display: inline-flex; }
-.rr-reel-box:-webkit-full-screen .rr-fs-aim { display: inline-flex; }
 .rr-acc-target { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 0 16px; font-size: 13px; color: rgb(var(--selected)); }
 .rr-ctx { position: absolute; z-index: 6; box-sizing: border-box; border-radius: 14px; background: rgb(var(--surface)); color: rgb(var(--foreground));
   border: 1px solid rgb(var(--border)); box-shadow: 0 10px 28px rgb(0 0 0 / .5); }
@@ -1230,22 +1249,54 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   background: rgb(var(--surface)); border: 1px solid rgb(var(--border)); }
 .rr-ctx[data-side="down"]::before { top: -7px; border-right: 0; border-bottom: 0; }
 .rr-ctx[data-side="up"]::before { bottom: -7px; border-left: 0; border-top: 0; }
-.rr-ctx.is-flash { animation: rr-ctx-flash 900ms ease-out; }
-@keyframes rr-ctx-flash { 0%, 60% { box-shadow: 0 0 0 3px rgb(var(--selected)), 0 10px 28px rgb(0 0 0 / .5); } 100% { box-shadow: 0 10px 28px rgb(0 0 0 / .5); } }
-.rr-ctx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 0 12px; }
+/* Opening: the box grows from the side of its point (transform-origin is set by RR.PointBox on its arrow and edge); not repeated when it moves or when typing */
+.rr-ctx { animation: rr-ctx-in 160ms ease-out; }
+@keyframes rr-ctx-in { from { opacity: 0; scale: .4; } }
+/* inherits: the arrow is the box's ::before, which only sees the value if it inherits it */
+@property --arrow-x { syntax: '<length-percentage>'; inherits: true; initial-value: 50%; }
+/* a point moved by a click: the box glides with it (RR.glide in js/pins.js) */
+.rr-ctx.is-glide { transition: left 180ms ease-out, top 180ms ease-out, --arrow-x 180ms ease-out; }
+.rr-ctx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 6px 0 12px; }
 .rr-ctx-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 13px; font-weight: 600; }
-.rr-ctx-x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -2px -6px 0; border: 0;
-  border-radius: 10px; background: transparent; color: rgb(var(--muted)); cursor: pointer; }
-.rr-ctx-x:hover { color: rgb(var(--foreground)); }
+/* the ✕ is a 44px icon button like RR.IconButton (17px icon, foreground colour, round hover); its margins centre it on the title's 20px line */
+.rr-ctx-x { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -12px -2px -12px 0; border: 0;
+  border-radius: 9999px; background: transparent; color: rgb(var(--foreground) / .6); font-size: 17px; cursor: pointer; transition: background-color 150ms, color 150ms; }
+.rr-ctx-x:hover { background: rgb(var(--surface-2)); color: rgb(var(--foreground) / .9); }
 .rr-ctx-input { display: block; width: 100%; box-sizing: border-box; resize: none; border: 0; outline: 0; background: transparent; color: inherit;
   padding: 4px 12px 8px; font-size: 15px; line-height: 24px; }
 .rr-ctx-input::placeholder { color: rgb(var(--muted)); }
 .rr-ctx-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 8px 8px; }
-.rr-ctx-del { height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: transparent; color: rgb(var(--muted)); font-size: 14px; font-weight: 500; cursor: pointer; }
-.rr-ctx-del:hover { color: rgb(var(--foreground)); background: rgb(var(--surface-2)); }
 .rr-ctx-send { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 150ms; }
 .rr-ctx-send:disabled { opacity: .3; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .rr-ctx.is-flash { animation: none; box-shadow: 0 0 0 3px rgb(var(--selected)), 0 10px 28px rgb(0 0 0 / .5); } }
+@media (prefers-reduced-motion: reduce) { .rr-ctx { animation: none; } .rr-ctx.is-glide { transition: none; } }
+/* Label over a hovered sent pin (RR.PointBox mode 'tip'): grows from the pin in 90 ms and shrinks back when the mouse leaves; the mouse goes through it. */
+.rr-ctx.rr-tip { pointer-events: none; z-index: 5;   /* above the pins (the layer is z 5 and comes first), behind the box of a point being added (6) */
+  animation: rr-tip-in 90ms ease-out; padding-bottom: 10px; }
+.rr-ctx.rr-tip.is-out { animation: rr-tip-out 90ms ease-in forwards; }
+@keyframes rr-tip-in { from { opacity: 0; scale: .4; } }
+@keyframes rr-tip-out { to { opacity: 0; scale: .4; } }
+.rr-tip-body { margin: 2px 12px 0; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere;
+  font-size: 14px; line-height: 1.35; white-space: pre-line; }
+.rr-tip .rr-ctx-head { padding-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .rr-ctx.rr-tip, .rr-ctx.rr-tip.is-out { animation: none; } }
+/* the tip over a group of marks: one line per change, cut with "…" */
+.rr-tip-lines { margin: 2px 0 0; padding: 0 12px; list-style: none; font-size: 14px; line-height: 20px; }
+.rr-tip-lines li { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rr-tip-lines li > svg, .rr-tip-lines li > i { flex: none; font-size: 11px; opacity: .8; }
+.rr-tip-lines li > b { flex: none; font-weight: 600; }
+.rr-tip-lines li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* desktop, under the picture: the reel has changes (information only, not a button; same height as "Aprobar reel") */
+.rr-desk-requested { display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; margin: 0; font-size: 15px; font-weight: 500; }
+/* in the reel's header it lines up with the title (top), not the header's middle */
+.rr-reel-header.rr-reel-header-in .rr-desk-actions:has(.rr-desk-requested) { align-self: flex-start; }
+.rr-reel-header.rr-reel-header-in .rr-desk-actions > .rr-desk-requested { height: 24px; min-height: 0; margin: 0; font-size: 15px; line-height: 24px; }
+/* the whole card lit while the mouse is over its pin or its mark (the inset ring keeps it from moving or overflowing the list) */
+.rr-cm.is-hl { background: rgb(var(--surface-2)); box-shadow: inset 0 0 0 1px rgb(var(--current) / .4); }
+.rr-cm-list .rr-cm.is-hl { box-shadow: inset 0 0 0 1px rgb(var(--current) / .4); }
+/* Globe of a sent pin (mode 'sent'): its text and Editar / Eliminar */
+.rr-ctx button.rr-btn-del { color: rgb(var(--danger)); }
+.rr-sent-text { margin: 2px 12px 4px; font-size: 15px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+
 
 /* Phone "Pedir cambios" of a design while "Marcar punto" is on: the list and the composer hide so the image gets all the height
    (it is already object-contain, no zoom) and nearly all the width (the side margin only keeps clear of the ✕, so it moves on top), and the tap that places the point never zooms the page or opens the magnifier /
@@ -1282,14 +1333,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-side-col.is-drawer.is-open { visibility: visible; transform: none; transition: transform .18s ease; }
 }
 
-/* The pins' marks above the scrubber (ScrubMarks in js/screens/main.js): a 26px strip above the track (always reserved on a reel's player,
+/* The pins' marks above the scrubber (ScrubMarks in js/screens/main.js): their own 28px row above the track (always reserved on a reel's player,
    so the first mark never changes the height); each mark a 10px circle (14px when highlighted) in a button whose width is set in JS
-   (up to 22px each side, stopping halfway to the neighbour; --cx = where the circle's centre is) and 44px tall (the strip + 8px above +
-   10px into the track's top). */
-.rr-marks { position: absolute; left: 0; right: 0; top: -26px; height: 26px; pointer-events: none; }
-.rr-mark { position: absolute; top: 0; height: 26px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
-.rr-mark::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; bottom: -10px; }
-.rr-mark > span { position: absolute; left: var(--cx); bottom: 11px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgb(var(--foreground) / .55); transition: transform .15s, background-color .15s, opacity .15s; transform-origin: 50% 100%; }
+   (up to 22px each side, stopping halfway to the neighbour; --cx = where the circle's centre is) and as tall as the row, so its hit area
+   never reaches into the track and the scrubber can be dragged anywhere. */
+.rr-marks { position: absolute; left: 0; right: 0; top: -28px; height: 28px; pointer-events: none; }
+.rr-mark { position: absolute; top: 0; height: 28px; padding: 0; border: 0; background: transparent; cursor: pointer; pointer-events: auto; }
+.rr-mark > span { position: absolute; left: var(--cx); bottom: 9px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgb(var(--foreground) / .55); transition: transform .15s, background-color .15s, opacity .15s; transform-origin: 50% 100%; }
 .rr-mark.is-new > span { background: rgb(var(--selected)); }
 .rr-mark.is-on > span { background: rgb(var(--current)); transform: scale(1.4); }
 /* "Mostrar puntos" off: the circles are faded and crossed by a diagonal line, so it reads that their pins are hidden on the video */
@@ -1302,3 +1352,16 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-mark:focus-visible { outline: 2px solid rgb(var(--current)); outline-offset: 0; border-radius: 6px; }
 .rr-pins-toggle:not(.is-on) { opacity: .5; }
 .rr-ctx.is-flip { transition: top .2s ease; }
+
+/* =====================================================================
+   PORTFOLIO DEMO — NOT A PRODUCT FEATURE (js/demo-detections.js, only with #demo in the address; see AGENTS.md "Portfolio demo").
+   Delete this whole block with the demo. Colours are the pins' own (--selected = the new / selected pin, --current = hover),
+   so restyling the pins restyles this too.
+   ===================================================================== */
+.rr-demo-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.rr-demo-box { position: absolute; left: 0; top: 0; box-sizing: border-box; border: 2px solid rgb(var(--current)); border-radius: 6px; background: rgb(var(--current) / .12); will-change: transform; }
+.rr-demo-box.is-pin { border-color: rgb(var(--selected)); background: rgb(var(--selected) / .12); }
+.rr-demo-name { position: absolute; left: -2px; bottom: 100%; margin-bottom: 4px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 3px 8px; border-radius: 6px; font: 600 12px/1.2 var(--font-sans); color: rgb(var(--background)); background: rgb(var(--current)); box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
+.rr-demo-box.is-pin .rr-demo-name { background: rgb(var(--selected)); }
+.rr-demo-box.is-low .rr-demo-name { bottom: auto; top: 4px; left: 4px; margin: 0; }

@@ -39,7 +39,13 @@ also stores `t` and `frame` (`RR.makePin`, `RR.seekTo`) and **no picture of the 
 The reel point not sent yet lives in `RR.reelPinDrafts` (`js/pins.js`), shared by the desktop player (`RR.MainScreen`) and the phone
 "Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.patchReelDraft` / `RR.placeReelDraft` so both layouts follow.
 On desktop (v3.145) the draft is also the open box next to the point (`{ pin, text, tags }`, drawn by `RR.PointBox` in `js/pins.js`, sent through
-`RR.panelApi`); a click on the video only lets go of the selection (it no longer plays / pauses) and only the "Señalar en el video" mode places a point (`DECISIONS.md` §8).
+`RR.panelApi`); a click on the video places a point (pause + pin; it never plays / pauses) where the reel takes changes (v4.3: no "Señalar en el video" mode; fullscreen is the whole `.rr-reel-col`; sent pins are hidden while playing, the eye toggles them; `DECISIONS.md` §8). The point's box has no "Eliminar" (also on Diseño).
+A sent pin (v4.5, `DECISIONS.md` §8 "A sent pin"): hover label and click globe are `RR.PointBox` modes `'tip'` / `'sent'` (no second component); edit / delete go through `RR.panelApi[key]` (`edit`, `remove`) so they are the panel's own actions;
+the pulse is a class added to the existing `.rr-pin`. Don't make any of them remount a pin (`PC.mounts()`), and keep `PointBox`'s observer ignoring every `.rr-ctx`.
+Marks row and labels (v4.6, `DECISIONS.md` §8): marks live in their own 28 px row (`.rr-marks`) that never overlaps the scrubber; the label over a mark is `RR.PointBox` `'tip'` with `anchor: 'mark'` (no second component);
+a paused reel seeks to 0.001 on `loadedmetadata` so the real first frame shows instead of the `poster`. "Cambios · N" is information only and must not change dots or counts.
+Look and motion of pins (v4.4, `DECISIONS.md` §8 "Pin look, cursor and motion"): pins are drawn only in `css/theme.css` (shadow on the unturned `.rr-pin`, ring/line as `box-shadow`, active scale with a compensating `translate` so the tip stays put);
+the cursor is a native CSS cursor, never an element following the mouse. A click that moves an open box with text is the normal case now (no flash): `RR.glide` makes the pin and its box glide 180 ms, a drag never does.
 
 Designs on desktop (v3.156) use the same pieces: the design point not sent yet lives in `RR.designPinDrafts` (`{ pin, text }`, `js/pins.js`; change it only through
 `RR.setDesignPinDraft` / `RR.patchDesignDraft` / `RR.placeDesignDraft`), read by `RR.DesignReview` (desktop box) and the phone's `DesignChanges` (chip). `RR.PointBox` follows
@@ -72,11 +78,14 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
   There is no change log file to update (it was removed in v3.141 because it grew with every small change): the git commit message ("v. 4.1: …") is the record.
   Don't create a change log, and don't add history to `README.md` or next to `RR.VERSION`. To look up past changes, use `git log`.
 
-## Frozen copy of v3
+## Portfolio demo (not a product feature)
 
-`../vidao_prototype_v3/` is a frozen copy of v3.164 (commit `66866bd`, pins without detected elements), kept as a safety net: if the detection work is
-dropped, that folder is the finished pins version. Do not edit it, except its storage key (`rr-prototype-v3`: both folders share one origin, so they
-must not share `localStorage`). Style or wording changes made here do **not** reach it.
+`#demo` in the address turns on a small demo the designer records for their portfolio: hovering an element in "Señalar en el diseño" (or, on a paused reel, over the video) draws its box and name,
+and the click places the usual pin tied to that element. **It is not part of the product. When porting features from this prototype, skip it, and do not use it as a reference.**
+- Files: `js/demo-detections.js` (all its code), the CSS block "PORTFOLIO DEMO" at the end of `css/theme.css`, and the data in `assets/detections/` (format: `DECISIONS.md` §9).
+- Without `#demo` nothing of it is downloaded or runs; the pins ignore a stored `element`.
+- The hooks in the real code are few and tiny: `grep -rn PORTFOLIO-DEMO js css`. To delete the demo: remove those files / block, those hooks, and the `element` pass-through is harmless to leave.
+- New videos: add their JSON to `assets/detections/` in the same format (name = the media file's name); no code changes.
 
 ## Comments (changed in v3.140)
 

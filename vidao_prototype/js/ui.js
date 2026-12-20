@@ -321,7 +321,7 @@
     secondary: 'bg-surface-2 text-foreground hover:bg-surface-2/80',
     outline: 'border border-border bg-transparent text-foreground hover:bg-surface-2',
     ghost: 'bg-transparent text-foreground hover:bg-surface-2',
-    danger: 'bg-danger text-white hover:bg-danger/90',
+    danger: 'rr-btn-danger',   // red fill + dark text, like "Aprobar reel" (.rr-btn-danger in css/theme.css)
     dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // red text, no fill (quiet destructive choice)
     inverse: 'rr-btn-inverse',   // white with dark text, a strong but neutral confirm (e.g. "Rehacer reel")
     success: 'rr-btn-fill',   // same green and dark text as primary
@@ -389,7 +389,7 @@
     const label = 'Comentario, segundo ' + RR.formatTime(time);
     return html`<button type="button" data-space-plays=${onHover ? '' : null} onClick=${onClick} aria-pressed=${onHover ? state === 'on' : null} aria-label=${onHover ? label : null} title=${onHover ? label : null}
       onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}
-      class=${RR.cx('rr-pin-badge inline-flex h-6 items-center rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70', onHover && 'is-btn', state === 'on' && 'is-on', state === 'hover' && 'is-hover')}>${RR.formatTime(time)}</button>`;
+      class=${RR.cx('rr-pin-badge inline-flex h-6 items-center gap-1 rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground hover:bg-surface-2/70', onHover && 'is-btn', state === 'on' && 'is-on', state === 'hover' && 'is-hover')}><${RR.Icon} name="clock" class="text-[11px] opacity-80" />${RR.formatTime(time)}</button>`;
   };
 
   /* ---------- Pause the reel when something covers it ----------
@@ -499,10 +499,28 @@
     RR.useBack(true, onClose);   // the phone's Back key closes the dialog
     RR.usePauseVideos();
     const stacked = actions.length > 2;
+    /* Enter confirms a delete dialog (the one with a 'danger' action), unless focus is on a button or a field (then Enter does what that control does,
+       so a person who tabbed to "Cancelar" cancels). Held-down keys are ignored. */
+    const doDelete = actions.find((a) => a.variant === 'danger');
+    const boxRef = useRef(null);
+    // focus moves into the dialog (not onto a button), so the button that opened it does not take the Enter
+    useEffect(() => { if (doDelete && boxRef.current) boxRef.current.focus({ preventScroll: true }); }, []);
+    useEffect(() => {
+      if (!doDelete) return undefined;
+      const h = (e) => {
+        if (e.key !== 'Enter' || e.repeat || e.defaultPrevented || e.isComposing) return;
+        const t = e.target;
+        if (t && t.closest && t.closest('button, a, input, textarea, select, [contenteditable="true"]')) return;
+        e.preventDefault(); doDelete.onClick();
+      };
+      window.addEventListener('keydown', h);
+      return () => window.removeEventListener('keydown', h);
+    }, [doDelete && doDelete.onClick]);
     return html`<div class="absolute inset-0 z-50 flex items-center justify-center p-6">
       <div class="absolute inset-0 bg-black/70 fade-in" onClick=${onClose}></div>
-      <div role="alertdialog" aria-modal="true" class="relative fade-in w-full max-w-sm rounded-2xl border border-border bg-surface p-5">
-        <h2 class="text-[17px] font-semibold leading-snug">${title}</h2>
+      <div ref=${boxRef} tabindex="-1" role="alertdialog" aria-modal="true" class="relative fade-in w-full max-w-sm rounded-2xl border border-border bg-surface p-5 outline-none">
+        <${RR.IconButton} icon="xmark" label="Cerrar" onClick=${onClose} size="h-11 w-11" class="absolute right-2 top-2" />
+        <h2 class="pr-10 text-[17px] font-semibold leading-snug">${title}</h2>
         ${body && html`<p class="mt-2 text-[15px] leading-relaxed text-muted">${body}</p>`}
         ${extra}
         <div class=${RR.cx('mt-5 flex gap-2', stacked && 'flex-col')}>

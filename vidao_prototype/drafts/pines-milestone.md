@@ -40,7 +40,12 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
 | 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`), 3d-3 Diseño (v3.156, `8432752`) y 3d-4 cierre (v3.157, `db0c1b3`) **hechos y verificados**. Escritorio cerrado |
 | 3e | **Pines en el teléfono** (sin hoja inferior, por decisión del usuario): mover con el dedo y lupa, "Mostrar puntos", selección, marcas en la barra, etiqueta "Punto N · 0:04"; 3e-3 pulido (barra propia, gota invertida, franja arriba con ✕) | **Hecho y verificado**: partes 1–2 (v3.158–v3.162, `e6c436c`) y 3e-3 (v3.163–v3.164, `66866bd`). **Etapa 3 cerrada** |
-| 4 | Elementos detectados + etiquetas. Empieza la **v4.0**. Orden nuevo (usuario, 2026-12-19): **4a** base v4 (copia fija de la v3, formato de etiquetas, etiquetas fijas del material del prototipo) · **4b** interfaz en escritorio · **4c** interfaz en teléfono · **4d** generador automático (al final, cuando el cliente responda) | **Siguiente: 4a**, prompt en `drafts/pines-prompt-paso-4a.md` |
+| 4 | Elementos detectados (v4). La detección automática **se descartó** (2026-12-20); queda solo un **demo de portafolio** en escritorio, oculto con una clave | 4a base (v4.1, `f18e271`) y 4b demo `#demo` aislado + copia v3 borrada (v4.2, falta commit) **hechos** |
+| 4c | **Reels en escritorio, interacción**: clic = comentar (sin modo "Señalar en el video"), pantalla completa con controles, globo nuevo sin "Eliminar", pausa al escribir, pines ocultos al reproducir y botón de ojo | **Aprobado en código** (v4.3); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c.md` y su commit |
+| 4c-2 | **Estilo y movimiento de pines** (todas las pantallas): cursor nuevo, pin inactivo/activo sin halo, mover con un clic aun con texto (animado), foco tras arrastrar, X de la caja, entrada de la caja tipo Figma | **Aprobado en código** (v4.4); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c-2.md` |
+| 4d-1 | **Pin enviado (reels, escritorio)**: etiqueta que crece desde el pin al pasar el ratón (tipo Figma) y resalta la tarjeta, globo editar/eliminar, pulso desde la tarjeta | **Aprobado en código** (v4.5); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4d-1.md` |
+| 4d-2 | **Línea de tiempo y estado**: primer cuadro real, puntitos en fila propia encima de la barra (≥ 24 px) con etiquetas (individual/agrupado), tarjeta entera resaltada, "Cambios solicitados · N" | **Siguiente** (v4.6): prompt en `drafts/pines-prompt-paso-4d-2.md` |
+| 4e | Diseño en escritorio con la misma regla (clic = comentar; resolver clic contra arrastre con zoom) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
@@ -73,6 +78,88 @@ Observaciones:
 - A 1024×768, Diseño usa 3 columnas y el diseño mide solo 176 px; en Reels a 950 px, el video mide 167 px. Se resuelve en el Paso 3c.
 - Al cambiar de layout (teléfono ↔ escritorio) se cierra "Pedir cambios" y se vuelve a la pestaña inicial. Ya pasaba antes; el borrador sobrevive.
 - Detalle de texto: al título de DECISIONS §8 le falta cerrar un paréntesis. Se corrige en el 3b.
+
+## Paso 4a (2026-12-20) · aprobado
+- v4.1, commit `f18e271` (solo lo de la app: §9, `assets/detections/`, cargador en `js/pins.js`, `#recuadros`, `tools/validate_detections.js`, prompt/pruebas/reporte del 4a).
+  Revisión del orquestador: el cargador y `RR.makePin({ element })` no se llaman en la app normal; `#recuadros` solo se activa con esa clave. No interfiere con los pines.
+- El usuario hizo las pruebas: bien. Corrección: `RR.elementsAt` usa la última muestra con `t` ≤ al del pin.
+- Etiquetas manuales holgadas: sirven para probar el formato, no la calidad. Prueba con Colab (Grounded-SAM-2) hecha por el usuario en otro chat: **no llegó a la calidad aceptable** → detección descartada.
+- **Sin commit, a decisión del usuario**: `tools/colab/`, `tools/revisar.html`, `assets/detections-colab/`, `assets/detections-manual/` y los borradores de Colab/portafolio.
+  El material del cliente vive fuera del repo (público); revisar que nada de eso lo contenga antes de un commit.
+- La carpeta `../vidao_prototype_v3/` (30 MB, sin git) se borra en el 4b; `AGENTS.md` aún tiene su sección "Frozen copy of v3" (se quita en el 4b).
+
+## Paso 4d-1 (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+- v4.5. Revisión del orquestador (diff + lectura dirigida, sin navegador por la regla del usuario): `RR.PointBox` con modos `'tip'` / `'sent'` (sin componente nuevo); `sentBoxFor` / `globeN` en `RR.MainScreen`;
+  `editable: !video.locked`; editar / eliminar pasan por `RR.panelApi[key].edit/.remove` (mismas funciones que el menú de la tarjeta); pulso = clase `.is-pulse` en el `.rr-pin` existente; al reproducir se cierran etiqueta y globo.
+- Hubo cambios **después** del reporte (pruebas 27–31): etiqueta que sigue al pin durante el arrastre, botones del globo con Cancelar / Guardar, diálogo de borrar con ✕, botón "Eliminar" rojo con texto oscuro y **Enter** = eliminar
+  (`RR.Dialog` en `js/ui.js`: afecta a **todos** los diálogos de borrar, también Diseño), giro de la gota sobre su punta junto al borde de arriba. `RR.VERSION` siguió en v4.5 (no se subió por esas correcciones).
+- Incoherencia en las pruebas: la n.º 16 dice que la etiqueta no sale al arrastrar; la n.º 28 (más nueva) dice que sigue abierta y se mueve con el pin. Vale la 28.
+- No comprobado por nadie: semana enviada, bordes, varios pines juntos, guion, iPad real, reducir movimiento, pantalla completa, `#demo`, Safari/Firefox.
+- **Commits pendientes:** sigue sin commit desde `f18e271` (v4.1). Recomendado un solo commit ahora con 4.2–4.5 (sin `assets/detections-colab/`, `assets/detections-manual/`, `tools/colab/`, `tools/revisar.html` ni borradores de Colab/portafolio; sí `js/demo-detections.js`).
+- Commit propuesto: `v. 4.5: demo #demo (4.2); clic sobre el video = pin, pantalla completa, ojo (4.3); cursor de gota, pines blanco/verde, mover con texto (4.4); pin enviado: etiqueta al pasar el ratón, globo editar/eliminar, pulso, diálogo de borrar con Enter y ✕ (4.5)`
+
+## Decisiones tras el Paso 4d-1 (usuario, 2026-12-20)
+- Al pasar el ratón sobre un pin (o puntito) se resalta **la tarjeta entera**, no solo su número (en el 4d-2).
+- Puntitos en **una fila propia encima de la barra**, ≥ 24 px de alto.
+- "Cambios solicitados · N" es **solo informativo** (sin menú ni botón).
+- Error reportado: al llegar a un reel en pausa sin reproducir, lo que se ve no es su primer cuadro (probable `poster`); al hacer clic para el pin, salta a otro cuadro. Se corrige en el 4d-2 (cambio 1).
+
+## Paso 4c-2 (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+- v4.4. Revisión del orquestador (diff + lectura dirigida): `boxBusy` / flash quitados del todo; `RR.glide` (pins.js) marca un movimiento por clic y `RR.glideNow` lo aplica una vez a pin y caja (solo ≥ 900 px; el arrastre no lo llama);
+  cursor con línea 1x de respaldo y luego `-webkit-image-set` / `image-set`, punto activo (12, 21), también en Diseño (`.rr-dstage img.is-aiming`); `--arrow-x` registrado con `@property` para que la flecha se deslice;
+  entrada `.rr-ctx` 160 ms y deslizamiento con `prefers-reduced-motion` desactivados; foco tras arrastrar en `pointerup` con `RR.primeKeyboard`. Contraste del número: 7,36:1.
+- Diseño: con texto en la caja, "Señalar" se enciende y el clic mueve la caja (antes parpadeaba). Coherente con la regla nueva.
+- No comprobado: Diseño en navegador, iPad/teléfono reales, reducir movimiento, Safari/Firefox, retina.
+- **Commits pendientes:** no hay commit desde `f18e271` (v4.1): 4.2, 4.3 y 4.4 están juntos en el árbol. Recomendado un solo commit ahora (sin `assets/detections-colab/`, `assets/detections-manual/`, `tools/colab/`, `tools/revisar.html` ni los borradores de Colab/portafolio).
+- Commit propuesto: `v. 4.4: demo #demo (4.2); clic sobre el video = pin, sin modo Señalar, pantalla completa con caja y controles, ojo (4.3); cursor de gota, pines blanco/verde, mover con texto (180 ms), foco tras arrastrar, entrada de la caja y ✕ nueva (4.4)`
+
+## Decisiones tras el Paso 4c-2 (usuario, 2026-12-20)
+- Se quita el anillo tenue del hover de un pin enviado: lo reemplaza la etiqueta del 4d-1.
+- El 4d se parte: **4d-1** (pin enviado: etiqueta, globo editar/eliminar, pulso) y **4d-2** (puntitos con etiquetas y separados de la barra, "Cambios solicitados · N").
+- La etiqueta al pasar el ratón **crece desde el pin** como Figma (~90 ms) y se encoge al salir.
+
+## Paso 4c (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+- v4.3. Revisión del orquestador (diff + lectura dirigida, sin navegador): `pick` solo actúa si el `pointerdown` empezó sobre la imagen (un arrastre desde la barra no crea pin), llama a `RR.primeKeyboard` dentro del gesto, pausa y llama a `onPlace` con `element` del demo (inerte sin `#demo`).
+  Sin restos del modo (`aiming`, `startAim`, `rr-fs-aim`); `.rr-aim-banner` queda solo para Diseño. Pantalla completa = `.rr-reel-col` (`colRef`), con su CSS `:fullscreen` / `:-webkit-full-screen`. `layerPins` oculta los enviados al reproducir.
+- No comprobado por nadie: pantalla completa real (pruebas 11–13), iPad real, Samsung, `#demo` visual. El usuario aún no marcó `drafts/pines-pruebas-paso-4c.md` (ni las vitales del 4b).
+- Pregunta del reporte (franja de seguridad junto a los controles): **no hace falta**; los controles van debajo de la imagen, también en pantalla completa.
+- Commit propuesto: `v. 4.3: clic sobre el video = pin (pausa y coloca), sin modo Señalar, pantalla completa con caja y controles, globo sin Eliminar, pausa al escribir y pines ocultos al reproducir con ojo`
+
+## Decisiones tras el Paso 4c (usuario, 2026-12-20): paso 4c-2 antes del 4d
+- Peticiones nuevas del usuario (cursor, dibujo de pines, animaciones, foco tras arrastrar, X de la caja, entrada de la caja tipo Figma) → paso propio **4c-2**, antes del 4d.
+- Pin activo: **verde de la marca con número oscuro** (blanco sobre #00C149 da 2,4:1; oscuro 7,4:1). Estilo nuevo del pin **en todas partes** (Reels y Diseño, escritorio, iPad, teléfono).
+- **Cambia la regla del 4c:** con la caja abierta, un clic en otra parte **mueve el pin y la caja aun con texto** (animado 180 ms, se conserva el texto); ya no parpadea.
+- Videos de Figma medidos cuadro a cuadro: al crear, el pin aparece de golpe y la caja entra en ~160 ms (escala ~0.4 → 1 con opacidad, ease-out, desde el lado del pin).
+  Al pasar el ratón sobre un comentario, el pin **crece hasta convertirse en la tarjeta** (~80–100 ms) y se encoge al salir: **referencia para la etiqueta del 4d** (cambio 5).
+
+## Paso 4b (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+- v4.2. Revisión del orquestador: 6 enganches `PORTFOLIO-DEMO`, todos inertes sin la clave (`RR.demo` indefinido); `placeDesignDraft` / `placeReelDraft` pasan `element` (sin demo, `undefined`).
+  Navegador: sin `#demo`, 0 peticiones a `demo-detections.js` ni a `assets/detections/`, sin `RR.DemoLayer`; con `#demo`, se carga el archivo y no hay errores. Copia `../vidao_prototype_v3/` ya no existe.
+- `drafts/pines-pruebas-paso-4b.md` sin marcas ✅/❌ todavía: el usuario debe hacer al menos las vitales (1–4) antes o junto con el 4c.
+- Recuadros ceñidos (paso 3 del 4b): se esperan los videos nuevos; solo hay que poner su JSON en `assets/detections/`.
+- Commit propuesto: `v. 4.2: demo de detección para el portafolio (#demo, js/demo-detections.js), enganches mínimos PORTFOLIO-DEMO, copia v3 borrada`.
+
+## Decisiones tras el Paso 4b (usuario, 2026-12-20): 8 cambios para reels en escritorio
+- Se reparten en **4c** (1–4) y **4d** (5–8). Diseño mantiene su botón "Señalar en el diseño" por ahora (**4e** después). Teléfono sin cambios.
+- 1. Clic sobre el video = comentar (en reproducción: pausa + pin; en pausa: pin; sobre un pin: lo abre; nunca reproduce). Sin botón/modo "Señalar", cursor de pin, controles sin pines, también en pantalla completa con nuestros controles.
+  Otro clic con un pin nuevo abierto: **se mueve si la caja está vacía**; con texto o etiquetas, la caja parpadea y no se pierde nada.
+- 2. Globo del pin nuevo: solo X y "Enviar cambio" ("Eliminar" queda para pines enviados, 4d).
+- 3. Enfocar "Escribe tu comentario" pausa y fija el tiempo de "En 0:00" sin activar la casilla.
+- 4. Pines ocultos al reproducir (puntitos visibles); botón de ojo / ojo tachado "Ocultar puntos" / "Mostrar puntos", solo si hay pines.
+- 4d: 5. Hover sobre un pin = etiqueta breve (2 líneas con "…", mismo estilo que la caja, una sola, sin salirse del video ni quedar bajo otros pines) y resalta su tarjeta; clic = selecciona y abre el globo con
+  editar / eliminar mientras se pueda editar (hasta enviar la semana); clic en la tarjeta = salto + pulso del pin. 6. Hover en puntitos: individual = la misma etiqueta del pin (número, tiempo, inicio del texto);
+  agrupado = "0:04 · 4 cambios" + hasta 3 líneas ("7 · Quita las estrellas…") + "y N más"; clic = salto. 7. En lugar de "Aprobar reel" tras enviar cambios: estado **"Cambios solicitados · N"**.
+  8. Separar los puntitos de la barra de tiempo (o reducir su área) para que no estorben al arrastrar, cuidando un área táctil accesible (≥ 24 px o separación equivalente).
+- El demo `#demo` se adapta en el 4c: recuadros al pasar el ratón sobre el video en pausa.
+
+## Decisiones tras el Paso 4a (usuario, 2026-12-20)
+- Una sola versión: `/vidao_prototype/` con los pines es la principal. Se borra la copia v3. La numeración sigue en v4.x.
+- **Demo de detección para el portafolio**, solo escritorio, en los mismos archivos, encendido con una **clave en la dirección** (funciona en cualquier dispositivo; no importa que alguien la encuentre).
+- Es una **fusión con los pines**: en "Señalar", al pasar el ratón se ve el recuadro y el nombre del elemento; el clic pone el pin de siempre, ligado al elemento, con su caja de comentario.
+  Reutiliza los componentes y estilos de los pines, para que los retoques de estilo futuros aparezcan también en el demo.
+- **Prioridad: que el asistente de IA del cliente no copie el demo.** Código del demo en un archivo aparte cargado solo con la clave, enganches mínimos marcados `PORTFOLIO-DEMO`,
+  avisos en la cabecera del archivo, en `AGENTS.md` ("skip it when porting") y en `DECISIONS.md` §9.
+- Después del 4b el usuario seguirá iterando el estilo de los pines.
 
 ## Paso 3e-3 (2026-12-19) · aprobado
 - v3.163 + corrección v3.164 (globo del segundo más chico y en vivo, margen del tiempo total, controles pegados al video en "Marcar punto" en el iPad). Commit `66866bd` (un solo mensaje para las dos).
@@ -296,6 +383,7 @@ Reparto: 3a (Diseño) usa 1, 2, 6, 8 y las dos decisiones añadidas. 3b (Reels) 
   (lo que el usuario no puede hacer a mano: medidas, teclado simulado, `PC.check()`, consola) y deja una lista de pruebas en
   lenguaje sencillo en `drafts/pines-pruebas-paso-N.md`, **en tabla** numerada (#, Prioridad, Qué hacer, Qué debe pasar; sin columna ✅/❌). El usuario las hace y
   anota ✅ / ❌ en ese archivo; el orquestador lee esas marcas al verificar y solo repite en el navegador lo marcado ❌ o dudoso.
+- **Entrega de archivos al usuario**: cuando el usuario tenga que abrir un archivo (pruebas, reportes), se le da siempre como **enlace clicable** en markdown (ruta relativa, p. ej. `[pruebas](drafts/pines-pruebas-paso-4c.md)`), nunca solo el nombre o la ruta en texto.
 - **El orquestador tampoco prueba en el navegador** (regla del usuario, 2026-12-18): verifica con `git diff --stat`, lectura
   dirigida de los cambios clave y las marcas del usuario. Solo usa el navegador si algo es crítico y el usuario no puede
   comprobarlo a mano; si puede, se lo deja en la lista. Los planes se explican en lenguaje sencillo (qué se agrega, qué cambia,
