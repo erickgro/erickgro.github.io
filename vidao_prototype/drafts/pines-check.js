@@ -20,6 +20,10 @@
      PC.layout()      paso 3c: lista (px o "cajón abierto/cerrado"), botón y punto del cajón, medio, panel, --app-h, innerHeight, foco
      PC.dstage()      paso 3d-3: estado de Diseño en escritorio: modo "Señalar" (marco blanco / aviso / botón), caja junto al punto (visible, texto, lado),
                       zoom (--zs), pines { n, estado, clases, anillo } y puntos del panel; todo en un objeto corto
+     PC.boxes(on)     paso 4a: dibuja los recuadros de las etiquetas (assets/detections/*.json) sobre el diseño o el reel que se ve, con RR.mediaMap (así prueba de paso que
+                      contain / cover / zoom / modo #canvas casan con el archivo original). Se redibuja solo (zoom, arrastre, reproducción: en un reel usa la muestra más
+                      anterior o igual al segundo actual). PC.boxes() o PC.boxes(true) lo enciende y devuelve { src, n, t, muestra, cajas:[{id,label,fuera}] } (fuera = salió de 0–1);
+                      PC.boxes(false) lo apaga. Con "#recuadros" en la dirección se enciende solo al cargar (lo hace js/pins.js; sin ese texto la app no lo toca).
      PC.kb(px)        paso 3c: teclado simulado de `px` de alto (falsea visualViewport.height y dispara resize); PC.kb(0) lo quita
    Cálculo "independiente": no usa RR.mediaMap; toma el rect del elemento que se VE (img / video / canvas), su object-fit y el tamaño
    del archivo (naturalWidth o videoWidth; en modo canvas, el del <video> hermano). Supone sin borde ni padding en el medio.
@@ -71,7 +75,53 @@
     return out;
   }
 
+  // paso 4a: capa de recuadros de las etiquetas fijas
+  const KIND_COLOR = { person: '#ff3b6b', face: '#ffb400', text: '#00b36b', logo: '#8a3ffc', object: '#0a84ff', ui: '#00a3bf', graphic: '#e8590c', background: '#888' };
+  let boxTimer = null, boxLayer = null, boxLast = null;
+  const boxOff = () => { clearInterval(boxTimer); boxTimer = null; if (boxLayer) boxLayer.remove(); boxLayer = null; };
+  function boxMedia() {
+    let best = null, area = 0;
+    document.querySelectorAll('img[data-rr-media], video, canvas').forEach((el) => {
+      if (!visible(el)) return;
+      const r = el.getBoundingClientRect(), a = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      if (a > area) { area = a; best = el; }
+    });
+    return best ? mediaOf({ parentElement: best.parentElement, contains: () => false }) : null;
+  }
+  async function boxDraw() {
+    const m = boxMedia();
+    if (!boxLayer) { boxLayer = document.createElement('div'); boxLayer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:99999'; document.body.appendChild(boxLayer); }
+    boxLayer.textContent = '';
+    if (!m || !m.nat.w) return (boxLast = { src: null, n: 0 });
+    const src = decodeURIComponent(m.src);
+    const det = await RR.loadDetections(src);
+    const t = m.video ? m.video.currentTime : 0;
+    const els = RR.elementsAt(det, t);
+    const map = RR.mediaMap(m.el, m.nat);
+    const cajas = [];
+    if (map) els.forEach((e) => {
+      const a = RR.fromMedia(m.el, { x: e.box.x, y: e.box.y }), b = RR.fromMedia(m.el, { x: e.box.x + e.box.w, y: e.box.y + e.box.h });
+      const d = document.createElement('div');
+      const c = KIND_COLOR[e.kind] || '#0a84ff';
+      d.style.cssText = `position:fixed;left:${a.x}px;top:${a.y}px;width:${b.x - a.x}px;height:${b.y - a.y}px;border:2px solid ${c};box-sizing:border-box;border-radius:3px`;
+      const l = document.createElement('span');
+      l.textContent = e.label + (e.text ? ': ' + e.text : '');
+      l.style.cssText = `position:absolute;left:-2px;top:-17px;font:600 10px/14px system-ui;background:${c};color:#fff;padding:0 4px;border-radius:3px;white-space:nowrap`;
+      d.appendChild(l); boxLayer.appendChild(d);
+      cajas.push({ id: e.id, label: e.label, fuera: e.box.x < 0 || e.box.y < 0 || e.box.x + e.box.w > 1 || e.box.y + e.box.h > 1 });
+    });
+    const muestra = det && det.samples ? RR.elementsAt({ samples: det.samples.map((x) => ({ ...x, elements: [x.t] })) }, t)[0] : null;
+    return (boxLast = { src, n: cajas.length, t: Math.round(t * 1000) / 1000, muestra, modo: m.kind, cajas });
+  }
+
   const PC = {
+    async boxes(on) {
+      if (on === false) { boxOff(); return 'apagado'; }
+      boxOff();
+      const r = await boxDraw();
+      boxTimer = setInterval(boxDraw, 150);
+      return r;
+    },
     backup() {
       if (sessionStorage.getItem(BK)) return 'ya había copia (' + sessionStorage.getItem(BK).length + ' car.)';
       const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); o[k] = localStorage.getItem(k); }

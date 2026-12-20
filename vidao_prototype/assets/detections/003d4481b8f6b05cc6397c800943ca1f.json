@@ -1,0 +1,60 @@
+{
+ "schema": 1,
+ "media": {
+  "src": "assets/diseño/003d4481b8f6b05cc6397c800943ca1f.jpg",
+  "kind": "image",
+  "width": 1199,
+  "height": 1200
+ },
+ "source": {
+  "name": "manual",
+  "version": "1"
+ },
+ "createdAt": "2026-12-19T00:00:00Z",
+ "elements": [
+  {
+   "id": "patron",
+   "label": "Patrón de peces",
+   "kind": "object",
+   "box": {
+    "x": 0,
+    "y": 0,
+    "w": 1,
+    "h": 1
+   }
+  },
+  {
+   "id": "pez-azul-1",
+   "label": "Pez azul",
+   "kind": "object",
+   "box": {
+    "x": 0.1,
+    "y": 0.03,
+    "w": 0.23,
+    "h": 0.14
+   }
+  },
+  {
+   "id": "pez-rosa-1",
+   "label": "Pez rosa",
+   "kind": "object",
+   "box": {
+    "x": 0,
+    "y": 0.105,
+    "w": 0.33,
+    "h": 0.145
+   }
+  },
+  {
+   "id": "pez-azul-2",
+   "label": "Pez azul",
+   "kind": "object",
+   "box": {
+    "x": 0.33,
+    "y": 0.1,
+    "w": 0.34,
+    "h": 0.15
+   }
+  }
+ ]
+}

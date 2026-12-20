@@ -381,3 +381,38 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 - **Seconds bubble**: smaller (12 px, 24 px tall, 8 px side padding, as the time labels) and written straight into the page on every touch move (`paintBubble`), so a slow re-render of the screen cannot leave a stale number.
 - **Controls row** keeps a 16 px margin on the right (`.rr-ctl-row`; `pr-4` / `pl-1` are not in the pre-built Tailwind file).
 - **"Marcar punto" on wide screens (iPad)**: the video box takes the video's own aspect ratio and the video + controls are centred together, so the controls sit right under the picture instead of at the bottom edge.
+
+## 9. Detected elements (labels for designs and reel frames) — v4.0 (step 4a)
+
+Each design and each reel has one static JSON in `assets/detections/`, named after its asset (`1.json` for `assets/video/1.mp4`,
+`<hash>.json` for `assets/diseño/<hash>.jpg`). The page only **reads** it (`RR.loadDetections(src)`, `RR.elementsAt(det, t)` in `js/pins.js`).
+Today the files are written by hand (`source.name = "manual"`). **The future automatic generator (step 4d) must produce exactly this format**,
+so the interface does not change when the source changes. Readers must ignore fields they don't know; a missing or broken file leaves the app as in v3.
+
+- **Coordinates are 0–1 of the ORIGINAL file**, like pins (§8): `box = { x, y, w, h }` = top-left corner and size. Never screen px. Convert with `RR.mediaMap` / `RR.fromMedia`.
+  An optional `polygon: [[x, y], …]` (same 0–1 space) may be added later for a silhouette; nothing reads it yet.
+- **Header**: `schema` (1), `media` (`src` = the same string as `pin.media.src`, `kind` `image` | `video`, `width`, `height` in px of the original; video also `duration` in s and `fps`),
+  `source` (`{ name, version }`), `createdAt` (ISO).
+- **Design**: `elements: [...]`. **Reel**: `samples: [{ t, scene?, elements }]`, sorted by `t` (s, 3 decimals): one sample every 1 s plus one at every scene cut (`scene: true`); the generator may add more
+  (a script beat without a visible cut, a strong visual change inside a scene), but never more than 1 s between two samples. A sample on a blurry or transition frame
+  has `elements: []` and an optional `skip` (`"borroso"` | `"transicion"`): nothing is labelled there (the user's rule).
+  Where boxes move between two samples (a camera zoom or pan), the generator writes in-between samples every 0.1 s with each box part way along
+  (optional `interpolada: true`), so the "last sample" rule below keeps boxes on their object without any reader logic.
+  A pin uses the **last sample at or before** the pin's `t` (`RR.elementsAt`): "closest" would show the next second's elements up to 0.5 s early. Every sample is written in full (no "same as before" shortcuts), so a reader needs no other logic.
+- **Element**: `id` (stable inside the file; the same thing seen in several samples keeps the same `id` = tracking, optional), `label` (Spanish, shown to the client),
+  `kind` (`person` | `face` | `text` | `logo` | `object` | `ui` | `graphic` | `background`; `ui` = app or web screen, `graphic` = illustration, diagram, chart), `box`, and optional `score` (0–1), `text` (the text read, for `kind: "text"`),
+  `characterId` (a file name in `assets/characters/` without extension, when the character is recognised; never filled by hand in 4a).
+- **Label rule for the generator** (user, 2026-12-19): a **specific** name ("Pastelito de fresas") only when it comes from the video's script and the models confirm it
+  with high confidence; otherwise the **generic** name of its `kind` (Personaje, Rostro, Objeto, Texto, Logo, Interfaz, Gráfico); otherwise **no box** (the reviewer can still drop a free pin).
+  Details: `drafts/pines-handoff-detecciones.md`, generator `tools/colab/detecciones-v<versión>.ipynb` (the highest version is current).
+- **A pin that picked an element** stores `element: { id, label, box }` (`RR.makePin` accepts it; the UI comes in 4b). The box is **copied**: like `media.w/h`, the pin stays readable
+  and drawable even if the detections file is regenerated later. `x`, `y` stay the tip of the drop as in §8.
+- Review by eye: add `#recuadros` to the address (drafts/pines-check.js, `PC.boxes()`); it draws the boxes with `RR.mediaMap`, so it also proves contain / cover / zoom / `#canvas`.
+
+```json
+{ "schema": 1,
+  "media": { "src": "assets/video/1.mp4", "kind": "video", "width": 498, "height": 886, "duration": 22.056, "fps": 30 },
+  "source": { "name": "manual", "version": "1" }, "createdAt": "2026-12-19T00:00:00Z",
+  "samples": [ { "t": 0, "elements": [
+    { "id": "hades", "label": "Hades", "kind": "person", "box": { "x": 0.3, "y": 0.05, "w": 0.7, "h": 0.95 } } ] } ] }
+```

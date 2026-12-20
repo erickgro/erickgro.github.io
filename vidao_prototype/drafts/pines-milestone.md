@@ -40,7 +40,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3c | **Layout del iPad**: cajón de la lista en 900–1200 px, la app no se encoge con el teclado en ≥ 900 px, foco al quitar un pin | **Hecho**, probado a mano por el usuario (v3.144); falta su commit |
 | 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`), 3d-3 Diseño (v3.156, `8432752`) y 3d-4 cierre (v3.157, `db0c1b3`) **hechos y verificados**. Escritorio cerrado |
 | 3e | **Pines en el teléfono** (sin hoja inferior, por decisión del usuario): mover con el dedo y lupa, "Mostrar puntos", selección, marcas en la barra, etiqueta "Punto N · 0:04"; 3e-3 pulido (barra propia, gota invertida, franja arriba con ✕) | **Hecho y verificado**: partes 1–2 (v3.158–v3.162, `e6c436c`) y 3e-3 (v3.163–v3.164, `66866bd`). **Etapa 3 cerrada** |
-| 4 | Elementos detectados + etiquetas (4a generar etiquetas, 4b interfaz). Empieza la **v4.0** | **Siguiente.** Falta que el usuario elija cómo se generan las etiquetas (ver "Decisiones tras el Paso 3e-3") |
+| 4 | Elementos detectados + etiquetas. Empieza la **v4.0**. Orden nuevo (usuario, 2026-12-19): **4a** base v4 (copia fija de la v3, formato de etiquetas, etiquetas fijas del material del prototipo) · **4b** interfaz en escritorio · **4c** interfaz en teléfono · **4d** generador automático (al final, cuando el cliente responda) | **Siguiente: 4a**, prompt en `drafts/pines-prompt-paso-4a.md` |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
@@ -88,8 +88,10 @@ Observaciones:
   (`/vidao_prototype/`, la que se abre por defecto). Si el usuario descarta la de pines, se borra esa carpeta (~15 MB) y nada más.
   Ojo al hacerla: las dos copias comparten el mismo origen (`erickgro.github.io`) y por tanto el `localStorage`; la copia v3 debe usar otra clave (no `rr-prototype-v1`) para que no se pisen.
   Lo ideal es generarla desde el commit `66866bd` (`git archive` o `git worktree`), no copiando a mano.
-- Pendiente: el usuario pidió entender, en lenguaje sencillo, cómo se generan las etiquetas antes de elegir (el cliente prueba desde github.io y los videos reales serán de cualquier tema).
-  Opciones explicadas: (1) precalcular en la Mac con modelos abiertos que reconocen cualquier cosa, (2) en el navegador del cliente (Paso 6), (3) servicio de pago en la nube, (4) a mano.
+- Cómo se generan las etiquetas: opciones explicadas al usuario (precalcular con modelos abiertos, en el navegador, servicio de pago, a mano). El cliente tiene **servidor propio**:
+  la recomendación es que su servidor las genere solo al subir cada video (modelos abiertos, sin pago por uso; cuesta disco, memoria, tiempo de cálculo y la instalación inicial).
+  El usuario se lo planteará al cliente; **mientras, se construye la interfaz con etiquetas fijas** para los 3 diseños y 6 reels, y el generador queda para el final (4d).
+  El formato del JSON es el contrato: el generador real debe producir exactamente ese formato, así la interfaz no cambia.
 
 ## Paso 3e, partes 1 y 2 (2026-12-19) · aprobado
 - v3.158–v3.162, commit `e6c436c` (un solo commit para las dos partes y sus correcciones). Reporte en `drafts/pines-reporte-paso-3e.md`; pruebas en `pines-pruebas-paso-3e.md` (Diseño) y `-reels.md`.

@@ -117,15 +117,54 @@
      frame = Math.round(t * fps) with the reel's fps from RR.VIDEOS (a label for humans: seeking uses t).
      No picture of the frame is stored (DECISIONS.md §8 explains what production should do instead). */
   const round3 = (v) => Math.round(v * 1000) / 1000;
-  RR.makePin = ({ n = null, kind = 'point', x, y, media, createdAt, t = null, fps = null }) => {
+  RR.makePin = ({ n = null, kind = 'point', x, y, media, createdAt, t = null, fps = null, element = null }) => {
     const pin = {
       schema: RR.PIN_SCHEMA, n, kind, x: round4(x), y: round4(y),
       media: { id: media.id, src: media.src, w: media.w, h: media.h },
       createdAt: createdAt || Date.now(),
     };
     if (t != null) { pin.t = round3(t); pin.frame = fps ? Math.round(pin.t * fps) : null }
+    // element = the detected element the person chose { id, label, box }; the box is copied so the pin reads without the detections file
+    if (element) pin.element = { id: element.id, label: element.label, box: { ...element.box } };
     return pin;
   };
+
+  /* ---------- Detected elements (DECISIONS.md §9) ----------
+     Static JSON per design / reel (assets/detections/), read only. Keyed by the media's src (the same string as pin.media.src).
+     RR.loadDetections(src) -> Promise of the parsed file, or null when it is missing or broken (one console warning, nothing else changes).
+     Loaded files stay in memory: RR.detectionsFor(src) reads them synchronously. */
+  const detectionCache = {};
+  RR.detectionPath = (src) => 'assets/detections/' + String(src).replace(/^.*\//, '').replace(/\.[^.]+$/, '') + '.json';
+  RR.loadDetections = (src) => {
+    if (!detectionCache[src]) {
+      detectionCache[src] = fetch(RR.src ? RR.src(RR.detectionPath(src)) : RR.detectionPath(src))
+        .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .catch((e) => { console.warn('RR.loadDetections: no detections for ' + src + ' (' + e.message + ')'); return null; });
+      detectionCache[src].then((d) => { detectionCache[src].value = d; });
+    }
+    return detectionCache[src];
+  };
+  // "#recuadros" in the address draws the boxes over the visible design / reel to review them by eye (drafts/pines-check.js, PC.boxes); without it nothing runs
+  if (/(^|[#&,])recuadros\b/.test(window.location.hash)) {
+    window.addEventListener('load', () => {
+      const sc = document.createElement('script');
+      sc.src = 'drafts/pines-check.js';
+      sc.onload = () => window.PC && window.PC.boxes();
+      document.head.appendChild(sc);
+    });
+  }
+  RR.detectionsFor = (src) => (detectionCache[src] && detectionCache[src].value) || null;
+  // Design: its elements. Reel: the last sample at or before `t` (what was on screen at that instant; the player shows whole seconds, so the
+  // "closest" sample would show the next second's elements up to 0.5 s early). Before the first sample: the first. Returns [] when there is nothing.
+  RR.elementsAt = (det, t = 0) => {
+    if (!det) return [];
+    if (det.elements) return det.elements;
+    const list = det.samples || [];
+    let best = list[0] || null;
+    for (const s of list) if (s.t <= t + 0.001) best = s; else break;
+    return best ? best.elements : [];
+  };
+
 
   /* Pauses and seeks to exactly `t` (already rounded: the stored instant), so the frame on screen is the stored one. Works on the hidden
      <video> of the Samsung canvas mode too. */

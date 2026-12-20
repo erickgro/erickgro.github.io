@@ -68,9 +68,15 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
   Code that needs the keyboard height on the desktop layout must read `visualViewport` itself.
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles
   in `css/theme.css` (or check the class exists in `css/tailwind.css` first).
-- On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1` (e.g., `v3.0` → `v3.1`). There is no change log file to update
-  (it was removed in v3.141 because it grew with every small change): the git commit message ("v. 3.141: …") is the record.
+- On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1`. Version 4 starts with Step 4 of the pins milestone (v4.0, detected elements): from there `v4.0` → `v4.1` → …
+  There is no change log file to update (it was removed in v3.141 because it grew with every small change): the git commit message ("v. 4.1: …") is the record.
   Don't create a change log, and don't add history to `README.md` or next to `RR.VERSION`. To look up past changes, use `git log`.
+
+## Frozen copy of v3
+
+`../vidao_prototype_v3/` is a frozen copy of v3.164 (commit `66866bd`, pins without detected elements), kept as a safety net: if the detection work is
+dropped, that folder is the finished pins version. Do not edit it, except its storage key (`rr-prototype-v3`: both folders share one origin, so they
+must not share `localStorage`). Style or wording changes made here do **not** reach it.
 
 ## Comments (changed in v3.140)
 
