@@ -135,7 +135,7 @@
       </div>
       ${/* A real button, "+" to zoom in and "−" to zoom out. Dark fill with a
            thin light outline and a shadow, so it stays visible over white and black designs alike. */''}
-      <button type="button" onClick=${onButton} aria-label=${view.s > 1 ? 'Alejar' : 'Acercar'}
+      <button type="button" onClick=${onButton} aria-label=${view.s > 1 ? 'Alejar' : 'Acercar'} data-tip=${view.s > 1 ? 'Alejar' : 'Acercar'}
         class="rr-zoom-btn absolute bottom-3 right-3 inline-flex h-11 w-11 items-center justify-center rounded-full text-white">
         <${Icon} name=${view.s > 1 ? 'magnifying-glass-minus' : 'magnifying-glass-plus'} class="text-[16px]" />
       </button>
@@ -201,9 +201,9 @@
             onPrev=${index > 0 ? () => go(index - 1) : null} onNext=${index < items.length - 1 ? () => go(index + 1) : null} />
         </div>
         ${/* previous / next arrows (hidden at the ends) */''}
-        ${index > 0 && html`<button type="button" onClick=${() => go(index - 1)} aria-label="Diseño anterior"
+        ${index > 0 && html`<button type="button" onClick=${() => go(index - 1)} aria-label="Diseño anterior" data-tip="Diseño anterior"
           class="rr-zoom-btn absolute left-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white"><${Icon} name="chevron-left" class="text-[16px]" /></button>`}
-        ${index < items.length - 1 && html`<button type="button" onClick=${() => go(index + 1)} aria-label="Diseño siguiente"
+        ${index < items.length - 1 && html`<button type="button" onClick=${() => go(index + 1)} aria-label="Diseño siguiente" data-tip="Diseño siguiente"
           class="rr-zoom-btn absolute right-3 top-1/2 z-10 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-white"><${Icon} name="chevron-right" class="text-[16px]" /></button>`}
       </div>
     </div>`;
@@ -241,7 +241,7 @@
         <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
           <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar diseño'}
         <//>
-        <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
+        <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm} data-tip=${RR.DESIGN_WORDS.redoConfirm}
           class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
           <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
         </button>`);
@@ -276,7 +276,7 @@
       <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
         <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}
       <//>
-      <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm}
+      <button type="button" onClick=${onDiscard} aria-label=${RR.DESIGN_WORDS.redoConfirm} data-tip=${RR.DESIGN_WORDS.redoConfirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
         <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
       </button>`);
@@ -427,7 +427,7 @@
     } : null;
     const box = boxDraft ? {
       draft: boxDraft, focusTick: boxTick, canSend: RR.reelDraftCanSend(boxDraft),
-      title: String(boxDraft.pin.n), placeholder: RR.DESIGN_WORDS.boxPlaceholder, closeLabel: RR.DESIGN_WORDS.boxClose,
+      badge: { n: boxDraft.pin.n }, placeholder: RR.DESIGN_WORDS.boxPlaceholder, closeLabel: RR.DESIGN_WORDS.boxClose,
       ariaLabel: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), textLabel: 'Comentario del ' + RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n),
       onText: (v) => RR.patchDesignDraft(d.id, { text: v }), onSend: sendBox, onDiscard: () => closeBox(true),
     } : null;
@@ -574,11 +574,11 @@
           </div>
           <div ref=${stageRef} style=${{ margin: '16px 8px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
-            ${inline && editable && (sentPins.length > 0 || newPin) && html`<button type="button" onClick=${() => setShowPins(!showPins)} aria-pressed=${showPins} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${RR.REEL_PIN_WORDS.showPoints} title=${RR.REEL_PIN_WORDS.showPoints}
+            ${inline && editable && (sentPins.length > 0 || newPin) && html`<button type="button" onClick=${() => setShowPins(!showPins)} aria-pressed=${showPins} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${RR.REEL_PIN_WORDS.showPoints} data-tip=${showPins ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints}
               class=${cx('rr-zoom-btn rr-stage-pins rr-pins-toggle inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${RR.REEL_PIN_WORDS.showIcon} class="text-[16px]" /></button>`}
-            <button type="button" onClick=${share} aria-label="Compartir" title="Compartir"
+            <button type="button" onClick=${share} aria-label="Compartir" data-tip="Compartir"
               class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
-            <button type="button" onClick=${download} aria-label="Descargar" title="Descargar"
+            <button type="button" onClick=${download} aria-label="Descargar" data-tip="Descargar"
               class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>
             <div ref=${clipRef} class="relative min-h-0 w-full flex-1 overflow-hidden">
               <div key=${index} class=${cx('absolute inset-0', slide)}>
@@ -670,8 +670,8 @@
             onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (val.trim() && (mode === 'reply' || val.trim() !== start.trim())) onSave(val.trim()); } }}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           <div class="flex justify-end px-2 pb-2">
-            <button type="button" disabled=${!val.trim() || (mode !== 'reply' && val.trim() === start.trim())} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${action}</button>
+            <${RR.Button} disabled=${!val.trim() || (mode !== 'reply' && val.trim() === start.trim())} data-tip-off=${!val.trim() ? "Escribe algo para guardar" : "Cambia el texto para guardar"} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
+              variant="primary" size="sm">${action}<//>
           </div>
         </div>
       </div>
@@ -904,8 +904,8 @@
             onChange=${(e) => setText(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (text.trim()) send(); } }}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           <div class="flex items-center justify-end px-2 pb-2">
-            <button type="button" disabled=${!text.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${send}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>
+            <${RR.Button} disabled=${!text.trim()} data-tip-off="Escribe un comentario para enviarlo" onMouseDown=${(e) => e.preventDefault()} onClick=${send}
+              data-tip=${RR.SAVE_LABEL} data-tip-keys=${RR.SEND_KEYS} variant="primary" size="sm">${RR.SAVE_LABEL}<//>
           </div>
         </div>
         ${/* desktop: the "Señalar en el diseño" mode (RR.DesignReview owns it). Space has no job here, so no data-space-plays needed beyond the shared button */''}
@@ -970,8 +970,8 @@
           <div class="flex items-center justify-between gap-2 px-2 pb-2">
             ${editable ? html`<button type="button" onClick=${startMark}
               class="inline-flex h-10 items-center gap-2 rounded-xl px-3 text-[14px] text-muted hover:text-foreground"><${Icon} name="location-dot" />${RR.DESIGN_WORDS.pinMark}</button>` : html`<span></span>`}
-            <button type="button" disabled=${!text.trim()} onMouseDown=${(e) => e.preventDefault()} onClick=${send}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>
+            <${RR.Button} disabled=${!text.trim()} data-tip-off="Escribe un comentario para enviarlo" onMouseDown=${(e) => e.preventDefault()} onClick=${send}
+              data-tip=${RR.SAVE_LABEL} data-tip-keys=${RR.SEND_KEYS} variant="primary" size="sm">${RR.SAVE_LABEL}<//>
           </div>
         </div>
       </div>

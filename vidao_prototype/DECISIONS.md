@@ -66,6 +66,15 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 
 ## 5. Buttons
 
+- **One scale (v4.14)**: every text button is `RR.Button` with a `variant` (level) and a `size`; never loose classes or a hand-made `<button>`. Values are the `--btn-*` variables in `css/theme.css`.
+  Sizes: **sm** 40 px / 16 px side padding / 14 px semibold / radius 12 (boxes, globe, composers' "Enviar cambio", "Guardar", "Deshacer", Renovar); **md** 48 px / 16 px / 15 px medium / radius 12 (panels, dialogs, phone actions).
+  On touch `sm` keeps its look and gets a 44 px tap area (`::after`). Levels: **primary** (`primary`, green), **secondary** (`secondary`, gray), **tertiary** (`ghost`; `dangerGhost` for red text, e.g. the globe's "Eliminar"),
+  **danger** (`danger`, red fill: only the "¿Eliminar este cambio?" dialog). `inverse` / `success` / `outline` are the few exceptions and use the same sizes.
+  Box and globe: "Enviar cambio" / "Guardar" primary, "Editar" secondary, "Cancelar" (editing) tertiary, "Eliminar" tertiary red. Disabled buttons keep pointer events so the tooltip can show its reason (`data-tip-off`).
+- **Reel play / pause (v4.16)**: a white 44 px square with radius 12 and a dark icon (`.rr-play`), like "Rehacer reel"; 12 px above it (scrubber), 12 px below it (the card's edge) and 12 px to the time.
+- **Pin look (v4.16)**: a sent pin has a white outer ring and the thin dark line inside it (same 28 px size); the pin cursor has the same white outer border around its dark line, like a macOS cursor.
+- **Box / label badges (v4.14)**: the header of a point's box, the globe and the labels over pins and marks use `RR.PinBadge` / `RR.TimeBadge` with `static` (a `<span>`: no title, hover, hand cursor or focus), the same look as the cards. `RR.PointBox` reads `box.badge` (`{ n, time }` or `{ time }`) and `box.label`.
+  The phone's `RR.PinChip` (removable chip with a jump) is a different control and stays as it is.
 - "Aprobar reel" / "Aprobar diseño" on desktop have a fixed width (`.rr-approve-desk`), not full width.
 - A disabled filled button (`Enviar cambio`, `Guardar`) is flat gray with readable text, not the green at low opacity (`.rr-btn-fill:disabled`).
 
@@ -409,7 +418,7 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
   Globe buttons are `RR.Button` (`secondary`, 44 px; Eliminar in red text via `.rr-btn-del`); editing shows **Cancelar** + **Guardar**.
   Delete dialogs (`RR.Button` variant `danger`, used by every "Eliminar" confirmation): `.rr-btn-danger` = red fill with dark text like "Aprobar reel"; every `RR.Dialog` has a ✕; **Enter confirms** a dialog that has a `danger` action unless focus is on a button / field
   (focus moves into the dialog when it opens, so the button that opened it does not take the Enter; keys held down are ignored).
-- **Turning over at the top edge (v4.5)**: the drop turns around its own tip (`transform-origin` = the sharp corner, which sits on the anchor; 220 ms ease-in-out between `rotate(-45deg)` and `rotate(135deg)`; the number counter-rotates), so the tip never moves, neither on the flip nor on the active-state scale (no `translate` compensation any more). A box below the point eases its gap from 12 px to `DROP_H + 8` as the pin goes from 90 px to 46 px of room under the top edge (`data-room`, `RAMP_ROOM`), following the drag continuously, so the flip itself moves nothing. None with `prefers-reduced-motion`.
+- **Turning over at the top edge (v4.5)**: the drop turns around its own tip (`transform-origin` = the sharp corner, which sits on the anchor; 220 ms ease-in-out between `rotate(-45deg)` and `rotate(135deg)`; the number counter-rotates), so the tip never moves, neither on the flip nor on the active-state scale (no `translate` compensation any more). A box below the point has a gap of 12 px while the drop stands upright and `DROP_H + 8` while it is turned (`data-inv`); it follows the pin's real state: `RR.PointBox` eases the gap itself over the drop's own 220 ms (computed each frame, never a CSS transition on `top`: it restarts on every frame of a drag and made the box stall). A distance-based ramp (v4.5) left a big gap under a drop that had not turned yet. None with `prefers-reduced-motion`.
 - The `PointBox` observer ignores writes inside any `.rr-ctx` and the pin layer, so two boxes at once (label + new point) do not wake each other forever.
 
 ### Marks row, mark labels, lit card and "Con cambios · N" (v4.6–v4.9, step 4d-2; Reels on desktop only)
@@ -424,6 +433,22 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
   A box or tip near the left / right edge may stick out of the picture so its arrow points at the pin (`RR.PointBox`, pins and marks alike). The group tip has no icon in its title; each line is icon (pin or clock) + number + preview. "Con cambios · N" lines up with the title at the top of the header.
 
 - **v4.9**: the status reads "Con cambios · N". Box / tip titles, icons and lines match the cards' badges: 11 px icon at .8 opacity, medium number, every moment in the mono face (`.rr-time`, `titleNodes` in `RR.PointBox`); a group line is icon + number + "·" + preview (a comment with a second: clock + preview, no number).
+
+### Player keys, tooltips, struck marks and the Semana / Mes switch (v4.10–v4.13, step 4d-3)
+- **Struck marks while playing** (Reels on desktop): while the reel plays its pins are not drawn, so the marks row takes the same struck-through look as "Mostrar puntos" off (`.rr-mark.is-off`); it clears on pause (if the eye is on).
+  One meaning: struck = "the pins are not shown now". The unsent point's mark is never struck. Phone ticks (`RR.ScrubTicks`) do not change.
+- **Space and focus**: a button, link or tab last pressed with the mouse / finger (the player's buttons, a reel in the list, a navigation item) does not keep Space for itself: Space plays / pauses and lets go of the focus (no focus ring left).
+  One reached with Tab keeps Space (and Enter) to press it. Form controls (checkboxes...) and text fields keep their own Space. Implemented with one module-level flag in `js/screens/main.js` (set by any `pointerdown`, cleared by Tab / Enter / arrows), not per player: a new reel mounts a new player right after the press. `:focus-visible` is not used (some browsers report true after a click).
+- **Shortcuts** (reel player on desktop only, single keys, never with Cmd / Ctrl / Alt / Shift, not while a sheet holds the player, not while typing in a text field, editable thing or open dialog / the point's box):
+  Space or K play / pause, M mute, F fullscreen, P "Mostrar puntos" (only when the reel has pins). They do not collide with arrows (move the pin), Esc, or Ctrl/Cmd+Enter (send).
+- **Tooltips** (`data-tip` / `data-tip-keys` on any control, `RR.tipShow` / `RR.tipHide`, `js/ui.js`; `RR.IconButton` sets them): every icon-only button has one (name + shortcut in a `<kbd>`). Mouse hover after 400 ms (right away if one just closed),
+  keyboard focus (`:focus-visible`) right away; Esc, leaving, pressing, blur and scroll close it; never on touch. Hand-built element in `<body>` (or the fullscreen element), `pointer-events: none`, `aria-hidden` (the `aria-label` is read once; `aria-keyshortcuts` announces the key).
+  Outside React and the stage: it never remounts a pin and `RR.PointBox` never sees it. Never add `title` to these controls. Shortcuts shown only where they work: player buttons (Space, M, F, P), boxes' ✕ (Esc), send buttons (`RR.SEND_KEYS`: ⌘↵ / Ctrl+↵ while the cursor is in the text).
+  A disabled (or `aria-disabled`) control shows its reason from `data-tip-off` instead of its name (`tipOff` on `RR.IconButton`): send / save with no text, week / month arrows at the ends, "Aprobar reel" with an unsent change (it stays clickable and asks first).
+  Chrome and Safari send pointer events to disabled buttons; a disabled button cannot take the keyboard focus, so keyboard users do not get the reason. The time checkbox in the comment box has no tooltip (its text "En 0:15" is enough); when a point locks it, the reason shows.
+- **Week / month navigation** (all sizes): the title (week label, month name), the week list (phone strip, desktop list) and the month calendar slide 10 px (title) / 24 px (list, calendar) the way the arrow points while they fade in, 220 ms; no animation with `prefers-reduced-motion`. `useNavDir` (`js/screens/main.js`) gives the direction; the keyed element remounts, nothing else.
+- **Hover box over a comment mark** (a timed comment without a point): shows only the time with a line (regular) clock and the text; the word "Comentario" stays only in the accessible label. `box.iconVariant` / `line.variant` in `RR.PointBox`'s tip.
+- **Semana / Mes switch** (all sizes): dark track (`--player`), lighter pill (`--surface-2`) that slides 180 ms (`.rr-toggle::before`, driven by `data-view`), both halves the same width and a little wider than before; the desktop layouts build a new switch for Semana and for Mes, so it remembers the last option (`lastToggleView`) and mounts there before sliding; no animation with `prefers-reduced-motion`.
 
 ## 9. Detected elements (labels for designs and reel frames) — v4.0 (step 4a)
 

@@ -161,7 +161,7 @@
       const pick = (e) => { if (e.target.closest && e.target.closest('.rr-day-row')) setOpen(false); };
       return html`<div class="rr-side-drawer">
         <${RR.IconButton} icon="list" label=${label} class="rr-side-open" dot=${badge > 0 ? badge : false} aria-expanded=${open}
-          aria-label=${badge > 0 ? `${label} (${badge} por aprobar)` : label} title=${label} onClick=${() => setOpen(true)} />
+          aria-label=${badge > 0 ? `${label} (${badge} por aprobar)` : label} onClick=${() => setOpen(true)} />
         ${open && html`<div class="rr-side-scrim fade-in" onClick=${() => setOpen(false)}></div>`}
         <aside class=${cx('rr-side-col', 'is-drawer', open && 'is-open')} style=${{ width: w }} aria-label=${label} aria-hidden=${!open} onClick=${pick}>
           ${children}

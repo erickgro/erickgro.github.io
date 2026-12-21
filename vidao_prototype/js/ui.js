@@ -314,22 +314,25 @@
   };
 
   /* ---------- Button ----------
-     variant: primary | secondary | ghost | outline | danger | dangerGhost | inverse | success
-     size: md | sm | icon */
+     One scale for every text button (DECISIONS §5). Never write a one-off button: use variant + size.
+     variant (level): primary | secondary | ghost (tertiary) | dangerGhost (tertiary, red text) | danger (red fill, only the delete dialog) | outline | inverse | success
+     size: sm (40px: boxes, globe, composers, "Deshacer") | md (48px: panels, dialogs, phone) | icon.
+     Heights, padding, letter size and radius come from the --btn-* variables in css/theme.css. */
   const VARIANTS = {
     primary: 'rr-btn-fill',   // calmer green fill + dark text, see .rr-btn-fill in css/theme.css
     secondary: 'bg-surface-2 text-foreground hover:bg-surface-2/80',
     outline: 'border border-border bg-transparent text-foreground hover:bg-surface-2',
-    ghost: 'bg-transparent text-foreground hover:bg-surface-2',
+    ghost: 'bg-transparent text-foreground hover:bg-surface-2',   // tertiary: text without fill
     danger: 'rr-btn-danger',   // red fill + dark text, like "Aprobar reel" (.rr-btn-danger in css/theme.css)
-    dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // red text, no fill (quiet destructive choice)
+    dangerGhost: 'bg-transparent text-danger hover:bg-surface-2',   // tertiary in red: a quiet destructive choice
     inverse: 'rr-btn-inverse',   // white with dark text, a strong but neutral confirm (e.g. "Rehacer reel")
     success: 'rr-btn-fill',   // same green and dark text as primary
   };
-  const SIZES = { md: 'h-12 px-4 text-[15px]', sm: 'h-9 px-3 text-sm', icon: 'h-12 w-12' };
+  const SIZES = { md: 'rr-btn-md', sm: 'rr-btn-sm', icon: 'h-12 w-12 rounded-xl' };
+  // disabled buttons keep their pointer events on purpose: the tooltip shows the reason (data-tip-off); a disabled <button> never clicks
   RR.Button = function Button({ variant = 'primary', size = 'md', class: className = '', children, ...rest }) {
     return html`<button type="button" ...${rest}
-      class=${RR.cx('inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-150 disabled:opacity-40 disabled:pointer-events-none select-none', VARIANTS[variant], SIZES[size], className)}>
+      class=${RR.cx('rr-btn inline-flex items-center justify-center gap-2 transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed select-none', VARIANTS[variant], SIZES[size], className)}>
       ${children}
     </button>`;
   };
@@ -341,9 +344,59 @@
     return html`<span class="rr-dot rr-notify" role="img" title="Por aprobar" aria-label="Por aprobar"></span>`;
   };
 
-  RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', dot = false, ...rest }) {
-    // dot = red "Por aprobar" dot on the corner (arrows that lead to reels waiting for a decision)
-    return html`<button type="button" aria-label=${dot ? `${label} (${typeof dot === 'number' ? dot + (dot === 1 ? ' reel por aprobar' : ' reels por aprobar') : 'hay reels por aprobar'})` : label} ...${rest}
+  /* Own tooltip (DECISIONS §8 "Tooltips"): any element with data-tip="Name" (and optional data-tip-keys="M") gets it; RR.IconButton sets both.
+     One element built by hand and appended to <body> (or to the fullscreen element, which hides everything else): outside React and outside the
+     reel stage, so it never remounts a pin and RR.PointBox's observers never see it. pointer-events: none (never a click, never under the
+     cursor), aria-hidden (the control's own aria-label already names it; a shortcut is announced with aria-keyshortcuts). Mouse hover opens it
+     after 400 ms (right away if another one just closed); keyboard focus (:focus-visible) opens it right away; Esc, leaving, pressing, blur and
+     scroll close it. Touch never shows it. Do not also set a title on these controls (the system one would show on top). */
+  const tip = { el: null, timer: 0, anchor: null, pending: null, lastClosed: 0 };
+  const tipKey = (e) => { if (e.key === 'Escape') RR.tipHide(); };
+  RR.tipHide = () => {
+    clearTimeout(tip.timer); tip.pending = null;
+    if (tip.el) { tip.el.remove(); tip.el = null; tip.lastClosed = Date.now(); }
+    if (tip.anchor) { tip.anchor = null; window.removeEventListener('keydown', tipKey, true); window.removeEventListener('scroll', RR.tipHide, true); }
+  };
+  RR.tipShow = (anchor, text, keys, instant = false) => {
+    RR.tipHide();
+    const open = () => {
+      tip.pending = null;
+      if (!anchor.isConnected) return;
+      const el = document.createElement('div');
+      el.className = 'rr-tooltip';
+      el.setAttribute('aria-hidden', 'true');
+      el.append(text);
+      if (keys) { const k = document.createElement('kbd'); k.textContent = keys; el.append(k); }
+      (document.fullscreenElement || document.webkitFullscreenElement || document.body).appendChild(el);
+      const r = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, gap = 8;
+      const above = r.top - h - gap >= 4;
+      el.style.left = Math.max(4, Math.min(window.innerWidth - w - 4, r.left + r.width / 2 - w / 2)) + 'px';
+      el.style.top = (above ? r.top - h - gap : r.bottom + gap) + 'px';
+      el.classList.add('is-in');
+      tip.el = el; tip.anchor = anchor;
+      window.addEventListener('keydown', tipKey, true);
+      window.addEventListener('scroll', RR.tipHide, true);
+    };
+    tip.pending = anchor;
+    if (instant || Date.now() - tip.lastClosed < 300) open(); else tip.timer = setTimeout(open, 400);
+  };
+  {
+    const target = (n) => (n && n.closest ? n.closest('[data-tip]') : null);
+    const off = (el) => el.disabled || el.getAttribute('aria-disabled') === 'true';
+    // a control that looks disabled shows its data-tip-off (the reason) instead of its name (Chrome and Safari send pointer events to disabled buttons; they cannot take the keyboard focus)
+    const show = (el, instant) => { if (!el) return; const text = off(el) ? el.getAttribute('data-tip-off') : el.getAttribute('data-tip'); if (text && el !== tip.anchor && el !== tip.pending) RR.tipShow(el, text, off(el) ? null : el.getAttribute('data-tip-keys'), instant); };
+    document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') show(target(e.target), false); });
+    document.addEventListener('pointerout', (e) => { const el = target(e.target); if (el && !el.contains(e.relatedTarget)) RR.tipHide(); });
+    document.addEventListener('pointerdown', () => RR.tipHide(), true);
+    document.addEventListener('focusin', (e) => { const el = target(e.target); if (el && el.matches(':focus-visible')) show(el, true); });
+    document.addEventListener('focusout', () => RR.tipHide());
+  }
+  /* shortcut to send a text box (Cmd+Enter on Apple devices, Ctrl+Enter elsewhere) */
+  RR.SEND_KEYS = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘↵' : 'Ctrl+↵';
+
+  RR.IconButton = function IconButton({ icon, label, variant = 'solid', size = 'h-11 w-11', class: className = '', dot = false, keys = null, tipOff = null, ...rest }) {
+    // dot = red "Por aprobar" dot on the corner (arrows that lead to reels waiting for a decision); keys = the shortcut shown in the tooltip
+    return html`<button type="button" aria-label=${dot ? `${label} (${typeof dot === 'number' ? dot + (dot === 1 ? ' reel por aprobar' : ' reels por aprobar') : 'hay reels por aprobar'})` : label} data-tip=${label} data-tip-off=${tipOff} data-tip-keys=${keys} aria-keyshortcuts=${keys === 'Espacio' ? 'Space' : keys} ...${rest}
       class=${RR.cx(dot && 'relative', 'inline-flex shrink-0 items-center justify-center rounded-full text-foreground hover:bg-surface-2 transition-colors', size, className)}>
       <${Icon} name=${icon} variant=${variant} class="text-[17px]" />
       ${/* when dot is a number it is printed inside the dot on desktop ("9+" from 10); the phone keeps the plain dot (CSS) */''}
@@ -385,7 +438,9 @@
 
   /* Time badge, e.g. 0:04 (tappable to jump the video there). With `onHover` (reels, desktop) it behaves like RR.PinBadge: state 'on' = selected
      (firm ring), 'hover' = faint ring, and the pointer drives the hover shared with the comment's mark on the scrubber. */
-  RR.TimeBadge = function TimeBadge({ time, onClick, state = null, onHover = null }) {
+  RR.TimeBadge = function TimeBadge({ time, onClick, state = null, onHover = null, static: isStatic = false, bare = false }) {
+    // static: a plain <span> with the same look (box headers and labels): no hover, hand cursor, focus or tooltip. bare: just the time, no clock (the header of a group label); no time: just the clock (a line of a group label)
+    if (isStatic) return html`<span class="rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-surface-2 px-1.5 font-mono text-xs text-foreground">${!bare && time != null && html`<${RR.Icon} name="clock" class="text-[11px] opacity-80" />`}${time != null && RR.formatTime(time)}${time == null && html`<${RR.Icon} name="clock" class="text-[11px] opacity-80" />`}</span>`;
     const label = 'Comentario, segundo ' + RR.formatTime(time);
     return html`<button type="button" data-space-plays=${onHover ? '' : null} onClick=${onClick} aria-pressed=${onHover ? state === 'on' : null} aria-label=${onHover ? label : null} title=${onHover ? label : null}
       onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}

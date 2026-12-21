@@ -70,8 +70,8 @@
               <${TimeCheckBox} on=${tsOn} />
               En <span class="font-mono">${RR.formatTime(shownTime)}</span>
             </button>`}
-            <button type="button" disabled=${!canSubmit} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), tsOn ? shownTime : null)}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${action}</button>
+            <${RR.Button} disabled=${!canSubmit} data-tip-off="Escribe algo para continuar" onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSubmit(val.trim(), tsOn ? shownTime : null)}
+              variant="primary" size="sm">${action}<//>
           </div>
         </div>
       </div>
@@ -1310,17 +1310,17 @@
               class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
             <div class="flex items-center justify-between px-2 pb-2">
               ${/* with a point the moment is fixed (the point's own), shown checked and not toggleable */''}
-              <button type="button" role="checkbox" aria-checked=${pin ? true : tsOn} aria-disabled=${pin ? 'true' : undefined} title=${pin ? RR.REEL_PIN_WORDS.timeLocked : undefined}
+              <button type="button" role="checkbox" aria-checked=${pin ? true : tsOn} aria-disabled=${pin ? 'true' : undefined} data-tip-off=${pin ? RR.REEL_PIN_WORDS.timeLocked : undefined}
                 onMouseDown=${(e) => e.preventDefault()} onClick=${() => { if (!pin) setTsOn(!tsOn); }}
                 style=${pin ? { cursor: 'default' } : null} class=${cx('inline-flex h-10 items-center gap-2 rounded-lg px-1.5 text-[13px] text-muted', !pin && 'hover:text-foreground')}>
                 <${TimeCheckBox} on=${pin ? true : tsOn} />
                 En <span class="font-mono">${RR.formatTime(pin ? pinTime : t)}</span>
               </button>
               <div class="flex items-center gap-1">
-                <button type="button" disabled=${!canSend} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
-                  class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">
+                <${RR.Button} disabled=${!canSend} data-tip-off="Escribe un comentario para enviarlo" data-tip=${RR.SAVE_LABEL} data-tip-keys=${RR.SEND_KEYS} onMouseDown=${(e) => e.preventDefault()} onClick=${() => send()}
+                  variant="primary" size="sm">
                   ${RR.SAVE_LABEL}
-                </button>
+                <//>
               </div>
             </div>
           </div>`;
@@ -1333,8 +1333,8 @@
                selection controls (radios, checkboxes, the chosen character), so it keeps one meaning. */''}
           ${/* desktop: same label and behaviour as the main "Enviar cambio" (saves the edit AND sends it as a change; disabled until the text changes) */''}
           ${panel
-            ? html`<button type="button" disabled=${scriptEdit.text === scriptEditBase || scriptLeaving} onClick=${() => leaveScript(() => finishScript(true))}
-                class="inline-flex h-12 flex-1 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">${RR.SAVE_LABEL}</button>`
+            ? html`<${RR.Button} disabled=${scriptEdit.text === scriptEditBase || scriptLeaving} data-tip-off="Cambia el texto para guardar" onClick=${() => leaveScript(() => finishScript(true))}
+                variant="primary" size="md" class="flex-1">${RR.SAVE_LABEL}<//>`
             : html`<${Button} class="flex-1" onClick=${finishScript}>Listo<//>`}
         </div>`
       : html`<div ref=${composerRef} style=${libVisible ? DOCK_TOP : null}

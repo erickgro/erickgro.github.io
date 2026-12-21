@@ -22,9 +22,37 @@
     </header>`;
   }
 
+  /* After a mouse / finger press the keyboard is "not navigating": the reel player's Space then plays whatever button, link or tab holds the focus (the list item or
+     week arrow just pressed). Tab, Enter or an arrow key hands the focus back to the keyboard. Module-level because a new reel mounts a new player right after the press. */
+  let pointerMode = false;
+  window.addEventListener('pointerdown', () => { pointerMode = true; }, true);
+  window.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key.startsWith('Arrow')) pointerMode = false; }, true);
+
+  /* Direction of the last change of an ordered value (week index, month number): 'rr-nav-next' / 'rr-nav-prev', '' before any change.
+     Week and month navigation slide their title, list and calendar a few px sideways (css/theme.css), the way the arrow points. */
+  function useNavDir(v) {
+    const r = useRef({ v, dir: '' });
+    if (r.current.v !== v) r.current = { v, dir: v > r.current.v ? 'rr-nav-next' : 'rr-nav-prev' };
+    return r.current.dir;
+  }
+  function MonthTitle({ month }) {
+    const dir = useNavDir(month);
+    return html`<span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold"><span key=${month} class=${cx('rr-nav-title inline-block', dir)}>${cap(RR.MONTH_LONG[month % 12])}${Math.floor(month / 12) < new Date().getFullYear() ? ' ' + Math.floor(month / 12) : ''}</span></span>`;
+  }
+
   /* the Semana / Mes switch, shared by the phone header and the desktop top row */
+  /* The desktop layouts build a new switch for Semana and for Mes, so the pill remembers where it was: it mounts on the previous option and slides to the current one. */
+  let lastToggleView = null;
   function ViewToggle({ view, onView }) {
-    return html`<div role="tablist" class="rr-toggle flex rounded-xl bg-surface-2 p-1">
+    const [shown, setShown] = useState(lastToggleView || view);
+    useEffect(() => {
+      lastToggleView = view;
+      if (shown === view) return undefined;
+      let r2 = 0;
+      const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setShown(view)); });
+      return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+    }, [view]);
+    return html`<div role="tablist" data-view=${shown} class="rr-toggle rounded-xl p-1">
       ${[['semana', 'Semana'], ['mes', 'Mes']].map(([id, label]) => html`
         <button key=${id} type="button" role="tab" aria-selected=${view === id} onClick=${() => onView(id)}
           class=${cx('h-9 rounded-lg px-3.5 text-[14px] font-medium transition-colors', view === id ? 'rr-toggle-on text-foreground' : 'text-muted')}>${label}</button>`)}
@@ -33,7 +61,7 @@
 
   /* "Hoy" button of the desktop top row (Semana and Mes) */
   function HoyButton({ onClick }) {
-    return html`<button type="button" onClick=${onClick} title="Ir a hoy" aria-label="Hoy" class="rr-hoy inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium hover:bg-surface-2">Hoy</button>`;
+    return html`<button type="button" onClick=${onClick} data-tip="Ir a hoy" aria-label="Hoy" class="rr-hoy inline-flex h-8 items-center gap-1.5 rounded-full border border-border px-3 text-[13px] font-medium hover:bg-surface-2">Hoy</button>`;
   }
 
   /* ---------- Status badge + week navigation ---------- */
@@ -67,10 +95,11 @@
       pill = monthPill({ text, count: submitted ? 0 : waiting }, onJump, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true);
     }
     const around = RR.pendingAround(state, state.weekIdx);
+    const navDir = useNavDir(state.weekIdx + (renewOpen ? 1 : 0));
     const nav = html`<div class="flex items-center">
-        <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0 && !renewOpen} onClick=${() => go(-1)} class="disabled:opacity-30" />
-        <span class="min-w-[92px] text-center text-[15px] font-semibold">${renewOpen ? RR.RENEW.pageLabel : week.label}</span>
-        <${IconButton} icon="chevron-right" label="Semana siguiente" dot=${renewOpen ? false : around.after} disabled=${renewOpen} onClick=${() => go(1)} class="disabled:opacity-30" />
+        <${IconButton} icon="chevron-left" label="Semana anterior" dot=${around.before} disabled=${state.weekIdx === 0 && !renewOpen} tipOff="Es la primera semana" onClick=${() => go(-1)} class="disabled:opacity-30" />
+        <span class="min-w-[92px] text-center text-[15px] font-semibold"><span key=${renewOpen ? 'renew' : week.label} class=${cx('rr-nav-title inline-block', navDir)}>${renewOpen ? RR.RENEW.pageLabel : week.label}</span></span>
+        <${IconButton} icon="chevron-right" label="Semana siguiente" dot=${renewOpen ? false : around.after} disabled=${renewOpen} tipOff="Es el final del plan" onClick=${() => go(1)} class="disabled:opacity-30" />
       </div>`;
     // desktop = one row: toggle left, week arrows centre, status pill right
     // "Hoy" (desktop) jumps to today's week and day (or the nearest one when today is outside the plan)
@@ -188,8 +217,9 @@
   function DayStrip({ state, dispatch, desk = false, list = false, onRenew }) {
     const week = RR.WEEKS[state.weekIdx];
     const weekEmpty = week.videos.every((v) => v == null);   // reels still in production: same icon as the empty screen
+    const navDir = useNavDir(state.weekIdx);
     // list = desktop Semana: one row per day (thumbnail + date + status text) in the left column instead of a 7-column strip
-    return html`<div class=${list ? 'rr-day-list' : desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1'}>
+    return html`<div key=${state.weekIdx} class=${cx(list ? 'rr-day-list' : desk ? 'rr-day-strip grid grid-cols-7 gap-1.5' : 'grid grid-cols-7 gap-1.5 px-3 pb-2 pt-1', navDir)}>
       ${week.videos.map((num, day) => {
         const v = RR.getVideo(state, state.weekIdx, day);
         const selected = state.day === day;
@@ -314,9 +344,9 @@
   function monthNav(month, onMonth, state) {
     const around = RR.pendingAroundMonth(state, month);
     return html`<div class="flex shrink-0 items-center">
-      <${IconButton} icon="chevron-left" label="Mes anterior" dot=${around.before} disabled=${month <= FIRST_MONTH} onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
-      <span class="min-w-[92px] whitespace-nowrap text-center text-[15px] font-semibold">${cap(RR.MONTH_LONG[month % 12])}${Math.floor(month / 12) < new Date().getFullYear() ? ' ' + Math.floor(month / 12) : ''}</span>
-      <${IconButton} icon="chevron-right" label="Mes siguiente" dot=${around.after} disabled=${month >= LAST_MONTH} onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
+      <${IconButton} icon="chevron-left" label="Mes anterior" dot=${around.before} disabled=${month <= FIRST_MONTH} tipOff="Es el primer mes" onClick=${() => onMonth(month - 1)} class="disabled:opacity-30" />
+      <${MonthTitle} month=${month} />
+      <${IconButton} icon="chevron-right" label="Mes siguiente" dot=${around.after} disabled=${month >= LAST_MONTH} tipOff="Es el último mes" onClick=${() => onMonth(month + 1)} class="disabled:opacity-30" />
     </div>`;
   }
 
@@ -389,6 +419,7 @@
     const rows = Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7);
     const cells = Array.from({ length: rows * 7 }, (_, i) => new Date(y, m, 1 - offset + i));
     const badge = monthBadge(state, month);   // shared with the desktop top row
+    const navDir = useNavDir(month);
     const showRenew = month === monthNum(PLAN_END);   // only the month the plan ends (the last one the arrows reach)
 
     const cell = (dt) => {
@@ -442,7 +473,7 @@
         ${(desk ? RR.DAY_SHORT : ['L', 'M', 'X', 'J', 'V', 'S', 'D']).map((d) => html`<span key=${d} class="text-center text-[11px] font-medium text-muted">${d}</span>`)}
       </div>
       <div class="rr-month-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
-        <div key=${month} class="flex flex-col gap-1 fade-in">
+        <div key=${month} class=${cx('flex flex-col gap-1', navDir || 'fade-in')}>
           ${Array.from({ length: rows }, (_, r) => {
             const row = cells.slice(r * 7, r * 7 + 7);
             if (row.every((dt) => { const k = dayKind(dt); return k === 'over' || k === 'none'; })) return null;   // week outside the plan
@@ -461,7 +492,7 @@
               <p class="text-[15px] font-semibold leading-snug">${RR.RENEW.title(endDate)}</p>
               <p class="mt-0.5 text-[13px] leading-snug text-muted">${RR.RENEW.body}</p>
             </div>
-            <button type="button" class="inline-flex h-10 shrink-0 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold">${RR.RENEW.button}</button>
+            <${RR.Button} variant="primary" size="sm" class="shrink-0">${RR.RENEW.button}<//>
           </div>
         </div>`}
     </div>`;
@@ -564,7 +595,7 @@
       const hov = g.some((m) => m.sel === hoverN);
       return html`<button key=${g.map((m) => m.key).join('+')} type="button" data-space-plays data-mark-n=${g[0].n} data-mark-kind=${g[0].kind} data-pin-state=${isNew ? 'new' : 'sent'} aria-label=${label} title=${label}
         aria-pressed=${isNew ? null : at >= 0}
-        class=${cx('rr-mark', at >= 0 && 'is-on', hov && 'is-hover', isNew && 'is-new', g.every((m) => m.kind === 'cm') ? 'is-cm' : 'is-pin', off && allPins && 'is-off')} style=${{ left: (x - left) + 'px', width: (left + right) + 'px', '--cx': left + 'px' }}
+        class=${cx('rr-mark', at >= 0 && 'is-on', hov && 'is-hover', isNew && 'is-new', g.every((m) => m.kind === 'cm') ? 'is-cm' : 'is-pin', off && g.some((m) => m.kind === 'pin') && !isNew && 'is-off')} style=${{ left: (x - left) + 'px', width: (left + right) + 'px', '--cx': left + 'px' }}
         onPointerEnter=${(e) => { if (e.pointerType !== 'mouse' || isNew) return; if (onHover) onHover(g[(at + 1) % g.length].sel); if (onTip) onTip(g, e.currentTarget); }}
         onPointerLeave=${(e) => { if (e.pointerType !== 'mouse') return; if (onHover) onHover(null); if (onTip) onTip(null); }}
         onClick=${(e) => {
@@ -583,16 +614,16 @@
           <input type="range" class="scrubber" data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
             aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />
         </div>
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1">
-            <${IconButton} icon=${playing ? 'pause' : 'play'} label=${playing ? 'Pausar' : 'Reproducir'} onClick=${onToggle} class="-ml-3" />
+        <div class="rr-ctrl-row flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <${IconButton} icon=${playing ? 'pause' : 'play'} label=${playing ? 'Pausar' : 'Reproducir'} keys=${desk ? 'Espacio' : null} onClick=${onToggle} class=${cx('rr-play', !playing && 'is-play')} />
             <span class="font-mono text-[13px]">${RR.formatTime(t)}<span class="text-muted"> / ${RR.formatTime(dur)}</span></span>
           </div>
           <div class="flex items-center">
-            ${onTogglePins && html`<${IconButton} icon=${pinsOn ? RR.REEL_PIN_WORDS.eyeOn : RR.REEL_PIN_WORDS.eyeOff} label=${pinsOn ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} aria-pressed=${pinsOn} title=${pinsOn ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints}
+            ${onTogglePins && html`<${IconButton} icon=${pinsOn ? RR.REEL_PIN_WORDS.eyeOn : RR.REEL_PIN_WORDS.eyeOff} label=${pinsOn ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} keys=${desk ? 'P' : null} aria-pressed=${pinsOn}
               onClick=${onTogglePins} class=${cx('rr-pins-toggle', pinsOn && 'is-on')} />`}
-            <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'} onClick=${onMute} />
-            <${IconButton} icon=${isFs ? 'compress' : 'expand'} label=${isFs ? 'Salir de pantalla completa' : 'Pantalla completa'} onClick=${onFullscreen} class="-mr-3" />
+            <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'} keys=${desk ? 'M' : null} onClick=${onMute} />
+            <${IconButton} icon=${isFs ? 'compress' : 'expand'} label=${isFs ? 'Salir de pantalla completa' : 'Pantalla completa'} keys=${desk ? 'F' : null} onClick=${onFullscreen} class="-mr-3" />
           </div>
         </div>
       </div>`;
@@ -670,22 +701,34 @@
     const pct = dur ? (t / dur) * 100 : 0;
     const desk = RR.useDesktop();
 
-    /* Space = play / pause on desktop, unless focus is in a text field, on a button or on anything editable (typing and
-       pressing a focused button keep their normal Space). Not while a sheet holds the player (RR.playerHold). */
+    /* Keyboard on the desktop reel player (DECISIONS §8 "Player keys"): single keys without Cmd / Ctrl / Alt, not while a sheet holds the player
+       (RR.playerHold), not while typing (text fields, editable things, an open dialog / the point's box).
+       Space and K play / pause, M mute, F fullscreen, P "Mostrar puntos". A button, link or tab (a reel in the list, the player's buttons...) that was last pressed with the mouse or a finger
+       (not reached with Tab) lets Space through: it plays (like YouTube) and lets go of the focus; one reached with Tab keeps Space (and Enter) for pressing it. */
+    const keyApi = useRef({});
     useEffect(() => {
       if (!desk) return undefined;
+      const typing = (el) => !!(el && el.closest && (el.isContentEditable || el.closest('textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"])')));
+      const PRESSABLE = 'button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]), a[href], summary, [role="tab"], [role="menuitem"], [role="option"], [role="link"], [role="button"]';
+      const mouseFocused = (el) => pointerMode && !!(el && el.closest && el.closest(PRESSABLE));
       const h = (e) => {
-        if ((e.key !== ' ' && e.code !== 'Space') || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || RR.playerHold) return;
+        if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || RR.playerHold) return;
+        const isSpace = e.key === ' ' || e.code === 'Space';
+        const key = isSpace ? ' ' : String(e.key || '').toLowerCase();
+        const act = { ' ': 'toggle', k: 'toggle', m: 'mute', f: 'fullscreen', p: 'pins' }[key];
+        if (!act) return;
         const el = e.target;
-        if (el && el.isContentEditable) return;
-        if (el && el.closest && !el.closest('[data-space-plays]') && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"], [role="textbox"]')) return;
+        if (typing(el)) return;
+        if (isSpace && el && el.closest && !el.closest('[data-space-plays]') && !mouseFocused(el) && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"]')) return;
+        const fn = act === 'toggle' ? keyApi.current.toggle : act === 'mute' ? keyApi.current.mute : act === 'fullscreen' ? keyApi.current.fullscreen : keyApi.current.pins;
+        if (!fn) return;
         e.preventDefault();
-        toggle();
-        // a pressed key makes the browser draw the focus ring on what was clicked (scrubber, card labels): let go of the focus so it does not stay "selected"
-        if (el && el.closest && el.closest('input.scrubber, .rr-pin-badge') && el.blur) el.blur();
+        fn();
+        // a pressed key makes the browser draw the focus ring on what was clicked (scrubber, card labels, the player's buttons): let go of the focus so it does not stay "selected"
+        if (el && el.blur && (mouseFocused(el) || (el.closest && el.closest('input.scrubber, .rr-pin-badge')))) el.blur();
       };
-      // elements marked data-space-plays (marks, scrubber, card labels): Space plays / pauses, so their keyup must not press them too
-      const up = (e) => { if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.closest && e.target.closest('[data-space-plays]')) e.preventDefault(); };
+      // elements that Space plays through (marks, scrubber, card labels, mouse-focused player buttons): their keyup must not press them too
+      const up = (e) => { if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.closest && (e.target.closest('[data-space-plays]') || mouseFocused(e.target))) e.preventDefault(); };
       window.addEventListener('keydown', h);
       window.addEventListener('keyup', up);
       return () => { window.removeEventListener('keydown', h); window.removeEventListener('keyup', up); };
@@ -809,6 +852,8 @@
       if (pinMode.selN !== n && pinMode.openGlobe) pinMode.openGlobe(n);   // selecting it (not letting go) also opens its globe
     };
     const togglePins = () => { prefs.showPins = !showPins; setShowPins(!showPins); };
+    const muteNow = () => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; };
+    keyApi.current = { toggle, mute: muteNow, fullscreen, pins: pinMode && pinMode.pins.length ? togglePins : null };
     // a pin picked from its card (or from the video) turns "Mostrar puntos" back on, as a mark does; comment keys ('c:…') do not
     const jumpTick = pinMode ? pinMode.jump : null;
     useEffect(() => { if (jumpTick && typeof jumpTick.n === 'number' && !showPins) { prefs.showPins = true; setShowPins(true); } }, [jumpTick]);
@@ -858,9 +903,9 @@
     const controls = html`<${PlayerControls} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
       onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
       marks=${desk && pinMode ? pinMode.marks : null} focusN=${pinMode ? pinMode.selN : null} hoverN=${pinMode ? pinMode.hoverN : null} onMark=${goMark}
-      onDeselect=${pinMode ? pinMode.onDeselect : null} onMarkHover=${pinMode ? pinMode.setHoverN : null} onMarkTip=${desk && pinMode ? hoverMark : null} marksOff=${!showPins} isFs=${isFs}
+      onDeselect=${pinMode ? pinMode.onDeselect : null} onMarkHover=${pinMode ? pinMode.setHoverN : null} onMarkTip=${desk && pinMode ? hoverMark : null} marksOff=${!showPins || playing} isFs=${isFs}
       pinsOn=${showPins} onTogglePins=${desk && pinMode && pinMode.pins.length ? togglePins : null}
-      onMute=${() => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; }} />`;
+      onMute=${muteNow} />`;
 
     // on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)
     const head = video.key ? html`<p class="rr-reel-head">${cap(RR.DAY_LONG[video.day])} ${RR.reelDateLabel(video.weekIdx, video.day).split(' ').slice(1).join(' ')}</p>` : null;
@@ -923,7 +968,7 @@
     const endTxt = `${PLAN_END.getDate()} de ${RR.MONTH_LONG[PLAN_END.getMonth()]}`;
     const t = new Date(); const over = new Date(t.getFullYear(), t.getMonth(), t.getDate()) > PLAN_END;
     return html`<${EmptyState} icon="calendar" title=${over ? RR.RENEW.endedTitle(endTxt) : RR.RENEW.title(endTxt)} body=${RR.RENEW.body}>
-      <button type="button" class="rr-renew-cta inline-flex h-11 items-center justify-center rounded-xl rr-btn-fill px-6 text-[15px] font-semibold">${RR.RENEW.button}</button>
+      <${RR.Button} variant="primary" size="md" class="rr-renew-cta">${RR.RENEW.button}<//>
     <//>`;
   }
 
@@ -947,8 +992,8 @@
             placeholder=${editable ? RR.REDO.reasonHint : 'Sin motivo'} aria-label=${RR.REDO.reasonLabel}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           ${editable && html`<div class="flex justify-end px-2 pb-2">
-            <button type="button" disabled=${!changed} onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
+            <${RR.Button} disabled=${!changed} data-tip-off="Cambia el texto para guardar" onMouseDown=${(e) => e.preventDefault()} onClick=${() => onSave(val.trim())}
+              variant="primary" size="sm">Guardar<//>
           </div>`}
         </div>
       </div>
@@ -996,8 +1041,8 @@
             placeholder=${RR.REDO.reasonHint}
             class="block w-full resize-none bg-transparent px-3 pb-1 pt-3 text-[16px] leading-6 text-foreground outline-none placeholder:text-muted"></textarea>
           <div class="flex justify-end px-2 pb-2">
-            <button type="button" disabled=${!changed} onClick=${() => onSave(val.trim())}
-              class="inline-flex h-10 items-center justify-center rounded-xl rr-btn-fill px-4 text-[14px] font-semibold transition-opacity disabled:opacity-30">Guardar</button>
+            <${RR.Button} disabled=${!changed} data-tip-off="Cambia el texto para guardar" onClick=${() => onSave(val.trim())}
+              variant="primary" size="sm">Guardar<//>
           </div>
         </div>
       </div>
@@ -1008,7 +1053,7 @@
   RR.PanelApproved = function PanelApproved({ onUndo, label }) {
     return html`<div class="flex shrink-0 items-center gap-2">
       <span class="rr-tile-ok inline-flex h-10 w-10 items-center justify-center rounded-xl" role="img" aria-label=${label} title=${label}><${Icon} name="check" class="text-[15px]" /></span>
-      ${onUndo && html`<${Button} variant="secondary" size="sm" class="h-10 px-3 text-[14px]" onClick=${onUndo}><${Icon} name="rotate-left" />Deshacer<//>`}
+      ${onUndo && html`<${Button} variant="secondary" size="sm" onClick=${onUndo}><${Icon} name="rotate-left" />Deshacer<//>`}
     </div>`;
   };
 
@@ -1025,11 +1070,11 @@
       if (n > 0) return wrap(html`<p class="rr-desk-requested">${RR.REEL_PIN_WORDS.changesRequested(n)}</p>`);
       return wrap(html`
         ${/* with an unsent change the button looks disabled (like "Enviar cambio") but stays clickable: it asks before approving */''}
-        <${Button} variant=${approving ? 'success' : 'primary'} aria-disabled=${pend ? 'true' : undefined}
+        <${Button} variant=${approving ? 'success' : 'primary'} aria-disabled=${pend ? 'true' : undefined} data-tip-off=${pend ? 'Tienes un cambio sin enviar: te lo recordaremos antes de aprobar' : undefined}
           onClick=${approving ? undefined : pend ? () => pend.ask(onApprove) : onApprove} class="rr-approve-desk">
           <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar reel'}
         <//>
-        <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
+        <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm} data-tip=${RR.REDO.confirm}
           class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
           <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
         </button>`);
@@ -1051,7 +1096,7 @@
       return wrap(html`
         <p class="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium leading-tight"><${Icon} name="lock" class="shrink-0 text-muted" /><span>En edición por el equipo</span></p>
         ${/* The count sits in the comment bubble (same icon as "Ver cambios" and "Pedir cambios") */''}
-        ${n > 0 && html`<${Button} variant="secondary" class="shrink-0 px-3 text-[14px]" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
+        ${n > 0 && html`<${Button} variant="secondary" class="shrink-0" onClick=${onOpenChanges}><${RR.CommentCount} n=${n} />Ver cambios enviados<//>`}`);
     }
     // State D: "rehacer por completo".
     if (video.status === 'discarded') {
@@ -1090,7 +1135,7 @@
       <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="min-w-[124px]">
         <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar'}
       <//>
-      <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm}
+      <button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm} data-tip=${RR.REDO.confirm}
         class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
         <${Icon} name="trash-can" variant="regular" class="text-[17px]" />
       </button>`);
@@ -1131,7 +1176,7 @@
       // smaller "Deshacer" with the "Se rehará por completo" label on its left
       actions = html`<div class="flex items-center justify-between gap-3">
         <span class="min-w-0 text-[14px] text-muted">${RR.REDO.status}</span>
-        <${Button} variant="secondary" size="sm" class="h-10 shrink-0 px-3 text-[14px]" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>
+        <${Button} variant="secondary" size="sm" class="shrink-0" onClick=${onRestore}><${Icon} name="rotate-left" />Deshacer<//>
       </div>`;
     } else if (video.status === 'changes') {
       actions = html`<${Button} variant="secondary" class="w-full" onClick=${ask}><${RR.CommentCount} n=${video.comments.length} />Pedir cambios<//>`;
@@ -1140,7 +1185,7 @@
         <${Button} onClick=${onApprove} class="min-w-0 flex-1"><${Icon} name="check" />Aprobar<//>
         <${Button} variant="secondary" onClick=${ask} class="min-w-0 flex-1">Pedir cambios<//>
         ${/* "Se rehará" (trash) to the right of "Pedir cambios", same button as under the picture in Semana */''}
-        ${onDiscard && html`<button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm} title=${RR.REDO.confirm}
+        ${onDiscard && html`<button type="button" onClick=${onDiscard} aria-label=${RR.REDO.confirm} data-tip=${RR.REDO.confirm}
           class="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border hover:bg-surface-2">
           <${Icon} name="trash-can" variant="regular" class="text-[17px]" /></button>`}
       </div>`;
@@ -1333,7 +1378,7 @@
       if (!c) return null;
       const api = () => RR.panelApi[video.key];
       return {
-        mode, pin: c.pin, title: RR.REEL_PIN_WORDS.boxTitle(n, RR.formatTime(Math.floor(c.pin.t || 0))), body: c.text || '', tags: c.tags || [],
+        mode, pin: c.pin, badge: { n, time: Math.floor(c.pin.t || 0) }, body: c.text || '', tags: c.tags || [],
         ariaLabel: RR.DESIGN_WORDS.pinLabel(n), width: mode === 'tip' ? 248 : 296,
         editable: !video.locked, external: c.tags.some((tg) => tg.kind === 'script' && !tg.replaced), canSaveEmpty: c.tags.length > 0,
         onSave: (v) => dispatch({ type: 'UPDATE_COMMENT', key: video.key, id: c.id, changes: { text: v, time: v ? c.time : null } }),
@@ -1347,15 +1392,14 @@
         // what the label over a mark says: one change = the pin's own label (a comment with a second and no pin has no point number); several = their count and up to 3 lines
         const cmOf = (m) => video.comments.find((c) => (m.kind === 'pin' ? c.pin && c.pin.n === m.n : 'c:' + c.id === m.sel));
         const cut = (s) => (s || '').replace(/\s+/g, ' ').trim();
-        const sec = RR.formatTime(Math.floor(g[0].t));
         if (g.length === 1) {
           const c = cmOf(g[0]);
           if (!c) return null;
           if (c.pin) return { ...sentBoxFor(c.pin.n, 'tip'), anchor: 'mark' };
-          return { mode: 'tip', anchor: 'mark', icon: 'clock', width: 248, title: `Comentario · ${sec}`, body: c.text || '', ariaLabel: 'Comentario' };
+          return { mode: 'tip', anchor: 'mark', width: 248, badge: { time: Math.floor(g[0].t) }, body: c.text || '', ariaLabel: 'Comentario' };
         }
-        const lines = g.map((m) => { const c = cmOf(m); return c ? (m.kind === 'pin' ? { icon: 'location-dot', n: m.n, text: cut(c.text) || 'Cambio' } : { icon: 'clock', n: null, text: cut(c.text) || 'Cambio' }) : null; }).filter(Boolean);
-        return { mode: 'tip', anchor: 'mark', width: 248, icon: null, title: `${sec} · ${g.length} cambios`, lines: [...lines.slice(0, 3), ...(lines.length > 3 ? [`y ${lines.length - 3} más`] : [])], ariaLabel: 'Cambios en este segundo' };
+        const lines = g.map((m) => { const c = cmOf(m); return c ? (m.kind === 'pin' ? { n: m.n, time: null, text: cut(c.text) || 'Cambio' } : { n: null, time: null, text: cut(c.text) || 'Cambio' }) : null; }).filter(Boolean);
+        return { mode: 'tip', anchor: 'mark', width: 248, badge: { time: Math.floor(g[0].t), bare: true }, label: `${g.length} cambios`, lines: [...lines.slice(0, 3), ...(lines.length > 3 ? [`y ${lines.length - 3} más`] : [])], ariaLabel: 'Cambios en este segundo' };
       },
       setHoverKeys: pinFocus.setHoverKeys,
       sentBoxFor, globeN: globeOpen ? globeN : null, closeGlobe: () => setGlobeN(null),
@@ -1379,7 +1423,7 @@
       onOpen: () => setBoxTick((k) => k + 1),
       box: boxDraft ? {
         draft: boxDraft, focusTick: boxTick, canSend: RR.reelDraftCanSend(boxDraft),
-        title: RR.REEL_PIN_WORDS.boxTitle(boxDraft.pin.n, RR.formatTime(Math.floor(boxDraft.pin.t || 0))), placeholder: RR.REEL_PIN_WORDS.boxPlaceholder,
+        badge: { n: boxDraft.pin.n, time: Math.floor(boxDraft.pin.t || 0) }, placeholder: RR.REEL_PIN_WORDS.boxPlaceholder,
         closeLabel: RR.REEL_PIN_WORDS.boxClose,
         ariaLabel: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), textLabel: 'Comentario del ' + RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n),
         onText: (v) => RR.patchReelDraft(video.key, { text: v }),

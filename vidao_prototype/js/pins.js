@@ -297,7 +297,7 @@
         ? html`<button type="button" onClick=${onJump} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${aria + ', ir a ese momento'}
             class="-my-1 h-8 whitespace-nowrap px-0.5">${label}</button>`
         : label}
-      <button type="button" aria-label=${RR.DESIGN_WORDS.pinRemove} title=${RR.DESIGN_WORDS.pinRemove} onMouseDown=${(e) => e.preventDefault()} onClick=${onRemove}
+      <button type="button" aria-label=${RR.DESIGN_WORDS.pinRemove} data-tip=${RR.DESIGN_WORDS.pinRemove} onMouseDown=${(e) => e.preventDefault()} onClick=${onRemove}
         class="ml-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md text-muted hover:text-foreground"><${Icon} name="xmark" class="text-[12px]" /></button>
     </span>`;
   };
@@ -306,12 +306,13 @@
      follows the mouse so the pin on the picture lights up too. */
   /* With `time` (a reel's pin) the badge is one label, icon + "2 · 0:04", like the header of the box next to the point; without it just the number.
      state 'on' | 'hover' draws the thin ring that matches the pin's own selected / hover look on the picture. */
-  RR.PinBadge = function PinBadge({ n, time = null, state = null, onClick, onHover }) {
+  RR.PinBadge = function PinBadge({ n, time = null, state = null, onClick, onHover, static: isStatic = false }) {
     const label = RR.DESIGN_WORDS.pinLabel(n) + (time != null ? ', segundo ' + RR.formatTime(time) : '');
     const inner = time != null
       ? html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span><span class="opacity-50" aria-hidden="true">·</span><span class="font-mono">${RR.formatTime(time)}</span>`
       : html`<${Icon} name="location-dot" class="text-[11px] opacity-80" /><span class="font-medium">${n}</span>`;
     const cls = cx('rr-pin-badge inline-flex h-6 shrink-0 items-center gap-1.5 rounded-lg bg-surface-2 px-2 text-xs text-foreground', state === 'on' && 'is-on', state === 'hover' && 'is-hover');
+    if (isStatic) return html`<span class=${cls}>${inner}</span>`;   // box headers and labels: same look, nothing to point at (no title, hover or focus)
     if (!onClick) return html`<span class=${cls} aria-label=${label} title=${label}>${inner}</span>`;
     return html`<button type="button" data-space-plays class=${cls + ' is-btn hover:bg-surface-2/70'} aria-label=${label} title=${label} aria-pressed=${state === 'on'} onClick=${onClick}
       onPointerEnter=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(true); }} onPointerLeave=${(e) => { if (onHover && e.pointerType === 'mouse') onHover(false); }}>${inner}</button>`;
@@ -341,7 +342,6 @@
        - a click or Enter on a sent pin calls onPinClick(n), on the new pin api.onOpen(pin). Arrow keys on a focused pin never reach
          anything else (video, lists), movable or not; Space is left to the player (data-space-plays). */
   const FADE_MS = 180;   // keep in step with the pin fade in css/theme.css
-  const RAMP_ROOM = 90;   // px of room above the tip at which a box below the point starts moving down to clear the turned drop
   const DROP_H = 38, INV_GAP = 8;   // height of a pin's head above its tip (28px drop + ring) and the margin before it turns back
   RR.PinLayer = function PinLayer({ pins, focusN = null, getMedia, getNatural = null, clipRef = null, onPinClick = null, api: pinApi = null, selN, hoverN = null }) {
     const sel = selN !== undefined ? selN : focusN;   // callers with a single highlight (Diseño, phone) pass focusN
@@ -412,7 +412,6 @@
              the tip. Back to normal only once the head fits with INV_GAP px to spare, so it does not flicker at the limit. The stored point stays the tip. */
           const room = s.y - vis.top, inv = el.dataset.inv === '1' ? room < DROP_H + INV_GAP : room < DROP_H;
           if (inv) el.dataset.inv = '1'; else delete el.dataset.inv;
-          el.dataset.room = String(Math.round(room));
           el.style.transform = `translate(${s.x - L.left}px, ${s.y - L.top}px)`;
         });
       };
@@ -690,8 +689,10 @@
      out of view: the box hides. getPoint() may also return { x, y, out: true } (zoomed designs: the point is off the visible part): the box then stays
      on screen, against the edge of the wrapper nearest to the point, with no arrow, and goes back next to the point when it returns.
      box = { draft: { text, tags? }, title, placeholder, closeLabel, ariaLabel, focusTick, canSend, onText, onRemoveTag?, onSend, onDiscard }. */
-  /* a box title ("2 · 0:04", "0:05 · 2 cambios"): every moment in the mono face the cards' time badges use */
-  const titleNodes = (t) => String(t).split(/(\d+:\d{2})/).map((part, i) => (i % 2 ? html`<span key=${i} class="rr-time">${part}</span>` : part));
+  /* the header of a box or label: the same badges as the cards (RR.PinBadge / RR.TimeBadge), static. box.badge = { n, time } (a point) or { time } (a comment
+     with a second and no point); box.label = the words after it ("3 cambios"). */
+  const BoxBadge = ({ b }) => (b.n != null ? html`<${RR.PinBadge} static=${true} n=${b.n} time=${b.time ?? null} />` : html`<${RR.TimeBadge} static=${true} time=${b.time} bare=${!!b.bare} />`);
+  const headTitle = (box, extra) => html`<span class="rr-ctx-title"><${BoxBadge} b=${box.badge} />${box.label ? html`<span>${box.label}</span>` : null}${extra || null}</span>`;
   RR.PointBox = function PointBox({ box, pin, getPoint, wrapRef }) {
     const mode = box.mode || 'new';   // 'new': the point not sent yet (text, tags, send) · 'tip': label over a hovered sent pin · 'sent': a sent pin's text with Editar / Eliminar
     const onMark = box.anchor === 'mark';   // a tip anchored to a mark under the picture (the scrubber's strip), not to a pin: it always sits above its anchor
@@ -701,6 +702,8 @@
     const taRef = useRef(null);
     const sideRef = useRef(null);   // 'down' | 'up': the side the box is on
     const flipTm = useRef(0);
+    const gapRef = useRef(null);   // { v: current gap, from, to, t0 } of the box below a pin
+    const gapRaf = useRef(0);
     const liveRef = useRef(null);
     const d = box.draft || {};
     const text = mode === 'sent' ? (edit == null ? '' : edit) : (d.text || '');
@@ -719,12 +722,22 @@
       const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
       /* Which side: the half rule picks it when the box opens; after that it stays on its side for as long as it fits, so dragging the point
          across the middle does not make it jump. It changes only when it no longer fits (then it glides over, .is-flip). */
-      /* Gap between the point and a box below it: 12 px, growing smoothly to DROP_H + 8 while the pin nears the top edge (its `data-room`, set by RR.PinLayer),
-         so by the time the drop turns over (and its head hangs below the tip) the box is already clear of it and does not jump with the flip. */
+      /* Gap between the point and a box below it: 12 px while the drop stands above the tip, DROP_H + 8 once the drop is turned (head below the tip, `data-inv`, set by
+         RR.PinLayer) so the box clears it. It follows the pin's real state, never a distance: a ramp left a big gap under a drop that had not turned yet. */
       const pe = wrap.querySelector(pinSel);
-      const room = pe ? parseFloat(pe.dataset.room) : NaN;
-      const ramp = Number.isFinite(room) ? Math.max(0, Math.min(1, (RAMP_ROOM - room) / (RAMP_ROOM - DROP_H - INV_GAP))) : (pe && pe.dataset.inv === '1' ? 1 : 0);
-      const below = 12 + (DROP_H + 8 - 12) * ramp;
+      const inverted = !!(pe && pe.dataset.inv === '1');
+      /* the gap follows the drop's own turn: same 220 ms ease-in-out, computed here every frame (a CSS transition on `top` restarts on every frame of a drag and made the box
+         stall for a moment). Nothing animates when the pin does not turn, and none with reduced motion. */
+      const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const gapTo = inverted ? DROP_H + 8 : 12, nowMs = performance.now();
+      const g = gapRef.current;
+      if (!g) gapRef.current = { v: gapTo, from: gapTo, to: gapTo, t0: 0 };
+      else if (g.to !== gapTo) { g.from = g.v; g.to = gapTo; g.t0 = nowMs; }
+      const ga = gapRef.current;
+      const pr = ga.t0 ? Math.min(1, (nowMs - ga.t0) / 220) : 1;
+      ga.v = calm || pr >= 1 ? ga.to : ga.from + (ga.to - ga.from) * (pr < .5 ? 2 * pr * pr : 1 - Math.pow(-2 * pr + 2, 2) / 2);
+      if (pr < 1 && !calm && !gapRaf.current) gapRaf.current = requestAnimationFrame(() => { gapRaf.current = 0; if (liveRef.current) liveRef.current(); });
+      const below = ga.v;
       const fitsDown = py + below + bh <= H - 8, fitsUp = onMark || py - 34 - 12 - bh >= 8;
       let down = onMark ? false : sideRef.current == null ? pin.y < 0.5 : sideRef.current === 'down';
       if (onMark) down = false;
@@ -806,16 +819,16 @@
     useEffect(() => { if (edit != null && taRef.current && document.activeElement !== taRef.current) RR.takeKeyboard(taRef.current); }, [edit == null]);
     if (mode === 'tip') {
       return html`<div ref=${elRef} role="tooltip" class=${'rr-ctx rr-tip' + (box.out ? ' is-out' : '')} style=${{ visibility: 'hidden' }}>
-        <div class="rr-ctx-head"><span class="rr-ctx-title">${box.icon !== null && html`<${Icon} name=${box.icon || 'location-dot'} />`}${titleNodes(box.title)}</span></div>
+        <div class="rr-ctx-head">${headTitle(box)}</div>
         ${box.body && html`<p class="rr-tip-body">${box.body}</p>`}
-        ${box.lines && html`<ul class="rr-tip-lines">${box.lines.map((l, i) => html`<li key=${i}>${typeof l === 'string' ? l : html`<${Icon} name=${l.icon} />${l.n != null && html`<b>${l.n}</b><em aria-hidden="true">·</em>`}<span>${l.text}</span>`}</li>`)}</ul>`}
+        ${box.lines && html`<ul class="rr-tip-lines">${box.lines.map((l, i) => html`<li key=${i}>${typeof l === 'string' ? l : html`<${BoxBadge} b=${{ n: l.n, time: l.time }} /><span>${l.text}</span>`}</li>`)}</ul>`}
       </div>`;
     }
     if (mode === 'sent') {
       const saveEdit = () => { const v = (edit || '').trim(); if (!v && !box.canSaveEmpty) return; box.onSave(v); setEdit(null); };
       return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class="rr-ctx" style=${{ visibility: 'hidden' }}>
-        <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${titleNodes(box.title)}</span>
-          <button type="button" aria-label=${edit != null ? 'Cancelar la edición' : 'Cerrar'} title=${edit != null ? 'Cancelar la edición' : 'Cerrar'} onClick=${() => (edit != null ? setEdit(null) : box.onClose())} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
+        <div class="rr-ctx-head">${headTitle(box)}
+          <button type="button" aria-label=${edit != null ? 'Cancelar la edición' : 'Cerrar'} data-tip=${edit != null ? 'Cancelar la edición' : 'Cerrar'} data-tip-keys="Esc" onClick=${() => (edit != null ? setEdit(null) : box.onClose())} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
         ${edit == null && box.tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${box.tags.map((tg, i) => html`<${RR.TagBadge} key=${i} tag=${tg} size="sm" />`)}</div>`}
         ${edit == null
           ? (box.body ? html`<p class="rr-sent-text">${box.body}</p>` : null)
@@ -827,24 +840,24 @@
               }}></textarea>`}
         <div class="rr-ctx-actions">
           ${edit != null
-            ? html`<${RR.Button} variant="secondary" class="h-11" onClick=${() => setEdit(null)}>Cancelar<//>
-              <${RR.Button} variant="primary" class="h-11" disabled=${!edit.trim() && !box.canSaveEmpty} onClick=${saveEdit}>Guardar<//>`
+            ? html`<${RR.Button} variant="ghost" size="sm" onClick=${() => setEdit(null)}>Cancelar<//>
+              <${RR.Button} variant="primary" size="sm" disabled=${!edit.trim() && !box.canSaveEmpty} data-tip-off="Escribe algo para guardar" onClick=${saveEdit}>Guardar<//>`
             : box.editable && html`
-              <${RR.Button} variant="secondary" class="h-11 rr-btn-del" onClick=${box.onDelete}>Eliminar<//>
-              <${RR.Button} variant="secondary" class="h-11" onClick=${() => { if (box.external) box.onEditExternal(); else { RR.primeKeyboard(); setEdit(box.body || ''); } }}>Editar<//>`}
+              <${RR.Button} variant="dangerGhost" size="sm" onClick=${box.onDelete}>Eliminar<//>
+              <${RR.Button} variant="secondary" size="sm" onClick=${() => { if (box.external) box.onEditExternal(); else { RR.primeKeyboard(); setEdit(box.body || ''); } }}>Editar<//>`}
         </div>
       </div>`;
     }
     return html`<div ref=${elRef} role="dialog" aria-label=${box.ariaLabel} class="rr-ctx" style=${{ visibility: 'hidden' }}>
-      <div class="rr-ctx-head"><span class="rr-ctx-title"><${Icon} name="location-dot" />${titleNodes(box.title)}${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ RR.demo ? RR.demo.suffix(pin) : ''}</span>
-        <button type="button" aria-label=${box.closeLabel} title=${box.closeLabel} onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
+      <div class="rr-ctx-head">${headTitle(box, /* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ RR.demo ? RR.demo.suffix(pin) : '')}
+        <button type="button" aria-label=${box.closeLabel} data-tip=${box.closeLabel} data-tip-keys="Esc" onClick=${box.onDiscard} class="rr-ctx-x"><${Icon} name="xmark" /></button></div>
       ${tags.length > 0 && html`<div class="flex flex-wrap gap-1.5 px-3 pt-1">${tags.map((tg) => html`<${RR.TagBadge} key=${tg.cat + tg.kind + (tg.assetId || '')} tag=${tg} size="sm" staged=${true} onRemove=${() => box.onRemoveTag(tg)} />`)}</div>`}
       <textarea ref=${taRef} rows="1" value=${text} placeholder=${box.placeholder} aria-label=${box.textLabel}
         onChange=${(e) => box.onText(e.target.value)}
         onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); if (box.canSend) box.onSend(); } }}
         class="rr-ctx-input"></textarea>
       <div class="rr-ctx-actions">
-        <button type="button" disabled=${!box.canSend} onClick=${box.onSend} class="rr-ctx-send rr-btn-fill">${RR.SAVE_LABEL}</button>
+        <${RR.Button} variant="primary" size="sm" disabled=${!box.canSend} onClick=${box.onSend} data-tip-off="Escribe un comentario para enviarlo" data-tip=${RR.SAVE_LABEL} data-tip-keys=${RR.SEND_KEYS}>${RR.SAVE_LABEL}<//>
       </div>
     </div>`;
   };

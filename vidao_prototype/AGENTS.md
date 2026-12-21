@@ -61,6 +61,11 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
 
 ## Other things that break easily
 
+- Buttons (v4.14, `DECISIONS.md` §5): new text buttons use `RR.Button` with `variant` / `size` (sizes are the `--btn-*` variables), not loose classes; badges in boxes / labels are `RR.PinBadge` / `RR.TimeBadge` with `static`.
+
+- Player keys and tooltips (v4.10, `DECISIONS.md` §8): the reel's single-key shortcuts and the Space rule live in one effect in `RR.MainScreen` (`keyApi`); tooltips are `RR.tipShow` / `RR.IconButton` in `js/ui.js`,
+  built by hand outside React and the stage (do not turn them into a React child of the stage or give those buttons a `title`). The Semana / Mes pill is `.rr-toggle::before` (`data-view`).
+
 - Reels on desktop, v3.149: pin drag / arrow keys / marks / "Mostrar puntos" live in `RR.PinLayer` (`api` prop, `js/pins.js`), `ScrubMarks` and `Player` (`js/screens/main.js`);
   rules in `DECISIONS.md` §8. A pin being moved is drawn from a local override until the saved one matches: don't dispatch on every pointermove (each save writes localStorage).
   `RR.PinLayer` builds its `leaving` list while rendering (not in an effect) and keeps the same `<button>` for a fading pin: an effect or a `<span>`↔`<button>` swap remounts the pin (flicker).

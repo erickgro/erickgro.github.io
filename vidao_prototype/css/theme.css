@@ -5,6 +5,9 @@
    Example: to make the primary button blue, change --primary to 59 130 246
    ===================================================================== */
 :root {
+  /* Text buttons (RR.Button size sm | md, DECISIONS §5): height, side padding, letter size, weight and radius */
+  --btn-sm-h: 40px; --btn-sm-px: 16px; --btn-sm-fs: 14px; --btn-sm-fw: 600; --btn-sm-r: 12px;
+  --btn-md-h: 48px; --btn-md-px: 16px; --btn-md-fs: 15px; --btn-md-fw: 500; --btn-md-r: 12px;
   /* Surfaces (darkest to lightest) */
   /* All grays lean very slightly green, so the green accent sits inside the palette instead of floating on top of it. */
   --background: 9 11 9;        /* page background */
@@ -152,6 +155,10 @@ html, body {
    + 12px padding top and bottom + 1px top line), so the video above doesn't jump in size when moving between days. */
 .rr-bottom-bar { min-height: 73px; }
 
+.rr-btn-sm { height: var(--btn-sm-h); padding: 0 var(--btn-sm-px); font-size: var(--btn-sm-fs); font-weight: var(--btn-sm-fw); border-radius: var(--btn-sm-r); }
+.rr-btn-md { height: var(--btn-md-h); padding: 0 var(--btn-md-px); font-size: var(--btn-md-fs); font-weight: var(--btn-md-fw); border-radius: var(--btn-md-r); }
+/* on touch the 40px button keeps its look but its tap area grows to 44px */
+@media (pointer: coarse) { .rr-btn-sm { position: relative; } .rr-btn-sm::after { content: ''; position: absolute; inset: -2px 0; } }
 /* solid green button. Used instead of Tailwind's bg-primary on every main button, so big green areas
    take the calmer --primary-fill. Text stays dark (--primary-fg). */
 .rr-btn-fill { background-color: rgb(var(--primary-fill)); color: rgb(var(--primary-fg)); }
@@ -189,11 +196,11 @@ html, body {
 /* Reels on desktop: JS sets `cursor: default` on the empty bands (the pin cursor, below, is over the picture only).
    Fullscreen is the picture's whole column (.rr-reel-col: picture + pins + the point's box + our controls): the picture fills the height left
    by the controls, centred on black. */
-/* The pin cursor (reels while pointing; designs in "Señalar en el diseño"): a native CSS cursor, a plain white drop (24×24, 48×48 for 2x screens) whose
-   bottom tip is the hot spot (12, 21), so the point lands exactly where the tip is. The 1x line comes first for browsers that do not understand image-set in `cursor`. */
-.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 12 21, crosshair; }
-.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: -webkit-image-set(url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 1x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 2x) 12 21, crosshair; }
-.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: image-set(url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 1x, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 24 24'%3E%3Cdefs%3E%3Cfilter id='s' filterUnits='userSpaceOnUse' x='0' y='0' width='24' height='24'%3E%3CfeDropShadow dx='0' dy='1' stdDeviation='1' flood-color='black' flood-opacity='.35'/%3E%3C/filter%3E%3C/defs%3E%3Cpath filter='url(%23s)' d='M12 21.5L17.66 15.84A8 8 0 1 0 6.34 15.84z' fill='white' stroke='rgba(0,0,0,.85)' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E") 2x) 12 21, crosshair; }
+/* The pin cursor (reels while pointing; designs in "Señalar en el diseño"): a native CSS cursor, a white drop with a thin dark line and a white outer border, like a macOS cursor (28×28, 56×56 for 2x screens) whose
+   bottom tip is the hot spot (14, 23), so the point lands exactly where the tip is. The 1x line comes first for browsers that do not understand image-set in `cursor`. */
+.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2728%27%20height=%2728%27%20viewBox=%270%200%2028%2028%27%3E%3Cdefs%3E%3Cfilter%20id=%27s%27%20filterUnits=%27userSpaceOnUse%27%20x=%270%27%20y=%270%27%20width=%2728%27%20height=%2728%27%3E%3CfeDropShadow%20dx=%270%27%20dy=%271%27%20stdDeviation=%271%27%20flood-color=%27black%27%20flood-opacity=%27.3%27/%3E%3C/filter%3E%3C/defs%3E%3Cg%20transform=%27translate(2%202)%27%3E%3Cpath%20filter=%27url(%23s)%27%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27white%27%20stroke-width=%273%27%20stroke-linejoin=%27round%27/%3E%3Cpath%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27rgba(0,0,0,.85)%27%20stroke-width=%271%27%20stroke-linejoin=%27round%27/%3E%3C/g%3E%3C/svg%3E") 14 23, crosshair; }
+.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: -webkit-image-set(url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2728%27%20height=%2728%27%20viewBox=%270%200%2028%2028%27%3E%3Cdefs%3E%3Cfilter%20id=%27s%27%20filterUnits=%27userSpaceOnUse%27%20x=%270%27%20y=%270%27%20width=%2728%27%20height=%2728%27%3E%3CfeDropShadow%20dx=%270%27%20dy=%271%27%20stdDeviation=%271%27%20flood-color=%27black%27%20flood-opacity=%27.3%27/%3E%3C/filter%3E%3C/defs%3E%3Cg%20transform=%27translate(2%202)%27%3E%3Cpath%20filter=%27url(%23s)%27%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27white%27%20stroke-width=%273%27%20stroke-linejoin=%27round%27/%3E%3Cpath%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27rgba(0,0,0,.85)%27%20stroke-width=%271%27%20stroke-linejoin=%27round%27/%3E%3C/g%3E%3C/svg%3E") 1x, url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2756%27%20height=%2756%27%20viewBox=%270%200%2028%2028%27%3E%3Cdefs%3E%3Cfilter%20id=%27s%27%20filterUnits=%27userSpaceOnUse%27%20x=%270%27%20y=%270%27%20width=%2728%27%20height=%2728%27%3E%3CfeDropShadow%20dx=%270%27%20dy=%271%27%20stdDeviation=%271%27%20flood-color=%27black%27%20flood-opacity=%27.3%27/%3E%3C/filter%3E%3C/defs%3E%3Cg%20transform=%27translate(2%202)%27%3E%3Cpath%20filter=%27url(%23s)%27%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27white%27%20stroke-width=%273%27%20stroke-linejoin=%27round%27/%3E%3Cpath%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27rgba(0,0,0,.85)%27%20stroke-width=%271%27%20stroke-linejoin=%27round%27/%3E%3C/g%3E%3C/svg%3E") 2x) 14 23, crosshair; }
+.rr-reel-box.is-pinning, .rr-dstage img.is-aiming { cursor: image-set(url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2728%27%20height=%2728%27%20viewBox=%270%200%2028%2028%27%3E%3Cdefs%3E%3Cfilter%20id=%27s%27%20filterUnits=%27userSpaceOnUse%27%20x=%270%27%20y=%270%27%20width=%2728%27%20height=%2728%27%3E%3CfeDropShadow%20dx=%270%27%20dy=%271%27%20stdDeviation=%271%27%20flood-color=%27black%27%20flood-opacity=%27.3%27/%3E%3C/filter%3E%3C/defs%3E%3Cg%20transform=%27translate(2%202)%27%3E%3Cpath%20filter=%27url(%23s)%27%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27white%27%20stroke-width=%273%27%20stroke-linejoin=%27round%27/%3E%3Cpath%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27rgba(0,0,0,.85)%27%20stroke-width=%271%27%20stroke-linejoin=%27round%27/%3E%3C/g%3E%3C/svg%3E") 1x, url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2756%27%20height=%2756%27%20viewBox=%270%200%2028%2028%27%3E%3Cdefs%3E%3Cfilter%20id=%27s%27%20filterUnits=%27userSpaceOnUse%27%20x=%270%27%20y=%270%27%20width=%2728%27%20height=%2728%27%3E%3CfeDropShadow%20dx=%270%27%20dy=%271%27%20stdDeviation=%271%27%20flood-color=%27black%27%20flood-opacity=%27.3%27/%3E%3C/filter%3E%3C/defs%3E%3Cg%20transform=%27translate(2%202)%27%3E%3Cpath%20filter=%27url(%23s)%27%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27white%27%20stroke-width=%273%27%20stroke-linejoin=%27round%27/%3E%3Cpath%20d=%27M12%2021.5L17.66%2015.84A8%208%200%201%200%206.34%2015.84z%27%20fill=%27white%27%20stroke=%27rgba(0,0,0,.85)%27%20stroke-width=%271%27%20stroke-linejoin=%27round%27/%3E%3C/g%3E%3C/svg%3E") 2x) 14 23, crosshair; }
 .rr-reel-col:fullscreen, .rr-reel-col:-webkit-full-screen { width: 100vw; height: 100vh; display: flex; flex-direction: column; align-items: center; background: #000; padding: 0 0 12px; box-sizing: border-box; }
 .rr-reel-col:fullscreen .rr-reel-pic, .rr-reel-col:-webkit-full-screen .rr-reel-pic { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; }
 .rr-reel-col:fullscreen .rr-reel-box, .rr-reel-col:-webkit-full-screen .rr-reel-box { width: auto; height: 100%; border-radius: 0; }
@@ -406,10 +413,10 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-panel textarea[data-rr-composer] { font-size: 15px; }
 
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
-     96px = the controls under the picture; 24px = breathing room. cq units come from .rr-stage. */
+     120px = the controls under the picture (marks strip, scrubber, 44px play row, 12px above and below it); 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 96px - 24px - var(--rr-head, 0px)) * 9 / 16)); }
-  .rr-reel-col .rr-controls { padding: 8px 0 0; }
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 120px - 24px - var(--rr-head, 0px)) * 9 / 16)); }
+  .rr-reel-col .rr-controls { padding: 8px 0 12px; }
   .rr-reel-col .rr-controls.has-marks { padding-top: 34px; }   /* room for the pins' marks above the scrubber (inside the stage's spare room), reserved even with no pins */
 
   /* Actions under the reel (Aprobar reel + "...") sit on the dark stage, centred */
@@ -666,8 +673,14 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-mes-days.rr-mes-days { padding-top: 16px; padding-bottom: 0; }
 }
 
-/* the selected Semana / Mes segment is pure black, like the video stage */
-.rr-toggle-on.rr-toggle-on { background-color: #000; }
+/* Semana / Mes switch (every size): dark track (--player), lighter pill (--surface-2) that slides under the selected half; both halves are the same width.
+   The pill is ::before, driven by data-view, so the buttons stay unstyled and nothing remounts. */
+.rr-toggle.rr-toggle { position: relative; display: grid; grid-template-columns: 1fr 1fr; background-color: rgb(var(--player)); }
+.rr-toggle > button { position: relative; z-index: 1; padding-left: 1.5rem; padding-right: 1.5rem; text-align: center; white-space: nowrap; }
+.rr-toggle::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 8px; background-color: rgb(var(--surface-2)); transition: transform .18s ease-out; }
+.rr-toggle[data-view="mes"]::before { transform: translateX(100%); }
+.rr-toggle-on.rr-toggle-on { background-color: transparent; }
+@media (prefers-reduced-motion: reduce) { .rr-toggle::before { transition: none; } }
 
 /* The reel title sits INSIDE the black stage (top-left, 24px from its edges); the stage's own top padding reserves the room, so the reel column
    (sized from the stage's content box) never goes under it. */
@@ -779,7 +792,6 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* Desktop only.
    - Diseño's top bar: the search box (40px) keeps 8px of air under it (the bar's hairline), the tabs still touch the hairline.
    - Text inputs of the right panels and the search are one step darker than the panel (the player's dark, not pure black).
-   - Semana / Mes toggle: dark track (--player), lighter selected segment (--surface-2).
    - Main navigation: the open section is a lighter fill without the inset outline.
    - 8px gaps between the list column, the stage and the right panel (Reels + Diseño); resize lines follow the stage edges. */
 @media (min-width: 900px) {
@@ -790,8 +802,6 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   /* inputs are --surface (one step above the panel, same as the cards below), no border until focused */
   .rr-input.rr-input { background-color: rgb(var(--surface)); border-color: transparent; }
   .rr-input.rr-input:focus-within { border-color: rgb(var(--foreground) / .5); }
-  .rr-toggle.rr-toggle { background-color: rgb(var(--player)); }
-  .rr-toggle .rr-toggle-on.rr-toggle-on { background-color: rgb(var(--surface-2)); }
   .rr-sidebar button[aria-current="true"] { background: rgb(var(--surface-3)); box-shadow: none; }
 
   .rr-split:has(.rr-stage) .rr-side-col, .rr-dsplit .rr-side-col { padding-right: 4px; }
@@ -1146,7 +1156,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-pin-drop { position: absolute; left: 0; top: -28px; transform-origin: 0 28px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg); display: flex; align-items: center; justify-content: center;
   background: #fff; color: #111; font: 600 13px/1 var(--font-sans);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / .55); transition: opacity .15s, box-shadow 150ms ease-out, background-color 150ms ease-out, scale 150ms ease-out, translate 150ms ease-out, transform 220ms ease-in-out; }   /* the drop turns over smoothly when it flips near the top edge */
+  box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px rgb(0 0 0 / .55); transition: opacity .15s, box-shadow 150ms ease-out, background-color 150ms ease-out, scale 150ms ease-out, translate 150ms ease-out, transform 220ms ease-in-out; }   /* the drop turns over smoothly when it flips near the top edge */
 .rr-pin-drop > span { transform: rotate(45deg); transition: transform 220ms ease-in-out; }
 /* upside down (js/pins.js, tip near the top edge): the sharp corner points up at the tip, the head hangs below it, the number stays upright */
 .rr-pin[data-inv="1"] .rr-pin-drop { transform: rotate(135deg); }
@@ -1266,8 +1276,6 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   padding: 4px 12px 8px; font-size: 15px; line-height: 24px; }
 .rr-ctx-input::placeholder { color: rgb(var(--muted)); }
 .rr-ctx-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 0 8px 8px; }
-.rr-ctx-send { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: opacity 150ms; }
-.rr-ctx-send:disabled { opacity: .3; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .rr-ctx { animation: none; } .rr-ctx.is-glide { transition: none; } }
 /* Label over a hovered sent pin (RR.PointBox mode 'tip'): grows from the pin in 90 ms and shrinks back when the mouse leaves; the mouse goes through it. */
 .rr-ctx.rr-tip { pointer-events: none; z-index: 5;   /* above the pins (the layer is z 5 and comes first), behind the box of a point being added (6) */
@@ -1281,13 +1289,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 @media (prefers-reduced-motion: reduce) { .rr-ctx.rr-tip, .rr-ctx.rr-tip.is-out { animation: none; } }
 /* the tip over a group of marks: one line per change, cut with "…" */
 .rr-tip-lines { margin: 2px 0 0; padding: 0 12px; list-style: none; font-size: 14px; line-height: 20px; }
-.rr-tip-lines li { display: flex; align-items: center; gap: 6px; min-width: 0; }
-/* icons, number and moment match the cards' badges (.rr-pin-badge): 11px icon at .8, medium number, mono time */
-.rr-ctx-title > i, .rr-tip-lines li > i { flex: none; font-size: 11px; opacity: .8; }
-.rr-ctx-title .rr-time { font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
-.rr-tip-lines li > b { flex: none; font-weight: 500; font-size: 12px; }
-.rr-tip-lines li > em { flex: none; font-style: normal; opacity: .5; margin: 0 -2px; }
-.rr-tip-lines li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* header and lines use the cards' own badges (RR.PinBadge / RR.TimeBadge with `static`): nothing to restyle here */
+.rr-tip-lines li > span:last-child { align-self: center; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rr-ctx-title > span:not(.rr-pin-badge) { min-width: 0; }
 /* desktop, under the picture: the reel has changes (information only, not a button; same height as "Aprobar reel") */
 .rr-desk-requested { display: flex; align-items: center; gap: 8px; min-height: 44px; white-space: nowrap; margin: 0; font-size: 15px; font-weight: 500; }
 /* in the reel's header it lines up with the title (top), not the header's middle */
@@ -1296,8 +1300,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* the whole card lit while the mouse is over its pin or its mark (the inset ring keeps it from moving or overflowing the list) */
 .rr-cm.is-hl { background: rgb(var(--surface-2)); box-shadow: inset 0 0 0 1px rgb(var(--current) / .4); }
 .rr-cm-list .rr-cm.is-hl { box-shadow: inset 0 0 0 1px rgb(var(--current) / .4); }
-/* Globe of a sent pin (mode 'sent'): its text and Editar / Eliminar */
-.rr-ctx button.rr-btn-del { color: rgb(var(--danger)); }
+/* Globe of a sent pin (mode 'sent'): its text (the buttons are RR.Button sm) */
 .rr-sent-text { margin: 2px 12px 4px; font-size: 15px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
 
 
@@ -1347,7 +1350,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-mark.is-on > span { background: rgb(var(--current)); transform: scale(1.4); }
 /* "Mostrar puntos" off: the circles are faded and crossed by a diagonal line, so it reads that their pins are hidden on the video */
 .rr-mark.is-off > span { opacity: .6; }
-.rr-mark.is-off > span::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 1.5px; margin-top: -.75px; border-radius: 1px; background: rgb(var(--foreground) / .85); transform: rotate(-45deg); }
+.rr-mark > span::after { opacity: 0; transition: opacity .15s; }
+.rr-mark.is-off > span::after { opacity: 1; }
+.rr-mark > span::after { content: ''; position: absolute; left: -4px; right: -4px; top: 50%; height: 1.5px; margin-top: -.75px; border-radius: 1px; background: rgb(var(--foreground) / .85); transform: rotate(45deg); }
 .rr-mark:hover > span, .rr-mark.is-hover > span { transform: scale(1.4); }
 /* a comment with a second and no pin: the same circle, hollow (same grey, same size, same states) */
 .rr-mark.is-cm > span { background: transparent; box-shadow: inset 0 0 0 1.5px rgb(var(--foreground) / .55); }
@@ -1368,3 +1373,29 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   padding: 3px 8px; border-radius: 6px; font: 600 12px/1.2 var(--font-sans); color: rgb(var(--background)); background: rgb(var(--current)); box-shadow: 0 2px 8px rgb(0 0 0 / .4); }
 .rr-demo-box.is-pin .rr-demo-name { background: rgb(var(--selected)); }
 .rr-demo-box.is-low .rr-demo-name { bottom: auto; top: 4px; left: 4px; margin: 0; }
+
+/* Own tooltip of the icon buttons (RR.tipShow, js/ui.js): never takes the pointer, fades in 120 ms */
+.rr-tooltip { position: fixed; z-index: 400; display: flex; align-items: center; gap: 8px; padding: 5px 9px; border-radius: 8px; background: rgb(var(--surface-3)); color: rgb(var(--foreground)); box-shadow: 0 0 0 1px rgb(var(--foreground) / .12), 0 6px 16px rgb(0 0 0 / .4); font-size: 13px; font-weight: 500; line-height: 1.3; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .12s; }
+.rr-tooltip.is-in { opacity: 1; }
+.rr-tooltip kbd { padding: 1px 6px; border-radius: 5px; background: rgb(var(--foreground) / .14); font: inherit; font-size: 12px; font-weight: 600; color: rgb(var(--foreground) / .85); }
+@media (prefers-reduced-motion: reduce) { .rr-tooltip, .rr-mark > span::after, .rr-mark > span { transition: none; } }
+
+/* Week / month navigation: the title, the week list and the month calendar slide a few px the way the arrow points while they fade in (js/screens/main.js, useNavDir) */
+@keyframes rr-nav-next { from { opacity: 0; transform: translateX(var(--nav-d, 24px)); } to { opacity: 1; transform: none; } }
+@keyframes rr-nav-prev { from { opacity: 0; transform: translateX(calc(var(--nav-d, 24px) * -1)); } to { opacity: 1; transform: none; } }
+.rr-nav-next { animation: rr-nav-next 220ms cubic-bezier(.2,.8,.2,1) both; }
+.rr-nav-prev { animation: rr-nav-prev 220ms cubic-bezier(.2,.8,.2,1) both; }
+.rr-nav-title { --nav-d: 10px; }
+@media (prefers-reduced-motion: reduce) { .rr-nav-next, .rr-nav-prev { animation: none; } }
+
+/* Play / pause of the reel: a white rounded square like "Rehacer reel" (44 px, radius 12) with a dark icon (the page colour); the row has air above (scrubber) and beside it (time). The icon box is centred as a flex item; the play triangle is nudged
+   right by a pixel because its visual weight sits left of its box. */
+.rr-play.rr-play { background: rgb(var(--foreground)); color: rgb(var(--background)); border-radius: 12px; }
+.rr-ctrl-row { margin-top: 12px; }
+@media (hover: hover) { .rr-play.rr-play:hover { background: rgb(var(--foreground) / .88); } }
+.rr-play > i { display: block; width: 1em; line-height: 1; text-align: center; }
+.rr-play.is-play > i { transform: translateX(1px); }
+/* group label: the badges form one column so every text starts at the same place, whatever the badge holds (pin + number, or just the clock) */
+.rr-tip-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 4px; }
+.rr-tip-lines li { display: contents; }
+.rr-tip-lines li > .rr-pin-badge { justify-self: start; }

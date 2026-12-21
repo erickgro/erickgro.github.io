@@ -43,8 +43,11 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 4 | Elementos detectados (v4). La detección automática **se descartó** (2026-12-20); queda solo un **demo de portafolio** en escritorio, oculto con una clave | 4a base (v4.1, `f18e271`) y 4b demo `#demo` aislado + copia v3 borrada (v4.2, falta commit) **hechos** |
 | 4c | **Reels en escritorio, interacción**: clic = comentar (sin modo "Señalar en el video"), pantalla completa con controles, globo nuevo sin "Eliminar", pausa al escribir, pines ocultos al reproducir y botón de ojo | **Aprobado en código** (v4.3); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c.md` y su commit |
 | 4c-2 | **Estilo y movimiento de pines** (todas las pantallas): cursor nuevo, pin inactivo/activo sin halo, mover con un clic aun con texto (animado), foco tras arrastrar, X de la caja, entrada de la caja tipo Figma | **Aprobado en código** (v4.4); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c-2.md` |
-| 4d-1 | **Pin enviado (reels, escritorio)**: etiqueta que crece desde el pin al pasar el ratón (tipo Figma) y resalta la tarjeta, globo editar/eliminar, pulso desde la tarjeta | **Aprobado en código** (v4.5); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4d-1.md` |
-| 4d-2 | **Línea de tiempo y estado**: primer cuadro real, puntitos en fila propia encima de la barra (≥ 24 px) con etiquetas (individual/agrupado), tarjeta entera resaltada, "Cambios solicitados · N" | **Siguiente** (v4.6): prompt en `drafts/pines-prompt-paso-4d-2.md` |
+| 4d-1 | **Pin enviado (reels, escritorio)**: etiqueta que crece desde el pin al pasar el ratón (tipo Figma) y resalta la tarjeta, globo editar/eliminar, pulso desde la tarjeta | **Hecho** (v4.5, en `1ca4d1d`) |
+| 4d-2 | **Línea de tiempo y estado**: primer cuadro real, puntitos en fila propia (28 px) con etiquetas, tarjeta entera resaltada, "Con cambios · N", flechas en orillas, reloj, sin "Punto" | **Hecho y verificado** (v4.9, commits `1ca4d1d` v4.8 con 4.2–4.8 y `ded2efa` v4.9; ya publicados) |
+| 4d-3 | **Reproductor y teclado**: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla Semana / Mes, transición de semanas y meses | **Hecho y verificado** (v4.13); falta el commit |
+| 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Siguiente** (v4.14): prompt en `drafts/pines-prompt-paso-4d-4.md` |
+| 4d-5 | **Vista previa** al pasar sobre la etiqueta de pin / tiempo de una tarjeta (recorte del área en Diseño; cuadro del reel) | Pendiente (medir costo antes) |
 | 4e | Diseño en escritorio con la misma regla (clic = comentar; resolver clic contra arrastre con zoom) | Pendiente |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -88,7 +91,32 @@ Observaciones:
   El material del cliente vive fuera del repo (público); revisar que nada de eso lo contenga antes de un commit.
 - La carpeta `../vidao_prototype_v3/` (30 MB, sin git) se borra en el 4b; `AGENTS.md` aún tiene su sección "Frozen copy of v3" (se quita en el 4b).
 
-## Paso 4d-1 (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+## Paso 4d-3 (2026-12-21) · aprobado
+- v4.13 (4.10 + correcciones 4.11–4.13 pedidas por el usuario en el mismo chat). El usuario hizo las pruebas a mano: todas bien.
+- Revisión del orquestador: tooltip = un elemento fuera de React en `<body>` (o en el elemento de pantalla completa), `pointer-events: none`, `aria-hidden`, `aria-keyshortcuts` en el botón; se activa con `data-tip` / `data-tip-keys` / `data-tip-off` (motivo en botones apagados). Solo ratón y foco de teclado.
+  Espacio: `pointerMode` global (último `pointerdown` frente a Tab / Enter / flechas); un botón, enlace o pestaña pulsado con ratón deja pasar Espacio al reproductor; los campos de texto no.
+- Confirmado por el usuario con sus pruebas (preguntas del reporte): tecla **P** para el ojo, tooltip en **todos** los botones de icono, tooltip con el motivo en botones apagados, sin tooltip en la casilla "En 0:00" salvo cuando un punto la bloquea.
+- Extra: transición horizontal de 220 ms al cambiar de semana o mes (título, lista, calendario).
+- No comprobado: F y P con teclado real, pantalla completa, iPad, giro, `#demo`, VoiceOver, reducir movimiento, Safari/Firefox.
+- Commit propuesto: `v. 4.13: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla deslizante en Semana/Mes y transición de semanas y meses`
+
+## Paso 4d-2 (2026-12-20) · aprobado
+- v4.9. El usuario hizo las pruebas a mano y pidió ajustes (4.7–4.9) ya aplicados. Commits hechos por el usuario: `1ca4d1d` (v4.8, incluye todo 4.2–4.8 **y** `tools/colab/`, `tools/revisar.html`, `assets/detections-colab/`, `assets/detections-manual/` y borradores) y `ded2efa` (v4.9); `main` = `origin/main` (publicado).
+  Revisado por el orquestador: en lo publicado no hay rutas de `material-cliente`; los JSON de detección apuntan a assets que ya estaban en el repo.
+- Revisión de código: `Player.firstFrame` busca 0.001 (o `holdAt`) al cargar, como el teléfono; `.rr-cm.is-hl` para la tarjeta entera; "Con cambios · N" en `RR.REEL_PIN_WORDS` (`js/data.js`), solo informativo.
+- No comprobado: `#canvas`, pantalla completa, iPad y teléfono reales, `prefers-reduced-motion`, semana enviada, comentario con reloj dentro de un grupo.
+
+## Decisiones tras el Paso 4d-2 (usuario, 2026-12-21)
+- La papelera ("Rehacer") **sigue oculta** junto a "Con cambios · N": una decisión por reel.
+- Pines ocultos al reproducir: los **puntitos toman el estilo tachado** del ojo apagado mientras se reproduce y vuelven a la normalidad al pausar (idea del usuario; el orquestador la recomienda porque reutiliza un significado que ya existe). Los pines sobre el video no cambian. → 4d-3.
+- **Espacio según cómo llegó el foco**: botón pulsado con ratón → Espacio reproduce; con Tab → Espacio pulsa el botón. → 4d-3.
+- **Tooltips propios** (accesibles: también con foco de teclado, Esc, sin `title`) con atajos de una tecla sin modificadores, solo en el reproductor. → 4d-3. Transición del switch Semana / Mes en todos los tamaños. → 4d-3.
+- Globo: **"Editar" secundario y "Eliminar" discreto** (texto rojo sin fondo), mismo alto que "Enviar cambio". Variables de tamaño y nivel de botones (primario, secundario, terciario) a partir de lo que existe. → 4d-4.
+- Insignias de pin / tiempo en la cabecera de las cajas y en las etiquetas = mismo componente que las tarjetas, **sin interacción**. → 4d-4.
+- Vista previa (popover con el área del pin o el cuadro del comentario) al pasar sobre una etiqueta de tarjeta: idea aceptada a criterio del orquestador → 4d-5, después de medir el costo (Diseño: recorte por CSS; reels: un `<video>` oculto que busca el segundo, con caché).
+- Versión: después de v4.9 sigue **v4.10** (no v5.0).
+
+## Paso 4d-1 (2026-12-20) · aprobado (incluido en el commit `1ca4d1d`)
 - v4.5. Revisión del orquestador (diff + lectura dirigida, sin navegador por la regla del usuario): `RR.PointBox` con modos `'tip'` / `'sent'` (sin componente nuevo); `sentBoxFor` / `globeN` en `RR.MainScreen`;
   `editable: !video.locked`; editar / eliminar pasan por `RR.panelApi[key].edit/.remove` (mismas funciones que el menú de la tarjeta); pulso = clase `.is-pulse` en el `.rr-pin` existente; al reproducir se cierran etiqueta y globo.
 - Hubo cambios **después** del reporte (pruebas 27–31): etiqueta que sigue al pin durante el arrastre, botones del globo con Cancelar / Guardar, diálogo de borrar con ✕, botón "Eliminar" rojo con texto oscuro y **Enter** = eliminar
