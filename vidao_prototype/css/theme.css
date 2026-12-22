@@ -413,9 +413,9 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   .rr-panel textarea[data-rr-composer] { font-size: 15px; }
 
   /* Reel column: the picture and its controls share one width, sized from the dark stage so the whole column fits its height.
-     120px = the controls under the picture (marks strip, scrubber, 44px play row, 12px above and below it); 24px = breathing room. cq units come from .rr-stage. */
+     116px = the controls under the picture (marks strip, scrubber, 40px button row, 12px above and below it); 24px = breathing room. cq units come from .rr-stage. */
   .rr-stage { container-type: size; display: flex; align-items: center; justify-content: center; }
-  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 120px - 24px - var(--rr-head, 0px)) * 9 / 16)); }
+  .rr-reel-col { width: min(calc(100cqw - 48px), calc((100cqh - 116px - 24px - var(--rr-head, 0px)) * 9 / 16)); }
   .rr-reel-col .rr-controls { padding: 8px 0 12px; }
   .rr-reel-col .rr-controls.has-marks { padding-top: 34px; }   /* room for the pins' marks above the scrubber (inside the stage's spare room), reserved even with no pins */
 
@@ -1159,6 +1159,7 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
   box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px rgb(0 0 0 / .55); transition: opacity .15s, box-shadow 150ms ease-out, background-color 150ms ease-out, scale 150ms ease-out, translate 150ms ease-out, transform 220ms ease-in-out; }   /* the drop turns over smoothly when it flips near the top edge */
 .rr-pin-drop > span { transform: rotate(45deg); transition: transform 220ms ease-in-out; }
 /* upside down (js/pins.js, tip near the top edge): the sharp corner points up at the tip, the head hangs below it, the number stays upright */
+.rr-pin.is-noturn .rr-pin-drop, .rr-pin.is-noturn .rr-pin-drop > span { transition: none; }
 .rr-pin[data-inv="1"] .rr-pin-drop { transform: rotate(135deg); }
 .rr-pin[data-inv="1"] .rr-pin-drop > span { transform: rotate(-135deg); }
 .rr-pin-drop.is-click { pointer-events: auto; cursor: pointer; }
@@ -1388,9 +1389,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-nav-title { --nav-d: 10px; }
 @media (prefers-reduced-motion: reduce) { .rr-nav-next, .rr-nav-prev { animation: none; } }
 
-/* Play / pause of the reel: a white rounded square like "Rehacer reel" (44 px, radius 12) with a dark icon (the page colour); the row has air above (scrubber) and beside it (time). The icon box is centred as a flex item; the play triangle is nudged
-   right by a pixel because its visual weight sits left of its box. */
-.rr-play.rr-play { background: rgb(var(--foreground)); color: rgb(var(--background)); border-radius: 12px; }
+/* The desktop player's buttons: squares of the "sm" button size (--btn-sm-*, DECISIONS §5), ghost except play / pause, which is white with a dark
+   icon (the page colour) like "Rehacer reel". On touch the 40px square gets a 44px tap area. The play triangle is nudged right by a pixel because
+   its visual weight sits left of its box. */
+.rr-ctrl-btn { width: var(--btn-sm-h); height: var(--btn-sm-h); }
+.rr-ctrl-btn.rr-ctrl-btn { border-radius: var(--btn-sm-r); }
+@media (pointer: coarse) { .rr-ctrl-btn { position: relative; } .rr-ctrl-btn::after { content: ''; position: absolute; inset: -2px; } }
+.rr-play.rr-play { background: rgb(var(--foreground)); color: rgb(var(--background)); }
 .rr-ctrl-row { margin-top: 12px; }
 @media (hover: hover) { .rr-play.rr-play:hover { background: rgb(var(--foreground) / .88); } }
 .rr-play > i { display: block; width: 1em; line-height: 1; text-align: center; }

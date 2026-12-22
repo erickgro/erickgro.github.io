@@ -406,12 +406,15 @@
           const s = map && vis ? map.fromMedia(at) : null;
           const show = s && s.x >= vis.left - 0.5 && s.x <= vis.right + 0.5 && s.y >= vis.top - 0.5 && s.y <= vis.bottom + 0.5;
           if (!show) { el.style.visibility = 'hidden'; return; }
+          const fresh = el.style.visibility === 'hidden';   // new on screen (mounted or revealed): it appears already turned, the turn is only for a pin that moves
           el.style.visibility = '';
           if (p.state === 'new' && !(live.current.drag.current && live.current.drag.current.key === p.key)) RR.glideNow(el);
           /* A tip near the top edge of what is visible has its head out of view (and out of reach of a finger): the drop turns upside down, head below
              the tip. Back to normal only once the head fits with INV_GAP px to spare, so it does not flicker at the limit. The stored point stays the tip. */
           const room = s.y - vis.top, inv = el.dataset.inv === '1' ? room < DROP_H + INV_GAP : room < DROP_H;
+          if (fresh) el.classList.add('is-noturn');
           if (inv) el.dataset.inv = '1'; else delete el.dataset.inv;
+          if (fresh) { el.querySelectorAll('.rr-pin-drop, .rr-pin-drop > span').forEach((n) => getComputedStyle(n).transform); el.classList.remove('is-noturn'); }   // reading the style applies it with no transition
           el.style.transform = `translate(${s.x - L.left}px, ${s.y - L.top}px)`;
         });
       };
@@ -498,13 +501,14 @@
       if (!el || !src || !map || !lay) return;
       const tip = map.fromMedia(at), c = map.content, lr = lay.getBoundingClientRect();
       if (!tip) return;
-      const vw = document.documentElement.clientWidth;
-      if (!loupeMode.current) loupeMode.current = tip.y - 92 - LOUPE_R >= 6 ? 'up' : tip.x - 82 - LOUPE_R >= 6 ? 'left' : 'right';
+      // the visible screen, not the layout viewport: with the iPhone keyboard open the page is scrolled up and y = 0 is above what the person sees
+      const vv = window.visualViewport, vw = document.documentElement.clientWidth, top = vv ? vv.offsetTop : 0;
+      if (!loupeMode.current) loupeMode.current = tip.y - top - 92 - LOUPE_R >= 6 ? 'up' : tip.x - 82 - LOUPE_R >= 6 ? 'left' : 'right';
       const m = loupeMode.current;
       let cx = m === 'up' ? tip.x - 56 : m === 'left' ? tip.x - 82 : tip.x + 82;
       let cy = m === 'up' ? tip.y - 92 : tip.y - 24;
       cx = Math.min(Math.max(cx, LOUPE_R + 4), Math.max(LOUPE_R + 4, vw - LOUPE_R - 4));
-      cy = Math.max(cy, LOUPE_R + 4);
+      cy = Math.max(cy, top + LOUPE_R + 4);
       el.style.transform = `translate(${cx - lr.left - LOUPE_R}px, ${cy - lr.top - LOUPE_R}px)`;
       if (src.video) {
         // a reel: the current frame of the <video> (also in Samsung's canvas mode: the hidden <video> still decodes) drawn into a small canvas;
@@ -731,7 +735,7 @@
       const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const gapTo = inverted ? DROP_H + 8 : 12, nowMs = performance.now();
       const g = gapRef.current;
-      if (!g) gapRef.current = { v: gapTo, from: gapTo, to: gapTo, t0: 0 };
+      if (!g || !pe || pe.style.visibility === 'hidden') gapRef.current = { v: gapTo, from: gapTo, to: gapTo, t0: 0 };
       else if (g.to !== gapTo) { g.from = g.v; g.to = gapTo; g.t0 = nowMs; }
       const ga = gapRef.current;
       const pr = ga.t0 ? Math.min(1, (nowMs - ga.t0) / 220) : 1;

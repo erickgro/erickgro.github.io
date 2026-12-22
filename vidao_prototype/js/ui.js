@@ -277,7 +277,20 @@
   /* ---------- Icon (Font Awesome) ----------
      name: icon name from fontawesome.com without "fa-" (e.g. "music")
      variant: "solid" or "regular" */
+  /* Font Awesome Free has no crossed-out location-dot (it is a Pro icon), so it is drawn here with the metrics of fa-eye-slash (same 640×512 box, same
+     slash from top-left to bottom-right) and the same gap cut out under the line. It takes the size and colour of the text, like the other icons. */
+  let slashIds = 0;
+  function PinSlash({ class: className }) {
+    const id = React.useState(() => 'rr-pin-slash-' + ++slashIds)[0];
+    return html`<svg class=${RR.cx('svg-inline--fa', className)} style=${{ width: '1.25em', height: '1em', verticalAlign: '-0.125em', overflow: 'visible' }} viewBox="0 0 640 512" aria-hidden="true">
+      <mask id=${id} maskUnits="userSpaceOnUse" x="0" y="0" width="640" height="512"><rect width="640" height="512" fill="#fff" />
+        <path d="M2 55L596 521" stroke="#000" strokeWidth="56" fill="none" /></mask>
+      <path mask=${'url(#' + id + ')'} fill="currentColor" transform="translate(128 0)" d="M215.7 499.2C267 435 384 279.4 384 192C384 86 298 0 192 0S0 86 0 192c0 87.4 117 243 168.3 307.2c12.3 15.3 35.1 15.3 47.4 0zM192 128a64 64 0 1 1 0 128 64 64 0 1 1 0-128z" />
+      <path d="M32 32L608 484" stroke="currentColor" strokeWidth="48" strokeLinecap="round" fill="none" />
+    </svg>`;
+  }
   RR.Icon = function Icon({ name, variant = 'solid', class: className = '' }) {
+    if (name === 'location-dot-slash') return html`<${PinSlash} key="pin-slash" class=${className} />`;
     return html`<i key=${variant + name} class=${RR.cx(`fa-${variant} fa-${name}`, className)} aria-hidden="true"></i>`;
   };
   const Icon = RR.Icon;

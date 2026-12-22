@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v4.18';
+RR.VERSION = 'v4.20';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -378,8 +378,8 @@ RR.REEL_PIN_WORDS = {
   showPoints: 'Mostrar puntos',   // the phone's switch and the desktop eye while the pins are hidden (only on a reel with pins)
   showIcon: 'location-dot',       // the phone's switch
   hidePoints: 'Ocultar puntos',   // the desktop eye while the pins show
-  eyeOn: 'eye',
-  eyeOff: 'eye-slash',
+  pinsOnIcon: 'location-dot',        // the desktop button that hides the pins: a pin while they show,
+  pinsOffIcon: 'location-dot-slash',   // crossed out while they are hidden (drawn in RR.Icon)
 };
 
 /* LONG-NAME TEST MODE. Add #largos to the end of the address (e.g. .../index.html#largos) to replace every

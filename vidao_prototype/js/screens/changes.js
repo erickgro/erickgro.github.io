@@ -515,6 +515,7 @@
     const prevSentPins = useRef(sentPinCount);
     useEffect(() => { if (sentPinCount > prevSentPins.current && !showPins) setShowPins(true); prevSentPins.current = sentPinCount; }, [sentPinCount]);
     useEffect(() => { if (!panel && pf.selN != null && !showPins) setShowPins(true); }, [pf.selN]);
+    useEffect(() => { if (!panel && playing) pf.deselect(); }, [playing]);   // Play lets go of the selected pin / mark (the desktop panel's player does its own)
     const phonePinApi = {
       playing,
       movable: () => takesPins && !marking && !readOnly,

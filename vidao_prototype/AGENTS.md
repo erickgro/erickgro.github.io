@@ -61,7 +61,7 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
 
 ## Other things that break easily
 
-- Buttons (v4.14, `DECISIONS.md` §5): new text buttons use `RR.Button` with `variant` / `size` (sizes are the `--btn-*` variables), not loose classes; badges in boxes / labels are `RR.PinBadge` / `RR.TimeBadge` with `static`.
+- Buttons (v4.14, `DECISIONS.md` §5): new text buttons use `RR.Button` with `variant` / `size` (sizes are the `--btn-*` variables), not loose classes; badges in boxes / labels are `RR.PinBadge` / `RR.TimeBadge` with `static`. Square icon buttons of the desktop player use `size="rr-ctrl-btn"` (same `--btn-sm-*` variables).
 
 - Player keys and tooltips (v4.10, `DECISIONS.md` §8): the reel's single-key shortcuts and the Space rule live in one effect in `RR.MainScreen` (`keyApi`); tooltips are `RR.tipShow` / `RR.IconButton` in `js/ui.js`,
   built by hand outside React and the stage (do not turn them into a React child of the stage or give those buttons a `title`). The Semana / Mes pill is `.rr-toggle::before` (`data-view`).

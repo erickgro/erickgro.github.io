@@ -606,7 +606,9 @@
     })}</div>`;
   }
 
-  function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, onMarkTip = null, marksOff = false, pinsOn = true, onTogglePins = null, isFs = false }) {
+  function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, onMarkTip = null, marksOff = false, pinsHidden = false, pinsOn = true, onTogglePins = null, isFs = false }) {
+    // desktop: square buttons of the "sm" button size (DECISIONS §5); the phone keeps the round 44px icon buttons, whose glyphs line up with the video's edges
+    const btnSize = desk ? 'rr-ctrl-btn' : undefined;
     const hasMarks = !!marks;   // the strip is always there on a reel's player, so the first mark never changes the height
     return html`<div class=${desk ? cx('rr-controls', hasMarks && 'has-marks') : 'px-5 pb-2 pt-3'}>
         <div class="relative">
@@ -614,16 +616,16 @@
           <input type="range" class="scrubber" data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
             aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />
         </div>
-        <div class="rr-ctrl-row flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <${IconButton} icon=${playing ? 'pause' : 'play'} label=${playing ? 'Pausar' : 'Reproducir'} keys=${desk ? 'Espacio' : null} onClick=${onToggle} class=${cx('rr-play', !playing && 'is-play')} />
+        <div class=${cx('flex items-center justify-between', desk && 'rr-ctrl-row')}>
+          <div class=${cx('flex items-center', desk ? 'gap-3' : 'gap-1')}>
+            <${IconButton} icon=${playing ? 'pause' : 'play'} label=${playing ? 'Pausar' : 'Reproducir'} keys=${desk ? 'Espacio' : null} onClick=${onToggle} size=${btnSize} class=${desk ? cx('rr-play', !playing && 'is-play') : '-ml-3'} />
             <span class="font-mono text-[13px]">${RR.formatTime(t)}<span class="text-muted"> / ${RR.formatTime(dur)}</span></span>
           </div>
           <div class="flex items-center">
-            ${onTogglePins && html`<${IconButton} icon=${pinsOn ? RR.REEL_PIN_WORDS.eyeOn : RR.REEL_PIN_WORDS.eyeOff} label=${pinsOn ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} keys=${desk ? 'P' : null} aria-pressed=${pinsOn}
-              onClick=${onTogglePins} class=${cx('rr-pins-toggle', pinsOn && 'is-on')} />`}
-            <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'} keys=${desk ? 'M' : null} onClick=${onMute} />
-            <${IconButton} icon=${isFs ? 'compress' : 'expand'} label=${isFs ? 'Salir de pantalla completa' : 'Pantalla completa'} keys=${desk ? 'F' : null} onClick=${onFullscreen} class="-mr-3" />
+            ${onTogglePins && html`<${IconButton} icon=${pinsOn && !pinsHidden ? RR.REEL_PIN_WORDS.pinsOnIcon : RR.REEL_PIN_WORDS.pinsOffIcon} label=${pinsOn ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} keys=${desk ? 'P' : null} aria-pressed=${pinsOn}
+              onClick=${onTogglePins} size=${btnSize} class=${cx('rr-pins-toggle', pinsOn && !pinsHidden && 'is-on')} />`}
+            <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'} keys=${desk ? 'M' : null} onClick=${onMute} size=${btnSize} />
+            <${IconButton} icon=${isFs ? 'compress' : 'expand'} label=${isFs ? 'Salir de pantalla completa' : 'Pantalla completa'} keys=${desk ? 'F' : null} onClick=${onFullscreen} size=${btnSize} class=${desk ? '' : '-mr-3'} />
           </div>
         </div>
       </div>`;
@@ -799,7 +801,7 @@
     }, [desk]);
     const nowT = ref.current ? ref.current.currentTime : t;
     /* the open box's point always shows; the sent ones only while the reel is paused, within ±1 s of their moment, and with the eye on.
-       A selected pin hidden by Play stays selected. A change just sent or a mark clicked turns the eye back on (a pin that vanishes the
+       Play lets go of the selection (below). A change just sent or a mark clicked turns the eye back on (a pin that vanishes the
        moment it is added looks like nothing happened). */
     const layerPins = pinMode ? pinMode.pins.filter((p) => p.state === 'new' || (showPins && !playing && RR.pinNear(p, nowT))) : [];
     const sentCount = pinMode ? pinMode.pins.filter((p) => p.state === 'sent').length : 0;
@@ -823,7 +825,7 @@
       document.addEventListener('pointerdown', h, true);
       return () => document.removeEventListener('pointerdown', h, true);
     }, [!!pinMode]);
-    useEffect(() => { if (playing && pinMode) { setTip(null); setMarkTip(null); pinMode.closeGlobe(); } }, [playing]);
+    useEffect(() => { if (playing && pinMode) { setTip(null); setMarkTip(null); pinMode.closeGlobe(); pinMode.onDeselect(); pinMode.setHoverN(null); } }, [playing]);   // Play also lets go of the selected pin / mark
     const pinApi = pinMode ? { playing, movable: (p) => !!pinMode.movable && pinMode.movable(p), onMove: pinMode.onMove, onOpen: pinMode.onOpen, focusAfterDrag: true, onHover: hoverPin } : null;
     // a mark: the reel jumps to the pin's second, paused, and the pin and its card light up (the box's own mark just takes the cursor to the box)
     const goMark = (m, byKey) => {
@@ -904,7 +906,7 @@
       onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
       marks=${desk && pinMode ? pinMode.marks : null} focusN=${pinMode ? pinMode.selN : null} hoverN=${pinMode ? pinMode.hoverN : null} onMark=${goMark}
       onDeselect=${pinMode ? pinMode.onDeselect : null} onMarkHover=${pinMode ? pinMode.setHoverN : null} onMarkTip=${desk && pinMode ? hoverMark : null} marksOff=${!showPins || playing} isFs=${isFs}
-      pinsOn=${showPins} onTogglePins=${desk && pinMode && pinMode.pins.length ? togglePins : null}
+      pinsOn=${showPins} pinsHidden=${playing} onTogglePins=${desk && pinMode && pinMode.pins.length ? togglePins : null}
       onMute=${muteNow} />`;
 
     // on desktop the picture and its controls form one column, centred on the dark stage (see .rr-stage in css/theme.css)

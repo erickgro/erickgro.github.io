@@ -1,4 +1,4 @@
-# Pruebas a mano · Paso 4d-4 (v4.18): botones e insignias
+# Pruebas a mano · Paso 4d-4 (v4.20): botones e insignias
 
 Abre http://127.0.0.1:5500/vidao_prototype/ (recarga con Cmd+Mayús+R). Reels en escritorio, semana con reels "Por aprobar".
 
@@ -17,7 +17,7 @@ Abre http://127.0.0.1:5500/vidao_prototype/ (recarga con Cmd+Mayús+R). Reels en
 | 11 | Media | Teléfono (o ventana angosta): "Pedir cambios", enviar, editar guion. | Botones bien tocables (≥ 44 px de área), chip del punto igual que antes. |
 | 12 | Opcional | Giro del iPad con una caja abierta; `#demo`. | Todo sigue funcionando como antes. |
 | 13 | Alta | Pon un pin y un comentario con "En 0:00" en el mismo segundo; pasa el ratón sobre su puntito en la barra. | Cabecera "0:00 · 2 cambios" sin reloj; la línea sin pin lleva solo el reloj (sin tiempo); los textos de las dos líneas empiezan en el mismo lugar. |
-| 14 | Alta | Mira el botón de play y de pausa. | Cuadrado blanco (como "Rehacer reel") con icono oscuro centrado, con aire arriba y a la derecha. |
+| 14 | Alta | Escritorio: mira los botones del reproductor. | Cuadrados de 40 px como "Enviar cambio": play blanco con icono oscuro; puntos, sonido y pantalla completa sin fondo (se ve al pasar el ratón). |
 | 15 | Alta | Oculta los puntos (ojo) y mira los puntitos de la barra. | La raya cae de arriba-izquierda a abajo-derecha, como la del ojo. |
 | 16 | Vital | Pon un punto, arrástralo despacio hasta el borde de arriba y de vuelta (varias veces). | La caja nunca deja un hueco grande bajo una gota derecha; solo se separa cuando la gota se voltea, deslizándose con ella. |
 | 17 | Alta | Mira el cursor al señalar en el video y en Diseño. | Gota blanca con línea oscura y borde blanco exterior, como un cursor de macOS. |
@@ -25,3 +25,9 @@ Abre http://127.0.0.1:5500/vidao_prototype/ (recarga con Cmd+Mayús+R). Reels en
 | 19 | Vital | Arrastra un punto hacia el borde de arriba, cruzando el momento en que la gota se voltea (lento y rápido). | La caja nunca se detiene: se desliza continua hasta su nueva distancia, sin huecos. |
 | 20 | Alta | Mira el botón de play abajo con la ventana ancha y alta, y también angosta. | En todos los casos hay margen (≈12 px o más) entre el play y el borde inferior de la tarjeta negra. |
 | 21 | Alta | Un pin y un comentario con reloj en el mismo segundo: oculta los puntos con el ojo y reproduce el video. | Su puntito se ve apagado (tachado) igual que los de pines solos. |
+| 22 | Alta | Deja un pin pegado al borde de arriba; revélalo con su puntito y deja que entre en la escena al reproducir y pausar. | Aparece ya volteado; no se ve el giro. Al arrastrarlo hacia arriba sí gira. |
+| 23 | Alta | Selecciona un puntito (o una tarjeta) y reproduce. | Se quita la selección y el resaltado. |
+| 24 | Vital | iPhone: en "Pedir cambios", con el teclado abierto, arrastra el pin verde hacia arriba. | La lupa nunca sale por el borde superior de la pantalla. |
+| 25 | Alta | Escritorio: reproduce y pausa. | El botón de puntos muestra el pin tachado mientras reproduce y vuelve al pin al pausar. |
+| 26 | Media | Mira el icono del pin tachado junto al de sonido (encendido y apagado, y con P). | Se ve del mismo estilo que los demás iconos: raya de arriba-izquierda a abajo-derecha con separación debajo. |
+| 27 | Alta | Teléfono: mira los controles bajo el video en la pantalla principal. | Play sin fondo blanco, como antes; el video vuelve a su tamaño. |
