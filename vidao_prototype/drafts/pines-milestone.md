@@ -47,8 +47,8 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 4d-2 | **Línea de tiempo y estado**: primer cuadro real, puntitos en fila propia (28 px) con etiquetas, tarjeta entera resaltada, "Con cambios · N", flechas en orillas, reloj, sin "Punto" | **Hecho y verificado** (v4.9, commits `1ca4d1d` v4.8 con 4.2–4.8 y `ded2efa` v4.9; ya publicados) |
 | 4d-3 | **Reproductor y teclado**: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla Semana / Mes, transición de semanas y meses | **Hecho y verificado** (v4.13) |
 | 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Hecho y verificado** (v4.20, commits `e235e86` y `73954e7`) |
-| 4d-5 | **Vista previa en la barra de tiempo** (miniatura + tiempo, tipo YouTube; reemplaza la vista previa de tarjetas, **descartada**), 2 videos nuevos solo con `#demo`, etiquetas de estado iguales, switch del teléfono, botón de puntos que pausa | **Siguiente** (v4.21): prompt en `drafts/pines-prompt-paso-4d-5.md` |
-| 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio | Pendiente (después del 4d-5; reglas abajo) |
+| 4d-5 | **Vista previa en la barra de tiempo** (miniatura + tiempo, tipo YouTube; reemplaza la vista previa de tarjetas, **descartada**), 2 videos nuevos solo con `#demo`, etiquetas de estado iguales, switch del teléfono, botón de puntos que pausa | **Hecho y verificado** (v4.21, commit `2928878`) |
+| 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio; "Todo revisado" abre el Resumen | **Siguiente** (v4.22): prompt en `drafts/pines-prompt-paso-4d-6.md` |
 | 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): sin botón "Señalar", clic = comentar, etiqueta y globo del pin enviado… lista completa abajo | Pendiente (después del 4d-6) |
 | 5 | Recuadros (respaldo para lo no detectado) | Pendiente; preguntar al usuario si sigue teniendo sentido, porque la detección se descartó |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
@@ -92,6 +92,17 @@ Observaciones:
   El material del cliente vive fuera del repo (público); revisar que nada de eso lo contenga antes de un commit.
 - La carpeta `../vidao_prototype_v3/` (30 MB, sin git) se borra en el 4b; `AGENTS.md` aún tiene su sección "Frozen copy of v3" (se quita en el 4b).
 
+## Paso 4d-5 (2026-12-21) · aprobado
+- v4.21, commit `2928878` (hecho por el orquestador con el mensaje del usuario; sin push). Pruebas del usuario: bien.
+- Revisión del orquestador (código, sin navegador): `ScrubPreview` escribe en el elemento una vez por cuadro y limpia sus oyentes; usa la cuenta de `X(t)`; las miniaturas se piden al primer paso del ratón; `statusBadge` es el único cálculo de etiquetas;
+  `#demo` cambia los días 0 y 1 de `w48` y guarda en `rr-prototype-v1-demo`. `node --check` sin errores; `validate_detections.js`: 11 archivos, 0 errores, 0 avisos.
+- No comprobado: Safari / Firefox, iPad, `#canvas`, archivo único.
+
+## Decisiones tras el Paso 4d-5 (usuario, 2026-12-21)
+- Guiones de ejemplo para **2 videos normales**; los demás, sin escenas. Eligió lunes y martes, pero el video 2 casi no tiene cortes: el prompt propone los videos 1 y 3 y el usuario lo confirma con el implementador.
+- El nombre de la escena sale **solo al pasar el ratón**, no junto al tiempo.
+- Escritorio, Semana: **"Todo revisado" abre el Resumen**; "N por aprobar" sigue saltando al siguiente reel.
+
 ## Paso 4d-4 (2026-12-21) · aprobado
 - v4.20. Commits `e235e86` (v4.18) y `73954e7` (v4.20, hecho por el orquestador a pedido del usuario; sin push).
 - Revisión del orquestador (diff de v4.19–v4.20, `node --check` de todos los JS, sin navegador): `.is-noturn` se quita tras leer el estilo; la separación de la caja se reinicia si el pin estaba oculto; la lupa usa `visualViewport.offsetTop`;
@@ -102,12 +113,12 @@ Observaciones:
 ## Decisiones tras el Paso 4d-4 (usuario, 2026-12-21)
 - **Se descarta** la vista previa sobre la etiqueta de una tarjeta. En su lugar, vista previa en la barra de tiempo (4d-5).
 - **Material nuevo:** el usuario autoriza **publicar** `PB-01-v9` y `STN-1207-v2` (video, guion y detecciones), visibles en la app solo con `#demo`. El resto del material del cliente sigue fuera del repo. Aviso dado: el repo es público, así que los archivos se pueden abrir por su dirección directa aun sin `#demo`.
-  Siguen sin commit; entran con el 4d-5.
+  Incluidos en el commit del 4d-5.
 - **Botón de puntos al reproducir:** pausa el reel y muestra los puntos (igual la tecla P).
 - **Etiqueta del teléfono en Semana:** mismo texto que escritorio, pero al tocarla sigue abriendo el Resumen (único acceso a "Ya terminé, avisar al equipo").
 - Los cambios nuevos son solo de escritorio; al teléfono se migran cuando estén probados (salvo etiquetas y switch, que son del teléfono).
 - Las teclas de los tooltips ya se adaptan al sistema (`RR.SEND_KEYS`); nada que hacer.
-- **Pendiente de decidir:** en escritorio no hay acceso al Resumen, así que tampoco a "Ya terminé, avisar al equipo" (la pastilla salta al siguiente reel).
+- Resumen en escritorio: se abre solo al revisar el último reel, pero si se cierra no hay forma de volver. Resuelto en las decisiones del 4d-5.
 
 ## Alcance del Paso 4d-6 (escenas desde el guion)
 Viable y automático. Medido por el orquestador (ffmpeg y lectura de cuadros) con los 2 guiones de `assets/guiones/`:
@@ -118,7 +129,7 @@ Viable y automático. Medido por el orquestador (ffmpeg y lectura de cuadros) co
 - **Texto (usuario):** "Escena 4 · Una neurona con dos caminos", en una línea. La descripción se corta en el primer signo (`, ; : . … (` y guion **entre espacios**) seguido de espacio o fin, y después se trunca con "…". Así no se rompen "0.2–1.5", "3/8″" ni "NOM-127", y desaparece "(la toma 3)".
   Probado en las 15 escenas: 13 títulos limpios; "Gancho IA" y "Callback del flotador" son jerga interna que ningún corte arregla (se corrige en el guion).
 - La barra se divide en tramos con un hueco pequeño, el tramo bajo el ratón resalta y la vista previa del 4d-5 suma la línea de la escena. Cuidar los puntitos, el arrastre y los tramos cortos.
-- Los videos normales no tienen guion con tiempos: sin `#demo` no se verían escenas. Proponer al usuario escribir uno de ejemplo para 1 o 2 de ellos. La función es del **producto** (no va en el archivo del demo); solo esos 2 guiones son del demo.
+- Guiones de ejemplo para 2 videos normales (decisión del usuario). La función es del **producto** (no va en el archivo del demo); solo esos 2 guiones son del demo.
 
 ## Alcance del Paso 4e (Diseño en escritorio; diferencias con Reels vistas en el código)
 - Sigue el modo "Señalar en el diseño" (botón, marco, aviso, Esc): pasa a **clic = comentar**, con el cursor de gota siempre que se puedan pedir cambios. `SwipeImage` ya distingue clic de arrastre (8 px), también con zoom. Con la caja abierta, otro clic mueve el punto con su texto.
