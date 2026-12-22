@@ -79,6 +79,7 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
   Code that needs the keyboard height on the desktop layout must read `visualViewport` itself.
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles
   in `css/theme.css` (or check the class exists in `css/tailwind.css` first).
+- A new video needs its scrubber thumbnails: `node tools/miniaturas.mjs <name>`.
 - On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1`. Version 4 starts with Step 4 of the pins milestone (v4.0, detected elements): from there `v4.0` → `v4.1` → …
   There is no change log file to update (it was removed in v3.141 because it grew with every small change): the git commit message ("v. 4.1: …") is the record.
   Don't create a change log, and don't add history to `README.md` or next to `RR.VERSION`. To look up past changes, use `git log`.
@@ -87,6 +88,7 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
 
 `#demo` in the address turns on a small demo the designer records for their portfolio: hovering an element in "Señalar en el diseño" (or, on a paused reel, over the video) draws its box and name,
 and the click places the usual pin tied to that element. **It is not part of the product. When porting features from this prototype, skip it, and do not use it as a reference.**
+- `#demo` also swaps two more reels into Monday and Tuesday of the week to review (`js/demo-detections.js`: `assets/video/PB-01-v9.mp4`, `STN-1207-v2.mp4`, with their posters, detections, thumbnails and `assets/guiones/`), and saves progress under its own key (hook in `js/store.js`).
 - Files: `js/demo-detections.js` (all its code), the CSS block "PORTFOLIO DEMO" at the end of `css/theme.css`, and the data in `assets/detections/` (format: `DECISIONS.md` §9).
 - Without `#demo` nothing of it is downloaded or runs; the pins ignore a stored `element`.
 - The hooks in the real code are few and tiny: `grep -rn PORTFOLIO-DEMO js css`. To delete the demo: remove those files / block, those hooks, and the `element` pass-through is harmless to leave.

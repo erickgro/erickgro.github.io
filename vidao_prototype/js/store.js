@@ -5,7 +5,8 @@
    ===================================================================== */
 (function () {
   // the long-name test mode (#largos) keeps its own saved progress, so it never mixes with the normal one
-  const STORAGE_KEY = RR.LONG_NAMES ? 'rr-prototype-v1-largos' : 'rr-prototype-v1';
+  /* PORTFOLIO-DEMO hook: `#demo` shows two other reels (js/demo-detections.js) and saves by week and day, so it needs its own progress too */
+  const STORAGE_KEY = (RR.LONG_NAMES ? 'rr-prototype-v1-largos' : 'rr-prototype-v1') + (/(^|[#&,])demo\b/.test(window.location.hash) ? '-demo' : '');
   const newId = (p) => p + Math.random().toString(36).slice(2, 9);
 
   RR.videoKey = (weekId, day) => `${weekId}-${day}`;

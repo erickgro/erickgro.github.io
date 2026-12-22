@@ -212,6 +212,14 @@ html, body {
 .rr-video-hidden { display: none !important; }
 .rr-reel-box:fullscreen { background: #000; border-radius: 0; }
 
+/* Frame preview over the scrubber (RR.MainScreen's ScrubPreview, desktop, mouse only). It sits above the 28px marks row and never takes the pointer. */
+.rr-preview { position: absolute; left: 0; bottom: 100%; margin-bottom: 32px; display: none; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; z-index: 12; }
+.rr-preview.is-on { display: flex; }
+.rr-preview-img { display: none; border-radius: 8px; background-color: rgb(var(--surface)); background-repeat: no-repeat; box-shadow: 0 0 0 1px rgb(var(--foreground) / .25), 0 6px 16px rgb(0 0 0 / .5); }
+.rr-preview-text { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 8px; background: rgb(0 0 0 / .85); color: #fff; font-size: 12px; font-weight: 500; }
+.rr-preview-text:empty { display: none; }
+.rr-preview-time { height: 24px; padding: 0 8px; display: flex; align-items: center; border-radius: 8px; background: rgb(0 0 0 / .85); box-shadow: 0 0 0 1px rgb(255 255 255 / .25); color: #fff; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric: tabular-nums; }
+
 /* Video scrubber */
 .scrubber { -webkit-appearance: none; appearance: none; width: 100%; height: 24px; background: transparent; cursor: pointer; margin: 0; }
 .scrubber::-webkit-slider-runnable-track { height: 3px; border-radius: 3px; background: linear-gradient(to right, rgb(var(--foreground)) var(--pct, 0%), rgb(var(--foreground) / .25) var(--pct, 0%)); }
@@ -681,6 +689,11 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 .rr-toggle[data-view="mes"]::before { transform: translateX(100%); }
 .rr-toggle-on.rr-toggle-on { background-color: transparent; }
 @media (prefers-reduced-motion: reduce) { .rr-toggle::before { transition: none; } }
+/* phone: the background is already black there, so the --player track would not show: track and pill go one step lighter */
+@media (max-width: 899px) {
+  .rr-toggle.rr-toggle { background-color: rgb(var(--surface)); }
+  .rr-toggle::before { background-color: rgb(var(--surface-3)); }
+}
 
 /* The reel title sits INSIDE the black stage (top-left, 24px from its edges); the stage's own top padding reserves the room, so the reel column
    (sized from the stage's content box) never goes under it. */
@@ -1051,6 +1064,13 @@ video::-webkit-media-controls-overlay-play-button, video::-webkit-media-controls
 /* desktop. Side pill ("N por aprobar"): as wide as its content, aligned left; without a decision to jump to it is plain muted text, no fill.
    Arrow badge: the count sits inside the red dot (phone keeps the plain 8px dot: font-size 0). */
 .rr-arrow-dot.rr-arrow-dot { font-size: 0; }
+/* phone status pill (Semana and Mes): the look of the desktop side pill. A hairline ring when it can be tapped, plain muted text when not */
+@media (max-width: 899px) {
+  .rr-phone-pill.rr-phone-pill { gap: 0; background: transparent; box-shadow: inset 0 0 0 1px rgb(var(--foreground) / .14); color: rgb(var(--muted)); }
+  .rr-phone-pill.rr-phone-pill:active { background: rgb(var(--foreground) / .06); }
+  .rr-phone-pill.rr-phone-pill.is-plain { box-shadow: none; padding-left: 4px; padding-right: 4px; }
+  .rr-phone-pill .rr-pill-num { margin-right: 5px; }
+}
 @media (min-width: 900px) {
   .rr-side-head > .rr-side-pill { align-self: flex-start; }
   .rr-side-head > .rr-side-pill.is-plain { background: transparent; padding-left: 4px; padding-right: 4px; color: rgb(var(--muted)); }

@@ -1,0 +1,24 @@
+00:00–00:03
+Gancho IA: macro de vaso de agua cristalina sobre acero; cae un flotador de alberca miniatura con «plop».
+«Plop» + golpe grave. Sin voz.
+¿TU AGUA SABE A ALBERCA?
+00:03–00:09
+Vaso limpio; medidor en motion 0–3 mg/L que barre.
+VO: «El cloro en el agua tiene su punto exacto.»
+CLORO LIBRE · 0 — 3 mg/L
+00:09–00:12.6
+Puntero en zona roja baja; bacterias caricatura en el vaso.
+VO: «Muy poco, y no desinfecta.»
+MUY POCO: NO DESINFECTA
+00:12.6–00:19.8
+Callback del flotador; la aguja sube a la zona roja alta y se asienta en la franja verde 0.2–1.5.
+VO: «Demasiado, y tu agua sabe a alberca. La norma pide entre 0.2 y 1.5 miligramos por litro. ¿Y quién lo vigila todo el día?»
+DEMASIADO: SABOR A ALBERCA · NOM-127 0.2 – 1.5 mg/L · ¿QUIÉN LO VIGILA TODO EL DÍA?
+00:19.8–00:26.3
+Analizador +GF+ Signet 4630 instalado, con TODAS sus mangueras conectadas según el manual GF: entrada de muestra (3/8″ con abrazadera, desde una llave en la tubería, a la conexión rápida IN), salida OUT a drenaje por gravedad, puerto SAMPLE cerrado. Acercamiento lento; agua transparente. Rótulos de la ficha oficial.
+VO: «Un sensor de cloro +GF+ Signet mide en continuo y te avisa antes de que se salga del rango.»
++GF+ SIGNET 4630 · ANALIZADOR DE CLORO LIBRE · EN CONTINUO → TE AVISA SI SE SALE DEL RANGO · ENTRADA DE MUESTRA · DRENAJE POR GRAVEDAD
+00:26.3–00:30.8
+Cierre animado del sello v3.
+VO: «STN, distribuidor autorizado Georg Fischer.»
+DISTRIBUIDOR AUTORIZADO +GF+

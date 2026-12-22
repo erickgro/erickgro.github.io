@@ -17,6 +17,8 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - In "Mes", the faded days of the previous/next month show no dot, so the month's count equals the dots you can see.
 - The week / month arrows show a red dot when reels waiting for a decision exist in that direction (`RR.pendingAround`, `RR.pendingAroundMonth`; same `needsDecision` rule, sent weeks never count).
 - The month pill "N por aprobar" is a button: it jumps to the next waiting reel, even in another month (`RR.nextWaiting`).
+- **One status label** (v4.21, `statusBadge` in `js/screens/main.js`), for week and month on every size: "N por aprobar" · "Todo revisado" (check) · "Revisión enviada" (lock: every reel in scope is in a sent week) · "En producción" (clapperboard) · "Sin reels esta semana / este mes". Icons only, never emoji.
+  Phone, Semana: the pill opens the summary whenever the week has reels (its only way to "Ya terminé, avisar al equipo"), and its accessible name says so; in Mes, and on desktop, "N por aprobar" jumps to the next reel.
 - Reels in a sent (`locked`) week show **no status icon** on the week strip or the month calendar (the week pill says "Revisión enviada"); a discarded reel stays dimmed. Icons are for the week being reviewed, in production, or with no reel.
 - Desktop sidebar (v3.58): the open section shows **no** red badge (you are already on it); the other section keeps it. The tab badges inside the page still show the count.
 - Wording is always **"Por aprobar"** (not "por revisar"). "Todo revisado" is the empty state.
@@ -435,6 +437,7 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
 - **v4.9**: the status reads "Con cambios · N". Box / tip titles, icons and lines match the cards' badges: 11 px icon at .8 opacity, medium number, every moment in the mono face (`.rr-time`, `titleNodes` in `RR.PointBox`); a group line is icon + number + "·" + preview (a comment with a second: clock + preview, no number).
 
 ### Player keys, tooltips, struck marks and the Semana / Mes switch (v4.10–v4.13, step 4d-3)
+- **The eye button / P while playing** (v4.21): pauses the reel and turns the points on; playing, the button reads "Mostrar puntos" and is not pressed. Paused, it toggles as before.
 - **Struck marks while playing** (Reels on desktop): while the reel plays its pins are not drawn, so the marks row takes the same struck-through look as "Mostrar puntos" off (`.rr-mark.is-off`); it clears on pause (if the eye is on).
   One meaning: struck = "the pins are not shown now". The unsent point's mark is never struck. Phone ticks (`RR.ScrubTicks`) do not change.
 - **Space and focus**: a button, link or tab last pressed with the mouse / finger (the player's buttons, a reel in the list, a navigation item) does not keep Space for itself: Space plays / pauses and lets go of the focus (no focus ring left).
@@ -448,7 +451,11 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
   Chrome and Safari send pointer events to disabled buttons; a disabled button cannot take the keyboard focus, so keyboard users do not get the reason. The time checkbox in the comment box has no tooltip (its text "En 0:15" is enough); when a point locks it, the reason shows.
 - **Week / month navigation** (all sizes): the title (week label, month name), the week list (phone strip, desktop list) and the month calendar slide 10 px (title) / 24 px (list, calendar) the way the arrow points while they fade in, 220 ms; no animation with `prefers-reduced-motion`. `useNavDir` (`js/screens/main.js`) gives the direction; the keyed element remounts, nothing else.
 - **Hover box over a comment mark** (a timed comment without a point): shows only the time with a line (regular) clock and the text; the word "Comentario" stays only in the accessible label. `box.iconVariant` / `line.variant` in `RR.PointBox`'s tip.
-- **Semana / Mes switch** (all sizes): dark track (`--player`), lighter pill (`--surface-2`) that slides 180 ms (`.rr-toggle::before`, driven by `data-view`), both halves the same width and a little wider than before; the desktop layouts build a new switch for Semana and for Mes, so it remembers the last option (`lastToggleView`) and mounts there before sliding; no animation with `prefers-reduced-motion`.
+- **Semana / Mes switch** (all sizes; on the phone both are one step lighter, `--surface` and `--surface-3`, because the background there is already black): dark track (`--player`), lighter pill (`--surface-2`) that slides 180 ms (`.rr-toggle::before`, driven by `data-view`), both halves the same width and a little wider than before; the desktop layouts build a new switch for Semana and for Mes, so it remembers the last option (`lastToggleView`) and mounts there before sliding; no animation with `prefers-reduced-motion`.
+
+### Frame preview over the scrubber (v4.21, step 4d-5; Reels on desktop only)
+- Mouse over the scrubber shows that moment's frame and time (`ScrubPreview`, `js/screens/main.js`), from one grid image per reel made by `tools/miniaturas.mjs` (run it for every new video). **For the real platform: the server should generate this image when each video is uploaded.**
+- Fetched on first hover; missing = only the time. Not over the marks (their label wins), never takes the pointer, moved without React state. Its time uses the marks' count (`X(t)`), so a click lands on it.
 
 ## 9. Detected elements (labels for designs and reel frames) — v4.0 (step 4a)
 

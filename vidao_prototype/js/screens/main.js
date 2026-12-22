@@ -4,7 +4,7 @@
    bottom action bar (states A to E from the brief).
    ===================================================================== */
 (function () {
-  const { useState, useRef, useEffect, useLayoutEffect } = React;
+  const { useState, useRef, useEffect, useLayoutEffect, useMemo } = React;
   const { html, cx, Icon, Button, IconButton } = RR;
 
   /* ---------- Header: menu + title + Semana/Mes toggle ---------- */
@@ -80,20 +80,17 @@
       if (day < 0) day = Math.max(0, w.videos.findIndex((v) => v != null));
       dispatch({ type: 'SET_WEEK', weekIdx, day });
     };
-    let badge;
-    if (!stats.total) badge = 'Sin reels esta semana';
-    else if (submitted) badge = html`<${Icon} name="lock" class="mr-1.5 text-[11px]" />Revisión enviada`;
-    else badge = `${stats.approved.length} de ${stats.total} reels aprobados`;
-    let pill = renewOpen ? html`<span class="rr-status-spacer"></span>` : html`<button type="button" onClick=${onSummary} disabled=${!stats.total}
-        class="inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium disabled:opacity-60">${badge}</button>`;
-    /* desktop only: the week pill works like the month's: "N por aprobar" jumps to the next reel waiting (any week);
-       with nothing waiting it is a plain label ("Todo revisado" / "Revisión enviada" / "Sin reels esta semana"). Phone keeps "n de n reels aprobados". */
-    if (desk && !renewOpen) {
-      const waiting = [...stats.approved, ...stats.changes, ...stats.discarded, ...stats.pending]
-        .filter((d) => RR.needsDecision(RR.getVideo(state, state.weekIdx, d))).length;
-      const text = !stats.total ? badge : submitted ? badge : waiting ? `${waiting} por aprobar` : 'Todo revisado';
-      pill = monthPill({ text, count: submitted ? 0 : waiting }, onJump, 'inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[13px] font-medium', true);
-    }
+    /* the status pill: same text and look on both layouts (statusBadge). "N por aprobar": desktop jumps to the next reel waiting (any week);
+       the phone's pill always opens the summary (its only way in, also with "Todo revisado": that is when the team is told). */
+    const videos = week.videos.map((n, d) => (n == null ? null : RR.getVideo(state, state.weekIdx, d))).filter(Boolean);
+    const status = statusBadge(videos, { allSent: submitted, inProduction: !videos.length && !submitted, none: 'Sin reels esta semana' });
+    const pillCls = 'inline-flex h-8 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium';
+    let pill;
+    if (renewOpen) pill = html`<span class="rr-status-spacer"></span>`;
+    else if (desk) pill = monthPill(status, onJump, pillCls, true);
+    else if (!stats.total) pill = html`<span class=${cx(pillCls, 'rr-phone-pill is-plain')}>${pillContent(status)}</span>`;
+    else pill = html`<button type="button" onClick=${onSummary} aria-label=${`${status.text}. Abrir resumen de la semana`}
+        class=${cx(pillCls, 'rr-phone-pill')}>${pillContent(status, true)}</button>`;
     const around = RR.pendingAround(state, state.weekIdx);
     const navDir = useNavDir(state.weekIdx + (renewOpen ? 1 : 0));
     const nav = html`<div class="flex items-center">
@@ -351,37 +348,47 @@
   }
 
   /* the month's status badge, shared by the phone's month row and the desktop top row */
+  /* ONE place decides the status text of a week or a month (DECISIONS.md §1). `videos` = the reels in that scope (RR.getVideo);
+     `count` = those waiting for a decision (RR.needsDecision), 0 when there is nothing to jump to. */
+  function statusBadge(videos, { allSent, inProduction, none }) {
+    const count = videos.filter(RR.needsDecision).length;
+    if (videos.length && allSent) return { text: 'Revisión enviada', icon: 'lock', count: 0 };
+    if (videos.length) return count ? { text: `${count} por aprobar`, count } : { text: 'Todo revisado', icon: 'check', count: 0 };
+    if (inProduction) return { text: 'En producción', icon: 'clapperboard', count: 0 };
+    return { text: none, count: 0 };
+  }
+  /* icon + text; with `emphasise`, the number of "N por aprobar" stands out */
+  function pillContent(badge, emphasise = false) {
+    const m = emphasise && /^(\d+)\s(.*)$/.exec(badge.text);
+    if (m) return html`<span class="rr-pill-num">${m[1]}</span><span class="rr-pill-rest">${m[2]}</span>`;
+    return html`${badge.icon && html`<${Icon} name=${badge.icon} class="mr-1.5 text-[11px]" />`}${badge.text}`;
+  }
+
   function monthBadge(state, month) {
     const y = Math.floor(month / 12); const m = month % 12;
     const offset = (new Date(y, m, 1).getDay() + 6) % 7;
     const rows = Math.ceil((offset + new Date(y, m + 1, 0).getDate()) / 7);
     const cells = Array.from({ length: rows * 7 }, (_, i) => new Date(y, m, 1 - offset + i));
     const inMonthCells = cells.filter((dt) => dt.getMonth() === m);
-    // Month badge: reels still to review this month (weeks already sent don't count)
-    let total = 0; let pending = 0;
+    const videos = [];
     inMonthCells.forEach((dt) => {
       const p = PLAN[dayKey(dt)];
-      if (!p || RR.WEEKS[p.weekIdx].videos[p.day] == null) return;
-      total++;
-      if (RR.needsDecision(RR.getVideo(state, p.weekIdx, p.day))) pending++;   // same definition as the dots
+      if (p && RR.WEEKS[p.weekIdx].videos[p.day] != null) videos.push(RR.getVideo(state, p.weekIdx, p.day));
     });
     // months with reels still being made say so; months past the plan say there's no plan
     const inProduction = inMonthCells.some((dt) => dayKind(dt) === 'soon' || (PLAN[dayKey(dt)] && RR.WEEKS[PLAN[dayKey(dt)].weekIdx].videos.every((n) => n == null)));
-    let badge;
-    if (total) badge = pending ? `${pending} por aprobar` : 'Todo revisado';   // "Por aprobar" everywhere
-    else if (inProduction) badge = 'En producción';
-    else badge = 'Sin reels este mes';
-    return { text: badge, count: pending };   // + count (the pill jumps to the next reel waiting when count > 0)
+    return statusBadge(videos, { allSent: videos.every((v) => v.locked), inProduction, none: 'Sin reels este mes' });
   }
 
-  /* the month pill. With reels waiting ("4 por aprobar") it is a button that jumps to the next one, even in another month. */
+  /* the status pill of a month (and of the desktop week). With reels waiting ("4 por aprobar") it is a button that jumps to the next one, even in another month.
+     desktop side pill (side = true): fits its content; plain text when it does nothing; as a button it is a hairline-bordered
+     pill with the number emphasised ("6" bright, "por aprobar" muted), no red dot (red stays for the reels themselves) and no chevron.
+     The phone (.rr-phone-pill) looks the same, at its own height. */
   function monthPill(badge, onJump, cls, side = false) {
-    /* desktop side pill (side = true): fits its content; plain text when it does nothing; as a button it is a hairline-bordered
-       pill with the number emphasised ("6" bright, "por aprobar" muted), no red dot (red stays for the reels themselves) and no chevron. */
-    if (!badge.count) return html`<span class=${cx(cls, side && 'rr-side-pill is-plain')}>${badge.text}</span>`;
-    const m = side && /^(\d+)\s(.*)$/.exec(badge.text);
+    const look = side ? 'rr-side-pill' : 'rr-phone-pill';
+    if (!badge.count) return html`<span class=${cx(cls, look, 'is-plain')}>${pillContent(badge)}</span>`;
     return html`<button type="button" onClick=${onJump} title="Ir al siguiente reel por aprobar" aria-label=${`${badge.text}. Ir al siguiente`}
-      class=${cx(cls, 'rr-pill-link', side && 'rr-side-pill')}>${m ? html`<span class="rr-pill-num">${m[1]}</span><span class="rr-pill-rest">${m[2]}</span>` : badge.text}</button>`;
+      class=${cx(cls, look, 'rr-pill-link')}>${pillContent(badge, true)}</button>`;
   }
 
   /* desktop "Mes": the left column lists the month's reels waiting for a decision (same ones the "N por aprobar" pill counts and the red dots mark).
@@ -606,15 +613,90 @@
     })}</div>`;
   }
 
-  function PlayerControls({ desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, onMarkTip = null, marksOff = false, pinsHidden = false, pinsOn = true, onTogglePins = null, isFs = false }) {
+  /* Frame preview over the scrubber (desktop, mouse only), like YouTube. The pictures are made beforehand (tools/miniaturas.mjs:
+     one grid per reel, assets/miniaturas/) because the reels have a keyframe only every 5-8 s: seeking a second <video> would stutter.
+     They are fetched the first time the mouse enters that reel's bar; until then, or without the file, only the time shows. */
+  const thumbs = {};
+  const loadThumbs = (file) => {
+    if (!thumbs[file]) {
+      const base = file.replace('assets/video/', 'assets/miniaturas/').replace(/\.mp4$/, '');
+      thumbs[file] = fetch(RR.src(base + '.json')).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))))
+        .then((d) => new Promise((done, fail) => { const img = new Image(); img.onload = () => done({ ...d, url: img.src }); img.onerror = fail; img.src = RR.src(base + '.webp'); }))
+        .catch(() => null).then((d) => { thumbs[file].value = d; return d; });
+    }
+    return thumbs[file];
+  };
+  /* Wraps the scrubber only: over a mark, the mark's own label shows instead. It is moved by writing on its elements (once per frame),
+     never with state, so the player and its pins do not re-render while the mouse moves. `caption(t)` = an optional line of text for that moment. */
+  function ScrubPreview({ file, dur, caption = null, children }) {
+    const areaRef = useRef(null), cardRef = useRef(null), imgRef = useRef(null), textRef = useRef(null), timeRef = useRef(null);
+    const live = useRef({});
+    live.current.dur = dur; live.current.caption = caption; live.current.file = file;
+    const api = useMemo(() => {
+      let x = 0, raf = 0, over = false, down = false, on = false;
+      const draw = () => {
+        raf = 0;
+        const area = areaRef.current, card = cardRef.current, { dur: d, caption: cap, file: f } = live.current;
+        if (!on || !area || !card || !d) return;
+        const r = area.getBoundingClientRect();
+        // the same count as the marks (X in ScrubMarks): the thumb travels 6.5 px in from each edge, so a click lands on what is shown
+        const t = Math.max(0, Math.min(1, (x - r.left - 6.5) / Math.max(1, r.width - 13))) * d;
+        const s = thumbs[f] && thumbs[f].value, img = imgRef.current;
+        card.classList.add('is-on');
+        if (s) {
+          const w = s.h > s.w ? 96 : 128, h = Math.round((w * s.h) / s.w), i = Math.min(s.count - 1, Math.round(t / s.interval));
+          img.style.cssText = `display:block;width:${w}px;height:${h}px;background-image:url("${s.url}");background-size:${s.cols * w}px ${s.rows * h}px;background-position:${-(i % s.cols) * w}px ${-Math.floor(i / s.cols) * h}px`;
+        }
+        textRef.current.textContent = (cap && cap(t)) || '';
+        timeRef.current.textContent = RR.formatTime(t);
+        card.style.transform = `translateX(${Math.round(Math.max(0, Math.min(r.width - card.offsetWidth, x - r.left - card.offsetWidth / 2)))}px)`;
+      };
+      const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
+      const hide = () => { on = false; if (cardRef.current) cardRef.current.classList.remove('is-on'); };
+      const show = (e) => {
+        x = e.clientX; on = true;
+        const p = loadThumbs(live.current.file);
+        if (p.value === undefined) p.then(() => { if (on) ask(); });
+        ask();
+      };
+      // while the bar is being dragged the mouse may leave it: follow it on the window until the button is released
+      const drag = (e) => { x = e.clientX; ask(); };
+      const up = () => { down = false; stop(); if (!over) hide(); };
+      const stop = () => { window.removeEventListener('pointermove', drag); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+      return {
+        onPointerEnter: (e) => { if (e.pointerType !== 'mouse') return; over = true; show(e); },
+        onPointerMove: (e) => { if (e.pointerType === 'mouse' && !down) show(e); },
+        onPointerLeave: (e) => { if (e.pointerType !== 'mouse') return; over = false; if (!down) hide(); },
+        onPointerDown: (e) => {
+          if (e.pointerType !== 'mouse' || e.button !== 0) return;
+          down = true; show(e);
+          window.addEventListener('pointermove', drag); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+        },
+        dispose: () => { stop(); cancelAnimationFrame(raf); },
+      };
+    }, []);
+    useEffect(() => api.dispose, []);
+    const { dispose, ...handlers } = api;
+    return html`<div ref=${areaRef} ...${handlers}>${children}</div>
+      <div ref=${cardRef} class="rr-preview" aria-hidden="true">
+        <div ref=${imgRef} class="rr-preview-img"></div>
+        <span ref=${textRef} class="rr-preview-text"></span>
+        <span ref=${timeRef} class="rr-preview-time"></span>
+      </div>`;
+  }
+
+  function PlayerControls({ preview = null, desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, onMarkTip = null, marksOff = false, pinsHidden = false, pinsOn = true, onTogglePins = null, isFs = false }) {
     // desktop: square buttons of the "sm" button size (DECISIONS §5); the phone keeps the round 44px icon buttons, whose glyphs line up with the video's edges
     const btnSize = desk ? 'rr-ctrl-btn' : undefined;
     const hasMarks = !!marks;   // the strip is always there on a reel's player, so the first mark never changes the height
     return html`<div class=${desk ? cx('rr-controls', hasMarks && 'has-marks') : 'px-5 pb-2 pt-3'}>
         <div class="relative">
           ${hasMarks && html`<${ScrubMarks} marks=${marks} dur=${dur} focusN=${focusN} hoverN=${hoverN} onMark=${onMark} onDeselect=${onDeselect} onHover=${onMarkHover} onTip=${onMarkTip} off=${marksOff} />`}
-          <input type="range" class="scrubber" data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
-            aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />
+          ${(() => {
+            const range = html`<input type="range" class="scrubber" data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
+            aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />`;
+            return preview ? html`<${ScrubPreview} key=${preview} file=${preview} dur=${dur}>${range}<//>` : range;
+          })()}
         </div>
         <div class=${cx('flex items-center justify-between', desk && 'rr-ctrl-row')}>
           <div class=${cx('flex items-center', desk ? 'gap-3' : 'gap-1')}>
@@ -622,8 +704,8 @@
             <span class="font-mono text-[13px]">${RR.formatTime(t)}<span class="text-muted"> / ${RR.formatTime(dur)}</span></span>
           </div>
           <div class="flex items-center">
-            ${onTogglePins && html`<${IconButton} icon=${pinsOn && !pinsHidden ? RR.REEL_PIN_WORDS.pinsOnIcon : RR.REEL_PIN_WORDS.pinsOffIcon} label=${pinsOn ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} keys=${desk ? 'P' : null} aria-pressed=${pinsOn}
-              onClick=${onTogglePins} size=${btnSize} class=${cx('rr-pins-toggle', pinsOn && !pinsHidden && 'is-on')} />`}
+            ${onTogglePins && html`<${IconButton} icon=${pinsOn && !pinsHidden ? RR.REEL_PIN_WORDS.pinsOnIcon : RR.REEL_PIN_WORDS.pinsOffIcon} label=${pinsOn && !pinsHidden ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} keys=${desk ? 'P' : null}
+              onClick=${onTogglePins} aria-pressed=${pinsOn && !pinsHidden} size=${btnSize} class=${cx('rr-pins-toggle', pinsOn && !pinsHidden && 'is-on')} />`}
             <${IconButton} icon=${muted ? 'volume-xmark' : 'volume-high'} label=${muted ? 'Activar sonido' : 'Silenciar'} keys=${desk ? 'M' : null} onClick=${onMute} size=${btnSize} />
             <${IconButton} icon=${isFs ? 'compress' : 'expand'} label=${isFs ? 'Salir de pantalla completa' : 'Pantalla completa'} keys=${desk ? 'F' : null} onClick=${onFullscreen} size=${btnSize} class=${desk ? '' : '-mr-3'} />
           </div>
@@ -853,7 +935,12 @@
       pinMode.onPinClick(n);
       if (pinMode.selN !== n && pinMode.openGlobe) pinMode.openGlobe(n);   // selecting it (not letting go) also opens its globe
     };
-    const togglePins = () => { prefs.showPins = !showPins; setShowPins(!showPins); };
+    // the eye button and P: playing pins are not drawn, so there it always means "show me the points": pause and turn them on
+    const togglePins = () => {
+      const v = ref.current;
+      if (v && !v.paused) { prefs.paused = true; v.pause(); prefs.showPins = true; setShowPins(true); return; }
+      prefs.showPins = !showPins; setShowPins(!showPins);
+    };
     const muteNow = () => { const m = !muted; prefs.muted = m; setMuted(m); if (ref.current) ref.current.muted = m; };
     keyApi.current = { toggle, mute: muteNow, fullscreen, pins: pinMode && pinMode.pins.length ? togglePins : null };
     // a pin picked from its card (or from the video) turns "Mostrar puntos" back on, as a mark does; comment keys ('c:…') do not
@@ -902,7 +989,7 @@
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
         </div>`;
 
-    const controls = html`<${PlayerControls} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
+    const controls = html`<${PlayerControls} preview=${desk ? video.media.file : null} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
       onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
       marks=${desk && pinMode ? pinMode.marks : null} focusN=${pinMode ? pinMode.selN : null} hoverN=${pinMode ? pinMode.hoverN : null} onMark=${goMark}
       onDeselect=${pinMode ? pinMode.onDeselect : null} onMarkHover=${pinMode ? pinMode.setHoverN : null} onMarkTip=${desk && pinMode ? hoverMark : null} marksOff=${!showPins || playing} isFs=${isFs}

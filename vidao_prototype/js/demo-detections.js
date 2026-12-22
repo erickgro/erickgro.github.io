@@ -15,6 +15,16 @@
   const { useRef, useEffect } = React;
   const { html } = RR;
 
+  /* The demo's two reels take Monday and Tuesday of the week to review, with no sample progress of their own (the seed there belongs to reels 1 and 2).
+     Runs before the store builds its first state; this file is only loaded with `#demo`, so without it none of their files is requested.
+     Their detections are in assets/detections/ and their scrubber thumbnails in assets/miniaturas/, like every reel. */
+  RR.VIDEOS[7] = { title: '¿Por qué el postre sí cabe?', scriptName: 'El postre y las neuronas', file: 'assets/video/PB-01-v9.mp4', poster: 'assets/posters/PB-01-v9.jpg', fps: 30 };
+  RR.VIDEOS[8] = { title: '¿Tu agua sabe a alberca?', scriptName: 'El punto exacto del cloro', file: 'assets/video/STN-1207-v2.mp4', poster: 'assets/posters/STN-1207-v2.jpg', fps: 24 };
+  const toReview = RR.WEEKS.find((w) => w.id === 'w48');
+  if (toReview) { toReview.videos[0] = 7; toReview.videos[1] = 8; }
+  delete RR.SEED['w48-0'];
+  delete RR.SEED['w48-1'];
+
   const area = (e) => e.box.w * e.box.h;
   const inside = (e, p) => p.x >= e.box.x && p.x <= e.box.x + e.box.w && p.y >= e.box.y && p.y <= e.box.y + e.box.h;
   /* the smallest box that holds the point; a `background` only when nothing else does */
