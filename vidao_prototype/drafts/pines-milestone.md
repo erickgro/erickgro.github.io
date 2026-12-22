@@ -48,9 +48,9 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 4d-3 | **Reproductor y teclado**: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla Semana / Mes, transición de semanas y meses | **Hecho y verificado** (v4.13) |
 | 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Hecho y verificado** (v4.20, commits `e235e86` y `73954e7`) |
 | 4d-5 | **Vista previa en la barra de tiempo** (miniatura + tiempo, tipo YouTube; reemplaza la vista previa de tarjetas, **descartada**), 2 videos nuevos solo con `#demo`, etiquetas de estado iguales, switch del teléfono, botón de puntos que pausa | **Hecho y verificado** (v4.21, commit `2928878`) |
-| 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio; "Todo revisado" abre el Resumen | **Siguiente** (v4.22): prompt en `drafts/pines-prompt-paso-4d-6.md` |
-| 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): sin botón "Señalar", clic = comentar, etiqueta y globo del pin enviado… lista completa abajo | Pendiente (después del 4d-6) |
-| 5 | Recuadros (respaldo para lo no detectado) | Pendiente; preguntar al usuario si sigue teniendo sentido, porque la detección se descartó |
+| 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio; "Todo revisado" abre el Resumen; pantalla completa y teclas también en Mes | **Hecho y verificado** (v4.23, commit `c6acd87`) |
+| 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): sin botón "Señalar", clic = comentar, etiqueta y globo del pin enviado… lista completa abajo | **Siguiente y último** (v4.24): prompt en `drafts/pines-prompt-paso-4e.md` |
+| 5 | Recuadros (respaldo para lo no detectado) | **Descartado** (usuario, 2026-12-22) |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
 Reportes de cada paso: `drafts/pines-reporte-paso-N.md`.
@@ -97,6 +97,17 @@ Observaciones:
 - Revisión del orquestador (código, sin navegador): `ScrubPreview` escribe en el elemento una vez por cuadro y limpia sus oyentes; usa la cuenta de `X(t)`; las miniaturas se piden al primer paso del ratón; `statusBadge` es el único cálculo de etiquetas;
   `#demo` cambia los días 0 y 1 de `w48` y guarda en `rr-prototype-v1-demo`. `node --check` sin errores; `validate_detections.js`: 11 archivos, 0 errores, 0 avisos.
 - No comprobado: Safari / Firefox, iPad, `#canvas`, archivo único.
+
+## Paso 4d-6 (2026-12-22) · aprobado
+- v4.23. Commit `c6acd87` (local, sin push).
+- Revisión del orquestador (diff, `node --check` y el lector con los 4 guiones: 6, 7, 9 y 6 escenas; sin navegador): tramos dibujados debajo del range nativo con la misma cuenta que los puntitos; resaltado sin `setState`; todo o nada con `console.warn`;
+  el archivo único excluye el material de `#demo`; `usePlayerKeys` es un hook compartido por Semana y Mes, y P no hace nada en Mes.
+- Cambios del usuario durante el paso (mandan sobre "Alcance del Paso 4d-6"): la vista previa dice "0:14 Una neurona con dos caminos", **sin "Escena N"**; en escritorio la pantalla completa siempre lleva nuestros controles.
+- No comprobado: Safari / Firefox, archivo único abierto.
+
+## Decisiones tras el Paso 4d-6 (usuario, 2026-12-22)
+- **Paso 5 (recuadros): descartado.** El punto con su comentario basta.
+- **Al teléfono no se pasa nada por ahora** (ni vista previa ni escenas). El milestone **se cierra con el 4e**; el paso 6 queda solo como idea opcional.
 
 ## Decisiones tras el Paso 4d-5 (usuario, 2026-12-21)
 - Guiones de ejemplo para **2 videos normales**; los demás, sin escenas. Eligió lunes y martes, pero el video 2 casi no tiene cortes: el prompt propone los videos 1 y 3 y el usuario lo confirma con el implementador.
