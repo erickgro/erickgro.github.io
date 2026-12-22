@@ -45,11 +45,12 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 4c-2 | **Estilo y movimiento de pines** (todas las pantallas): cursor nuevo, pin inactivo/activo sin halo, mover con un clic aun con texto (animado), foco tras arrastrar, X de la caja, entrada de la caja tipo Figma | **Aprobado en código** (v4.4); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c-2.md` |
 | 4d-1 | **Pin enviado (reels, escritorio)**: etiqueta que crece desde el pin al pasar el ratón (tipo Figma) y resalta la tarjeta, globo editar/eliminar, pulso desde la tarjeta | **Hecho** (v4.5, en `1ca4d1d`) |
 | 4d-2 | **Línea de tiempo y estado**: primer cuadro real, puntitos en fila propia (28 px) con etiquetas, tarjeta entera resaltada, "Con cambios · N", flechas en orillas, reloj, sin "Punto" | **Hecho y verificado** (v4.9, commits `1ca4d1d` v4.8 con 4.2–4.8 y `ded2efa` v4.9; ya publicados) |
-| 4d-3 | **Reproductor y teclado**: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla Semana / Mes, transición de semanas y meses | **Hecho y verificado** (v4.13); falta el commit |
-| 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Siguiente** (v4.14): prompt en `drafts/pines-prompt-paso-4d-4.md` |
-| 4d-5 | **Vista previa** al pasar sobre la etiqueta de pin / tiempo de una tarjeta (recorte del área en Diseño; cuadro del reel) | Pendiente (medir costo antes) |
-| 4e | Diseño en escritorio con la misma regla (clic = comentar; resolver clic contra arrastre con zoom) | Pendiente |
-| 5 | Recuadros (respaldo para lo no detectado) | Pendiente |
+| 4d-3 | **Reproductor y teclado**: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla Semana / Mes, transición de semanas y meses | **Hecho y verificado** (v4.13) |
+| 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Aprobado en código** (v4.20, commits `e235e86` y `73954e7`); faltan los resultados del usuario en `drafts/pines-pruebas-paso-4d-4.md` |
+| 4d-5 | **Vista previa en la barra de tiempo** (miniatura + tiempo, tipo YouTube; reemplaza la vista previa de tarjetas, **descartada**), 2 videos nuevos solo con `#demo`, etiquetas de estado iguales, switch del teléfono, botón de puntos que pausa | **Siguiente** (v4.21): prompt en `drafts/pines-prompt-paso-4d-5.md` |
+| 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio | Pendiente (después del 4d-5; reglas abajo) |
+| 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): sin botón "Señalar", clic = comentar, etiqueta y globo del pin enviado… lista completa abajo | Pendiente (después del 4d-6) |
+| 5 | Recuadros (respaldo para lo no detectado) | Pendiente; preguntar al usuario si sigue teniendo sentido, porque la detección se descartó |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
 Reportes de cada paso: `drafts/pines-reporte-paso-N.md`.
@@ -90,6 +91,40 @@ Observaciones:
 - **Sin commit, a decisión del usuario**: `tools/colab/`, `tools/revisar.html`, `assets/detections-colab/`, `assets/detections-manual/` y los borradores de Colab/portafolio.
   El material del cliente vive fuera del repo (público); revisar que nada de eso lo contenga antes de un commit.
 - La carpeta `../vidao_prototype_v3/` (30 MB, sin git) se borra en el 4b; `AGENTS.md` aún tiene su sección "Frozen copy of v3" (se quita en el 4b).
+
+## Paso 4d-4 (2026-12-21) · aprobado en código
+- v4.20. Commits `e235e86` (v4.18) y `73954e7` (v4.20, hecho por el orquestador a pedido del usuario; sin push).
+- Revisión del orquestador (diff de v4.19–v4.20, `node --check` de todos los JS, sin navegador): `.is-noturn` se quita tras leer el estilo; la separación de la caja se reinicia si el pin estaba oculto; la lupa usa `visualViewport.offsetTop`;
+  al reproducir se suelta la selección en escritorio y teléfono; el teléfono recupera sus controles (sin `rr-ctrl-btn`, `-ml-3` / `-mr-3`).
+- No comprobado: resultados del usuario en las 27 pruebas (la 24, lupa con teclado de iPhone, es Vital), táctil 44 px, iPad y giro, `#demo`, `#canvas`, pantalla completa, Safari/Firefox.
+- También siguen sin marcas del usuario las pruebas del 4b (vitales 1–4), 4c y 4c-2; el 4d-5 vuelve a pasar por casi todo eso.
+
+## Decisiones tras el Paso 4d-4 (usuario, 2026-12-21)
+- **Se descarta** la vista previa sobre la etiqueta de una tarjeta. En su lugar, vista previa en la barra de tiempo (4d-5).
+- **Material nuevo:** el usuario autoriza **publicar** `PB-01-v9` y `STN-1207-v2` (video, guion y detecciones), visibles en la app solo con `#demo`. El resto del material del cliente sigue fuera del repo. Aviso dado: el repo es público, así que los archivos se pueden abrir por su dirección directa aun sin `#demo`.
+  Siguen sin commit; entran con el 4d-5.
+- **Botón de puntos al reproducir:** pausa el reel y muestra los puntos (igual la tecla P).
+- **Etiqueta del teléfono en Semana:** mismo texto que escritorio, pero al tocarla sigue abriendo el Resumen (único acceso a "Ya terminé, avisar al equipo").
+- Los cambios nuevos son solo de escritorio; al teléfono se migran cuando estén probados (salvo etiquetas y switch, que son del teléfono).
+- Las teclas de los tooltips ya se adaptan al sistema (`RR.SEND_KEYS`); nada que hacer.
+- **Pendiente de decidir:** en escritorio no hay acceso al Resumen, así que tampoco a "Ya terminé, avisar al equipo" (la pastilla salta al siguiente reel).
+
+## Alcance del Paso 4d-6 (escenas desde el guion)
+Viable y automático. Medido por el orquestador (ffmpeg y lectura de cuadros) con los 2 guiones de `assets/guiones/`:
+- Formato: bloques de 4 líneas (tiempo `00:03.5–00:08.5`, descripción, voz, texto en pantalla), sin huecos ni solapes: 9 y 6 escenas. El último tiempo coincide con la duración (42,0 = 42,0; 30,8 frente a 30,9).
+- **STN**: los 5 cortes reales caen a ≤ 0,04 s de lo escrito. **PB**: 2 cortes secos a 0,00 s; en los otros 6 no hay corte (animación o fundido) y el cambio visible llega hasta ~0,3 s después.
+- **Manda el guion**, no la detección de cortes: en PB la detección sola encontraría 2 de 8 límites. La detección sirve para avisar o ajustar (≤ 0,3 s).
+- **Riesgos:** guion de otra versión del video (avisar si el nombre o la duración no coinciden), y cambios de formato. Si algo no se puede leer, la barra queda como hoy, sin escenas; nunca a medias.
+- **Texto (usuario):** "Escena 4 · Una neurona con dos caminos", en una línea. La descripción se corta en el primer signo (`, ; : . … (` y guion **entre espacios**) seguido de espacio o fin, y después se trunca con "…". Así no se rompen "0.2–1.5", "3/8″" ni "NOM-127", y desaparece "(la toma 3)".
+  Probado en las 15 escenas: 13 títulos limpios; "Gancho IA" y "Callback del flotador" son jerga interna que ningún corte arregla (se corrige en el guion).
+- La barra se divide en tramos con un hueco pequeño, el tramo bajo el ratón resalta y la vista previa del 4d-5 suma la línea de la escena. Cuidar los puntitos, el arrastre y los tramos cortos.
+- Los videos normales no tienen guion con tiempos: sin `#demo` no se verían escenas. Proponer al usuario escribir uno de ejemplo para 1 o 2 de ellos. La función es del **producto** (no va en el archivo del demo); solo esos 2 guiones son del demo.
+
+## Alcance del Paso 4e (Diseño en escritorio; diferencias con Reels vistas en el código)
+- Sigue el modo "Señalar en el diseño" (botón, marco, aviso, Esc): pasa a **clic = comentar**, con el cursor de gota siempre que se puedan pedir cambios. `SwipeImage` ya distingue clic de arrastre (8 px), también con zoom. Con la caja abierta, otro clic mueve el punto con su texto.
+- Faltan en Diseño: etiqueta al pasar el ratón sobre un pin enviado, globo con Editar / Eliminar, tarjeta entera resaltada (`is-hl`), pulso del pin al elegir su tarjeta, "Con cambios · N" y la tecla P.
+- El botón de puntos de Diseño no usa el icono tachado (`pinsOffIcon`).
+- Al quitar el modo: a dónde vuelve el foco al cerrar la caja (hoy al botón), `RR.AimButton` y sus textos (`RR.DESIGN_WORDS.aim*`) sin uso, y el enganche del demo (`aiming` en `RR.DemoLayer`). No aplica: tiempo, puntitos, reproducir. Teléfono e iPad vertical sin cambios.
 
 ## Paso 4d-3 (2026-12-21) · aprobado
 - v4.13 (4.10 + correcciones 4.11–4.13 pedidas por el usuario en el mismo chat). El usuario hizo las pruebas a mano: todas bien.
