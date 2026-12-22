@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v4.21';
+RR.VERSION = 'v4.23';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -20,11 +20,12 @@ RR.DAY_LONG = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 
 
 /* The 6 dummy videos. Add a 7th here (and a poster image) when you have it.
    fps = frames per second of the file (measured with ffprobe; 2.mp4 is 2997/125 = 23.976). A pin on a reel stores
+   guion (optional) = its script, for the scenes on the desktop scrubber (js/scenes.js).
    frame = Math.round(t * fps). Measure a new file with: ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate file.mp4 */
 RR.VIDEOS = {
-  1: { title: 'Receta de temporada', scriptName: 'Receta express en 3 pasos', file: 'assets/video/1.mp4', poster: 'assets/posters/1.jpg', fps: 30 },
+  1: { title: 'Receta de temporada', scriptName: 'Receta express en 3 pasos', file: 'assets/video/1.mp4', poster: 'assets/posters/1.jpg', fps: 30, guion: 'assets/guiones/1.txt' },
   2: { title: 'Promo de fin de semana', scriptName: 'Promo 2x1 de fin de semana', file: 'assets/video/2.mp4', poster: 'assets/posters/2.jpg', fps: 23.976 },
-  3: { title: 'Detrás de cámaras', scriptName: 'Un día en la cocina', file: 'assets/video/3.mp4', poster: 'assets/posters/3.jpg', fps: 30 },
+  3: { title: 'Detrás de cámaras', scriptName: 'Un día en la cocina', file: 'assets/video/3.mp4', poster: 'assets/posters/3.jpg', fps: 30, guion: 'assets/guiones/3.txt' },
   4: { title: 'Lanzamiento de producto', scriptName: 'Presentación del nuevo menú', file: 'assets/video/4.mp4', poster: 'assets/posters/4.jpg', fps: 30 },
   5: { title: 'Tip del día', scriptName: 'Tip rápido de conservación', file: 'assets/video/5.mp4', poster: 'assets/posters/5.jpg', fps: 30 },
   6: { title: 'Historia de la marca', scriptName: 'Nuestra historia en 30 segundos', file: 'assets/video/6.mp4', poster: 'assets/posters/6.jpg', fps: 24 },

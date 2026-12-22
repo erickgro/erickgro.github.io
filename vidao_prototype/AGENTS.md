@@ -79,6 +79,7 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
   Code that needs the keyboard height on the desktop layout must read `visualViewport` itself.
 - `css/tailwind.css` is pre-built: a Tailwind class that isn't already in it does nothing. Put new styles
   in `css/theme.css` (or check the class exists in `css/tailwind.css` first).
+- A video with a script (scenes on the desktop scrubber, `DECISIONS.md` §8 "Scenes"): its `.txt` in `assets/guiones/` and its `guion` field in `RR.VIDEOS`.
 - A new video needs its scrubber thumbnails: `node tools/miniaturas.mjs <name>`.
 - On every iteration, raise `RR.VERSION` in `js/data.js` by `0.1`. Version 4 starts with Step 4 of the pins milestone (v4.0, detected elements): from there `v4.0` → `v4.1` → …
   There is no change log file to update (it was removed in v3.141 because it grew with every small change): the git commit message ("v. 4.1: …") is the record.

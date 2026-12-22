@@ -19,6 +19,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
 - The month pill "N por aprobar" is a button: it jumps to the next waiting reel, even in another month (`RR.nextWaiting`).
 - **One status label** (v4.21, `statusBadge` in `js/screens/main.js`), for week and month on every size: "N por aprobar" · "Todo revisado" (check) · "Revisión enviada" (lock: every reel in scope is in a sent week) · "En producción" (clapperboard) · "Sin reels esta semana / este mes". Icons only, never emoji.
   Phone, Semana: the pill opens the summary whenever the week has reels (its only way to "Ya terminé, avisar al equipo"), and its accessible name says so; in Mes, and on desktop, "N por aprobar" jumps to the next reel.
+  Desktop, Semana (v4.22): with "Todo revisado" and the week not sent, the label is a button that opens the summary (otherwise, once closed, there was no way back to "Ya terminé, avisar al equipo"). "Revisión enviada", "En producción" and Mes do not change.
 - Reels in a sent (`locked`) week show **no status icon** on the week strip or the month calendar (the week pill says "Revisión enviada"); a discarded reel stays dimmed. Icons are for the week being reviewed, in production, or with no reel.
 - Desktop sidebar (v3.58): the open section shows **no** red badge (you are already on it); the other section keeps it. The tab badges inside the page still show the count.
 - Wording is always **"Por aprobar"** (not "por revisar"). "Todo revisado" is the empty state.
@@ -442,7 +443,8 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
   One meaning: struck = "the pins are not shown now". The unsent point's mark is never struck. Phone ticks (`RR.ScrubTicks`) do not change.
 - **Space and focus**: a button, link or tab last pressed with the mouse / finger (the player's buttons, a reel in the list, a navigation item) does not keep Space for itself: Space plays / pauses and lets go of the focus (no focus ring left).
   One reached with Tab keeps Space (and Enter) to press it. Form controls (checkboxes...) and text fields keep their own Space. Implemented with one module-level flag in `js/screens/main.js` (set by any `pointerdown`, cleared by Tab / Enter / arrows), not per player: a new reel mounts a new player right after the press. `:focus-visible` is not used (some browsers report true after a click).
-- **Shortcuts** (reel player on desktop only, single keys, never with Cmd / Ctrl / Alt / Shift, not while a sheet holds the player, not while typing in a text field, editable thing or open dialog / the point's box):
+- **Fullscreen** (v4.23): on desktop it is always our column with our controls (week player and month preview), never the native `<video>` fullscreen.
+- **Shortcuts** (desktop reel players: week, and since v4.23 the month preview, without P): single keys, never with Cmd / Ctrl / Alt / Shift, not while a sheet holds the player, not while typing in a text field, editable thing or open dialog / the point's box):
   Space or K play / pause, M mute, F fullscreen, P "Mostrar puntos" (only when the reel has pins). They do not collide with arrows (move the pin), Esc, or Ctrl/Cmd+Enter (send).
 - **Tooltips** (`data-tip` / `data-tip-keys` on any control, `RR.tipShow` / `RR.tipHide`, `js/ui.js`; `RR.IconButton` sets them): every icon-only button has one (name + shortcut in a `<kbd>`). Mouse hover after 400 ms (right away if one just closed),
   keyboard focus (`:focus-visible`) right away; Esc, leaving, pressing, blur and scroll close it; never on touch. Hand-built element in `<body>` (or the fullscreen element), `pointer-events: none`, `aria-hidden` (the `aria-label` is read once; `aria-keyshortcuts` announces the key).
@@ -456,6 +458,13 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
 ### Frame preview over the scrubber (v4.21, step 4d-5; Reels on desktop only)
 - Mouse over the scrubber shows that moment's frame and time (`ScrubPreview`, `js/screens/main.js`), from one grid image per reel made by `tools/miniaturas.mjs` (run it for every new video). **For the real platform: the server should generate this image when each video is uploaded.**
 - Fetched on first hover; missing = only the time. Not over the marks (their label wins), never takes the pointer, moved without React state. Its time uses the marks' count (`X(t)`), so a click lands on it.
+
+### Scenes on the scrubber (v4.22, step 4d-6; desktop only)
+- **Script** (`.txt` in `assets/guiones/`, named in the video's `guion` field of `RR.VIDEOS`; no field, no request). One block per scene, 4 lines: times (`00:03.5–00:08.5`; hyphen, en or em dash), description, voice, on-screen text. Blocks are found by the line of times, never by counting lines. Only the description is used. Reader: `js/scenes.js` (`RR.parseScenes`, `RR.fitScenes`, `RR.useScenes`).
+- **Title** (v4.23, like YouTube): the hover preview shows one line, the hovered time + the title ("0:14 Una neurona con dos caminos"), without "Escena" or a number; `aria-valuetext` reads the same. Without scenes, the time alone. The description is cut at the first `, ; : . …` or spaced dash followed by a space or the end, or at any `(`; what does not fit is truncated with "…". Internal jargon stays (fix it in the script).
+- **All or nothing**: no scene, plain bar and a `console.warn` when a line of times is missing, a scene has no description, times overlap or are out of order, there is a hole over 0.5 s (a block that was not recognised), or the script's end differs more than 1 s from the video (another cut). The last scene reaches the real end.
+- **The script rules**: limits are not moved to the picture's cuts (soft transitions may change up to ~0.3 s later).
+- **Bar**: one piece per scene with a 2.5 px gap, at the same X as the marks and the preview; a drawing under the native range (keyboard, dragging and click to the exact instant unchanged); the hovered piece is thicker; short scenes keep 3 px; `aria-valuetext` reads time + scene. The scene's name shows only in the hover preview (not next to the time). Mes preview: pieces and hover, no picture or name (it has no frame preview). Phones: unchanged.
 
 ## 9. Detected elements (labels for designs and reel frames) — v4.0 (step 4a)
 

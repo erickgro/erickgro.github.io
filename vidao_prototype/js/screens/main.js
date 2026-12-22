@@ -81,12 +81,15 @@
       dispatch({ type: 'SET_WEEK', weekIdx, day });
     };
     /* the status pill: same text and look on both layouts (statusBadge). "N por aprobar": desktop jumps to the next reel waiting (any week);
-       the phone's pill always opens the summary (its only way in, also with "Todo revisado": that is when the team is told). */
+       with "Todo revisado" (week not sent) it opens the summary.
+       The phone's pill always opens the summary (its only way in: that is when the team is told). */
     const videos = week.videos.map((n, d) => (n == null ? null : RR.getVideo(state, state.weekIdx, d))).filter(Boolean);
     const status = statusBadge(videos, { allSent: submitted, inProduction: !videos.length && !submitted, none: 'Sin reels esta semana' });
     const pillCls = 'inline-flex h-8 items-center whitespace-nowrap rounded-full bg-surface-2 px-3 text-[13px] font-medium';
     let pill;
     if (renewOpen) pill = html`<span class="rr-status-spacer"></span>`;
+    else if (desk && videos.length && !submitted && !status.count) pill = html`<button type="button" onClick=${onSummary} aria-label=${`${status.text}. Abrir resumen de la semana`}
+        class=${cx(pillCls, 'rr-side-pill rr-pill-link')}>${pillContent(status)}</button>`;
     else if (desk) pill = monthPill(status, onJump, pillCls, true);
     else if (!stats.total) pill = html`<span class=${cx(pillCls, 'rr-phone-pill is-plain')}>${pillContent(status)}</span>`;
     else pill = html`<button type="button" onClick=${onSummary} aria-label=${`${status.text}. Abrir resumen de la semana`}
@@ -627,9 +630,9 @@
     return thumbs[file];
   };
   /* Wraps the scrubber only: over a mark, the mark's own label shows instead. It is moved by writing on its elements (once per frame),
-     never with state, so the player and its pins do not re-render while the mouse moves. `caption(t)` = an optional line of text for that moment. */
+     never with state, so the player and its pins do not re-render while the mouse moves. `caption(t)` = an optional title for that moment. */
   function ScrubPreview({ file, dur, caption = null, children }) {
-    const areaRef = useRef(null), cardRef = useRef(null), imgRef = useRef(null), textRef = useRef(null), timeRef = useRef(null);
+    const areaRef = useRef(null), cardRef = useRef(null), imgRef = useRef(null), atRef = useRef(null), titleRef = useRef(null), timeRef = useRef(null);
     const live = useRef({});
     live.current.dur = dur; live.current.caption = caption; live.current.file = file;
     const api = useMemo(() => {
@@ -647,8 +650,11 @@
           const w = s.h > s.w ? 96 : 128, h = Math.round((w * s.h) / s.w), i = Math.min(s.count - 1, Math.round(t / s.interval));
           img.style.cssText = `display:block;width:${w}px;height:${h}px;background-image:url("${s.url}");background-size:${s.cols * w}px ${s.rows * h}px;background-position:${-(i % s.cols) * w}px ${-Math.floor(i / s.cols) * h}px`;
         }
-        textRef.current.textContent = (cap && cap(t)) || '';
-        timeRef.current.textContent = RR.formatTime(t);
+        // with a scene, one line "time  title" (like YouTube) takes the place of the time on its own
+        const title = (cap && cap(t)) || '';
+        titleRef.current.textContent = title;
+        atRef.current.textContent = timeRef.current.textContent = RR.formatTime(t);
+        card.classList.toggle('has-line', !!title);
         card.style.transform = `translateX(${Math.round(Math.max(0, Math.min(r.width - card.offsetWidth, x - r.left - card.offsetWidth / 2)))}px)`;
       };
       const ask = () => { if (!raf) raf = requestAnimationFrame(draw); };
@@ -680,12 +686,45 @@
     return html`<div ref=${areaRef} ...${handlers}>${children}</div>
       <div ref=${cardRef} class="rr-preview" aria-hidden="true">
         <div ref=${imgRef} class="rr-preview-img"></div>
-        <span ref=${textRef} class="rr-preview-text"></span>
+        <span class="rr-preview-text"><span ref=${atRef} class="rr-preview-at"></span><span ref=${titleRef} class="rr-preview-title"></span></span>
         <span ref=${timeRef} class="rr-preview-time"></span>
       </div>`;
   }
 
-  function PlayerControls({ preview = null, desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, onMarkTip = null, marksOff = false, pinsHidden = false, pinsOn = true, onTogglePins = null, isFs = false }) {
+  /* The scrubber split into scenes: a drawing UNDER the native range (which keeps keyboard, screen reader and dragging).
+     Gaps sit where the marks and the preview put that second (X: the thumb travels 6.5 px in from each edge). The wrapper is
+     there with or without scenes, so the range is not rebuilt when the script arrives. The scene under the mouse gets a class
+     written on the element, never state. */
+  function SceneTrack({ scenes, dur, t, children }) {
+    const areaRef = useRef(null);
+    const [w, setW] = useState(0);
+    useLayoutEffect(() => {
+      const el = areaRef.current;
+      setW(el.clientWidth);
+      const ro = new ResizeObserver(() => setW(el.clientWidth));
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, []);
+    const X = (s) => 6.5 + Math.max(0, w - 13) * Math.min(1, s / dur);
+    const light = (i) => [...areaRef.current.querySelectorAll('.rr-scene')].forEach((el, k) => el.classList.toggle('is-over', k === i));
+    const move = (e) => {
+      if (!scenes || e.pointerType !== 'mouse') return;
+      const r = areaRef.current.getBoundingClientRect();
+      const at = Math.max(0, Math.min(1, (e.clientX - r.left - 6.5) / Math.max(1, r.width - 13))) * dur;
+      light(RR.sceneAt(scenes, at).n - 1);
+    };
+    return html`<div ref=${areaRef} class="rr-scenes" onPointerMove=${move} onPointerLeave=${() => light(-1)}>
+      ${scenes && w > 0 && html`<div class="rr-scene-track" aria-hidden="true">${scenes.map((s, i) => {
+        const left = i === 0 ? 0 : X(s.start) + 1.25;
+        const width = Math.max(3, (i === scenes.length - 1 ? w : X(scenes[i + 1].start) - 1.25) - left);
+        return html`<span key=${s.n} class="rr-scene" style=${{ left: left + 'px', width: width + 'px' }}>
+          <span style=${{ width: (t > 0 ? Math.max(0, Math.min(width, X(t) - left)) : 0) + 'px' }}></span></span>`;
+      })}</div>`}
+      ${children}
+    </div>`;
+  }
+
+  function PlayerControls({ scenes = null, preview = null, desk, t, dur, pct, playing, muted, onToggle, onSeek, onMute, onFullscreen, marks = null, focusN = null, hoverN = null, onMark = null, onDeselect = null, onMarkHover = null, onMarkTip = null, marksOff = false, pinsHidden = false, pinsOn = true, onTogglePins = null, isFs = false }) {
     // desktop: square buttons of the "sm" button size (DECISIONS §5); the phone keeps the round 44px icon buttons, whose glyphs line up with the video's edges
     const btnSize = desk ? 'rr-ctrl-btn' : undefined;
     const hasMarks = !!marks;   // the strip is always there on a reel's player, so the first mark never changes the height
@@ -693,9 +732,11 @@
         <div class="relative">
           ${hasMarks && html`<${ScrubMarks} marks=${marks} dur=${dur} focusN=${focusN} hoverN=${hoverN} onMark=${onMark} onDeselect=${onDeselect} onHover=${onMarkHover} onTip=${onMarkTip} off=${marksOff} />`}
           ${(() => {
-            const range = html`<input type="range" class="scrubber" data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
-            aria-label="Posición del reel" onChange=${(e) => onSeek(parseFloat(e.target.value))} />`;
-            return preview ? html`<${ScrubPreview} key=${preview} file=${preview} dur=${dur}>${range}<//>` : range;
+            const at = scenes && RR.sceneAt(scenes, t);
+            const range = html`<${SceneTrack} scenes=${scenes} dur=${dur} t=${t}><input type="range" class=${cx('scrubber', scenes && 'has-scenes')} data-space-plays min="0" max=${dur || 0} step="0.05" value=${t} style=${{ '--pct': pct + '%' }}
+            aria-label="Posición del reel" aria-valuetext=${at ? `${RR.formatTime(t)}, ${at.title}` : null} onChange=${(e) => onSeek(parseFloat(e.target.value))} /><//>`;
+            const caption = scenes ? (s) => RR.sceneAt(scenes, s).title : null;
+            return preview ? html`<${ScrubPreview} key=${preview} file=${preview} dur=${dur} caption=${caption}>${range}<//>` : range;
           })()}
         </div>
         <div class=${cx('flex items-center justify-between', desk && 'rr-ctrl-row')}>
@@ -711,6 +752,40 @@
           </div>
         </div>
       </div>`;
+  }
+
+  /* Keyboard on the desktop reel players, week and month preview (DECISIONS §8 "Player keys"): single keys without Cmd / Ctrl / Alt, not while a sheet holds the player
+     (RR.playerHold), not while typing (text fields, editable things, an open dialog / the point's box).
+     Space and K play / pause, M mute, F fullscreen, P "Mostrar puntos". A button, link or tab (a reel in the list, the player's buttons...) that was last pressed with the mouse or a finger
+     (not reached with Tab) lets Space through: it plays (like YouTube) and lets go of the focus; one reached with Tab keeps Space (and Enter) for pressing it. */
+  function usePlayerKeys(keyApi, on) {
+    useEffect(() => {
+      if (!on) return undefined;
+      const typing = (el) => !!(el && el.closest && (el.isContentEditable || el.closest('textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"])')));
+      const PRESSABLE = 'button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]), a[href], summary, [role="tab"], [role="menuitem"], [role="option"], [role="link"], [role="button"]';
+      const mouseFocused = (el) => pointerMode && !!(el && el.closest && el.closest(PRESSABLE));
+      const h = (e) => {
+        if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || RR.playerHold) return;
+        const isSpace = e.key === ' ' || e.code === 'Space';
+        const key = isSpace ? ' ' : String(e.key || '').toLowerCase();
+        const act = { ' ': 'toggle', k: 'toggle', m: 'mute', f: 'fullscreen', p: 'pins' }[key];
+        if (!act) return;
+        const el = e.target;
+        if (typing(el)) return;
+        if (isSpace && el && el.closest && !el.closest('[data-space-plays]') && !mouseFocused(el) && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"]')) return;
+        const fn = act === 'toggle' ? keyApi.current.toggle : act === 'mute' ? keyApi.current.mute : act === 'fullscreen' ? keyApi.current.fullscreen : keyApi.current.pins;
+        if (!fn) return;
+        e.preventDefault();
+        fn();
+        // a pressed key makes the browser draw the focus ring on what was clicked (scrubber, card labels, the player's buttons): let go of the focus so it does not stay "selected"
+        if (el && el.blur && (mouseFocused(el) || (el.closest && el.closest('input.scrubber, .rr-pin-badge')))) el.blur();
+      };
+      // elements that Space plays through (marks, scrubber, card labels, mouse-focused player buttons): their keyup must not press them too
+      const up = (e) => { if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.closest && (e.target.closest('[data-space-plays]') || mouseFocused(e.target))) e.preventDefault(); };
+      window.addEventListener('keydown', h);
+      window.addEventListener('keyup', up);
+      return () => { window.removeEventListener('keydown', h); window.removeEventListener('keyup', up); };
+    }, [on]);
   }
 
   /* pinMode (desktop only, null otherwise) = pins on this reel, from RR.MainScreen:
@@ -774,49 +849,19 @@
       const v = ref.current; if (!v) return;
       const cur = document.fullscreenElement || document.webkitFullscreenElement;
       if (cur && (cur === colRef.current || cur === boxRef.current)) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
-      // on desktop the whole column goes fullscreen when the reel takes changes (click-to-comment, the point's box and our controls stay) and in
-      // canvas mode (the <video> is hidden, the canvas must go with it); a <video> in native fullscreen takes no elements of ours
+      // on desktop the whole column always goes fullscreen, also for reels that take no changes: a <video> in native fullscreen takes no elements
+      // of ours (and shows no controls at all, see RR.lockVideo). Canvas mode needs it too: the <video> is hidden and the canvas must go along
       const el = desk ? colRef.current : boxRef.current;
       const rf = el && (el.requestFullscreen || el.webkitRequestFullscreen);
-      if ((useCanvas || aims) && rf) { rf.call(el); return; }
+      if ((desk || useCanvas) && rf) { rf.call(el); return; }
       if (v.requestFullscreen) v.requestFullscreen().catch(() => {});
       else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
     };
     const pct = dur ? (t / dur) * 100 : 0;
     const desk = RR.useDesktop();
 
-    /* Keyboard on the desktop reel player (DECISIONS §8 "Player keys"): single keys without Cmd / Ctrl / Alt, not while a sheet holds the player
-       (RR.playerHold), not while typing (text fields, editable things, an open dialog / the point's box).
-       Space and K play / pause, M mute, F fullscreen, P "Mostrar puntos". A button, link or tab (a reel in the list, the player's buttons...) that was last pressed with the mouse or a finger
-       (not reached with Tab) lets Space through: it plays (like YouTube) and lets go of the focus; one reached with Tab keeps Space (and Enter) for pressing it. */
     const keyApi = useRef({});
-    useEffect(() => {
-      if (!desk) return undefined;
-      const typing = (el) => !!(el && el.closest && (el.isContentEditable || el.closest('textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"])')));
-      const PRESSABLE = 'button:not([role="checkbox"]):not([role="radio"]):not([role="switch"]), a[href], summary, [role="tab"], [role="menuitem"], [role="option"], [role="link"], [role="button"]';
-      const mouseFocused = (el) => pointerMode && !!(el && el.closest && el.closest(PRESSABLE));
-      const h = (e) => {
-        if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || RR.playerHold) return;
-        const isSpace = e.key === ' ' || e.code === 'Space';
-        const key = isSpace ? ' ' : String(e.key || '').toLowerCase();
-        const act = { ' ': 'toggle', k: 'toggle', m: 'mute', f: 'fullscreen', p: 'pins' }[key];
-        if (!act) return;
-        const el = e.target;
-        if (typing(el)) return;
-        if (isSpace && el && el.closest && !el.closest('[data-space-plays]') && !mouseFocused(el) && el.closest('input, textarea, select, button, a[href], summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="checkbox"], [role="radio"], [role="switch"], [role="tab"], [role="menuitem"], [role="option"], [role="slider"], [role="link"]')) return;
-        const fn = act === 'toggle' ? keyApi.current.toggle : act === 'mute' ? keyApi.current.mute : act === 'fullscreen' ? keyApi.current.fullscreen : keyApi.current.pins;
-        if (!fn) return;
-        e.preventDefault();
-        fn();
-        // a pressed key makes the browser draw the focus ring on what was clicked (scrubber, card labels, the player's buttons): let go of the focus so it does not stay "selected"
-        if (el && el.blur && (mouseFocused(el) || (el.closest && el.closest('input.scrubber, .rr-pin-badge')))) el.blur();
-      };
-      // elements that Space plays through (marks, scrubber, card labels, mouse-focused player buttons): their keyup must not press them too
-      const up = (e) => { if ((e.key === ' ' || e.code === 'Space') && e.target && e.target.closest && (e.target.closest('[data-space-plays]') || mouseFocused(e.target))) e.preventDefault(); };
-      window.addEventListener('keydown', h);
-      window.addEventListener('keyup', up);
-      return () => { window.removeEventListener('keydown', h); window.removeEventListener('keyup', up); };
-    }, [desk]);
+    usePlayerKeys(keyApi, desk);
 
     /* pins (desktop). The element on screen is the <video>, or in Samsung canvas mode the <canvas> copy (the <video> is
        hidden). Either way the coordinates refer to the VIDEO file, so its videoWidth / videoHeight are passed as the natural size. */
@@ -989,7 +1034,8 @@
             <${Icon} name="play" class="ml-1 text-xl" /></span>`}
         </div>`;
 
-    const controls = html`<${PlayerControls} preview=${desk ? video.media.file : null} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
+    const scenes = RR.useScenes(desk ? video.media : null, dur);
+    const controls = html`<${PlayerControls} scenes=${scenes} preview=${desk ? video.media.file : null} desk=${desk} t=${t} dur=${dur} pct=${pct} playing=${playing} muted=${muted}
       onToggle=${toggle} onSeek=${seek} onFullscreen=${fullscreen}
       marks=${desk && pinMode ? pinMode.marks : null} focusN=${pinMode ? pinMode.selN : null} hoverN=${pinMode ? pinMode.hoverN : null} onMark=${goMark}
       onDeselect=${pinMode ? pinMode.onDeselect : null} onMarkHover=${pinMode ? pinMode.setHoverN : null} onMarkTip=${desk && pinMode ? hoverMark : null} marksOff=${!showPins || playing} isFs=${isFs}
@@ -1239,6 +1285,7 @@
     const [playing, setPlaying] = useState(false);
     const [t, setT] = useState(0);
     const [dur, setDur] = useState(0);
+    const scenes = RR.useScenes(video.media, dur);
     const [muted, setMuted] = useState(RR.playerPrefs.muted);
     const setRef = (el) => { vRef.current = el; RR.lockVideo(el); if (el) el.muted = RR.playerPrefs.muted; };
     const seek = (x) => { if (vRef.current) { vRef.current.currentTime = x; setT(x); } };
@@ -1247,10 +1294,16 @@
       const v = vRef.current; if (!v) return;
       if (v.paused) { v.muted = RR.playerPrefs.muted; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); } else v.pause();
     };
+    // fullscreen takes the picture and our controls together (native <video> fullscreen would have no controls, see RR.lockVideo)
+    const colRef = useRef(null);
     const full = () => {
-      const v = vRef.current; if (!v) return;
-      if (v.requestFullscreen) v.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
+      if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+      const el = colRef.current, rf = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+      if (rf) rf.call(el);
     };
+    const keyApi = useRef({});
+    keyApi.current = { toggle, mute, fullscreen: full };
+    usePlayerKeys(keyApi, true);
     const ask = () => {
       const r = boxRef.current ? boxRef.current.getBoundingClientRect() : null;
       onAsk(r ? { left: r.left, top: r.top, width: r.width, height: r.height, poster: RR.src(video.media.poster) } : null);
@@ -1289,6 +1342,7 @@
         : html`<${RR.ReelMeta} video=${video} class="shrink-0 px-4 pb-3 pt-5" />`}
       ${/* the action buttons sit between the header and the video */''}
       <div class="shrink-0 px-4 pb-3 pt-3">${actions}</div>
+      <div ref=${colRef} class="rr-prev-col">
       <div class="rr-prev-stage">
         <div ref=${boxRef} class="rr-prev-box rr-reel-box relative overflow-hidden rounded-xl bg-surface" onClick=${toggle}>
           <video ref=${setRef} src=${RR.src(video.media.file)} poster=${RR.src(video.media.poster)} playsInline=${true} preload="metadata"
@@ -1299,8 +1353,9 @@
         </div>
       </div>
       ${/* same controls as the Semana player (scrubber, play, time, mute, expand) */''}
-      <div class="rr-prev-controls shrink-0 px-4"><${PlayerControls} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
+      <div class="rr-prev-controls shrink-0 px-4"><${PlayerControls} scenes=${scenes} desk=${true} t=${t} dur=${dur} pct=${dur ? (t / dur) * 100 : 0} playing=${playing} muted=${muted}
         onToggle=${toggle} onSeek=${seek} onMute=${mute} onFullscreen=${full} /></div>
+      </div>
     </aside>`;
   };
 

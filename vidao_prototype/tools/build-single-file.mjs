@@ -6,7 +6,7 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const media = path.resolve(process.argv[2] || path.join(root, 'assets'));
 const out = path.resolve(process.argv[3] || path.join(root, 'reels-review-single.html'));
-const mime = { mp4: 'video/mp4', mp3: 'audio/mpeg', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', json: 'application/json' };
+const mime = { mp4: 'video/mp4', mp3: 'audio/mpeg', jpg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', json: 'application/json', txt: 'text/plain;charset=utf-8' };
 const embed = {};
 const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((d) => {
   const p = path.join(dir, d.name);
