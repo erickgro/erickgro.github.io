@@ -10,6 +10,7 @@ Repite este ciclo con cada reporte:
    - Usa `git diff --stat` y una revisión dirigida del código (no del diff completo).
    - Usa el banco `drafts/pines-check.js`, ampliado por el implementador, en el navegador integrado con mi servidor (http://127.0.0.1:5500/vidao_prototype/). Muestra el panel del navegador antes de medir, guarda y restaura el localStorage con `PC.backup()` / `PC.restore()`, y toma como máximo 3–4 capturas pequeñas.
    - Cubre los casos que pide el prompt del paso y lo que el reporte marca como no comprobado.
+   - **Mis pruebas a mano ya están aprobadas** cuando abro este chat. No me preguntes por ellas ni las dejes como pendientes; si algo falló, te lo digo yo aquí.
    - Dame un veredicto corto: aprobado, o qué falta. Si algo falla, escribe un prompt de corrección para un chat nuevo en lugar de corregirlo tú.
 2. Si queda aprobado, **recuérdame hacer un commit local** antes de seguir (con el mensaje que propone el reporte).
 3. Las preguntas del reporte y las decisiones nuevas confírmalas conmigo en una sola consulta con opciones, con tu recomendación primero.

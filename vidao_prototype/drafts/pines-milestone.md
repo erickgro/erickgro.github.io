@@ -41,12 +41,12 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 3d | **Rediseño de pines en escritorio** (botón "Señalar", caja junto al pin, arrastrar, marcas en la línea de tiempo) | 3d-1 (v3.148), 3d-2 (v3.151, `52b1a70`), 3d-2b (v3.155, `f046673`), 3d-3 Diseño (v3.156, `8432752`) y 3d-4 cierre (v3.157, `db0c1b3`) **hechos y verificados**. Escritorio cerrado |
 | 3e | **Pines en el teléfono** (sin hoja inferior, por decisión del usuario): mover con el dedo y lupa, "Mostrar puntos", selección, marcas en la barra, etiqueta "Punto N · 0:04"; 3e-3 pulido (barra propia, gota invertida, franja arriba con ✕) | **Hecho y verificado**: partes 1–2 (v3.158–v3.162, `e6c436c`) y 3e-3 (v3.163–v3.164, `66866bd`). **Etapa 3 cerrada** |
 | 4 | Elementos detectados (v4). La detección automática **se descartó** (2026-12-20); queda solo un **demo de portafolio** en escritorio, oculto con una clave | 4a base (v4.1, `f18e271`) y 4b demo `#demo` aislado + copia v3 borrada (v4.2, falta commit) **hechos** |
-| 4c | **Reels en escritorio, interacción**: clic = comentar (sin modo "Señalar en el video"), pantalla completa con controles, globo nuevo sin "Eliminar", pausa al escribir, pines ocultos al reproducir y botón de ojo | **Aprobado en código** (v4.3); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c.md` y su commit |
-| 4c-2 | **Estilo y movimiento de pines** (todas las pantallas): cursor nuevo, pin inactivo/activo sin halo, mover con un clic aun con texto (animado), foco tras arrastrar, X de la caja, entrada de la caja tipo Figma | **Aprobado en código** (v4.4); faltan las marcas del usuario en `drafts/pines-pruebas-paso-4c-2.md` |
+| 4c | **Reels en escritorio, interacción**: clic = comentar (sin modo "Señalar en el video"), pantalla completa con controles, globo nuevo sin "Eliminar", pausa al escribir, pines ocultos al reproducir y botón de ojo | **Hecho y verificado** (v4.3) |
+| 4c-2 | **Estilo y movimiento de pines** (todas las pantallas): cursor nuevo, pin inactivo/activo sin halo, mover con un clic aun con texto (animado), foco tras arrastrar, X de la caja, entrada de la caja tipo Figma | **Hecho y verificado** (v4.4) |
 | 4d-1 | **Pin enviado (reels, escritorio)**: etiqueta que crece desde el pin al pasar el ratón (tipo Figma) y resalta la tarjeta, globo editar/eliminar, pulso desde la tarjeta | **Hecho** (v4.5, en `1ca4d1d`) |
 | 4d-2 | **Línea de tiempo y estado**: primer cuadro real, puntitos en fila propia (28 px) con etiquetas, tarjeta entera resaltada, "Con cambios · N", flechas en orillas, reloj, sin "Punto" | **Hecho y verificado** (v4.9, commits `1ca4d1d` v4.8 con 4.2–4.8 y `ded2efa` v4.9; ya publicados) |
 | 4d-3 | **Reproductor y teclado**: puntitos tachados al reproducir, Espacio según el foco, atajos K/M/F/P, tooltips propios (con motivo en botones apagados), pastilla Semana / Mes, transición de semanas y meses | **Hecho y verificado** (v4.13) |
-| 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Aprobado en código** (v4.20, commits `e235e86` y `73954e7`); faltan los resultados del usuario en `drafts/pines-pruebas-paso-4d-4.md` |
+| 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Hecho y verificado** (v4.20, commits `e235e86` y `73954e7`) |
 | 4d-5 | **Vista previa en la barra de tiempo** (miniatura + tiempo, tipo YouTube; reemplaza la vista previa de tarjetas, **descartada**), 2 videos nuevos solo con `#demo`, etiquetas de estado iguales, switch del teléfono, botón de puntos que pausa | **Siguiente** (v4.21): prompt en `drafts/pines-prompt-paso-4d-5.md` |
 | 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio | Pendiente (después del 4d-5; reglas abajo) |
 | 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): sin botón "Señalar", clic = comentar, etiqueta y globo del pin enviado… lista completa abajo | Pendiente (después del 4d-6) |
@@ -92,12 +92,12 @@ Observaciones:
   El material del cliente vive fuera del repo (público); revisar que nada de eso lo contenga antes de un commit.
 - La carpeta `../vidao_prototype_v3/` (30 MB, sin git) se borra en el 4b; `AGENTS.md` aún tiene su sección "Frozen copy of v3" (se quita en el 4b).
 
-## Paso 4d-4 (2026-12-21) · aprobado en código
+## Paso 4d-4 (2026-12-21) · aprobado
 - v4.20. Commits `e235e86` (v4.18) y `73954e7` (v4.20, hecho por el orquestador a pedido del usuario; sin push).
 - Revisión del orquestador (diff de v4.19–v4.20, `node --check` de todos los JS, sin navegador): `.is-noturn` se quita tras leer el estilo; la separación de la caja se reinicia si el pin estaba oculto; la lupa usa `visualViewport.offsetTop`;
   al reproducir se suelta la selección en escritorio y teléfono; el teléfono recupera sus controles (sin `rr-ctrl-btn`, `-ml-3` / `-mr-3`).
-- No comprobado: resultados del usuario en las 27 pruebas (la 24, lupa con teclado de iPhone, es Vital), táctil 44 px, iPad y giro, `#demo`, `#canvas`, pantalla completa, Safari/Firefox.
-- También siguen sin marcas del usuario las pruebas del 4b (vitales 1–4), 4c y 4c-2; el 4d-5 vuelve a pasar por casi todo eso.
+- El usuario hizo las 27 pruebas: todas bien. Fuera de esa lista, sin comprobar: táctil 44 px, iPad y giro, `#demo`, `#canvas`, pantalla completa, Safari/Firefox.
+- Las pruebas del 4b, 4c y 4c-2 también se dan por buenas (regla de abajo, "Pruebas del usuario").
 
 ## Decisiones tras el Paso 4d-4 (usuario, 2026-12-21)
 - **Se descarta** la vista previa sobre la etiqueta de una tarjeta. En su lugar, vista previa en la barra de tiempo (4d-5).
@@ -167,7 +167,7 @@ Viable y automático. Medido por el orquestador (ffmpeg y lectura de cuadros) co
 - "Cambios solicitados · N" es **solo informativo** (sin menú ni botón).
 - Error reportado: al llegar a un reel en pausa sin reproducir, lo que se ve no es su primer cuadro (probable `poster`); al hacer clic para el pin, salta a otro cuadro. Se corrige en el 4d-2 (cambio 1).
 
-## Paso 4c-2 (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+## Paso 4c-2 (2026-12-20) · aprobado
 - v4.4. Revisión del orquestador (diff + lectura dirigida): `boxBusy` / flash quitados del todo; `RR.glide` (pins.js) marca un movimiento por clic y `RR.glideNow` lo aplica una vez a pin y caja (solo ≥ 900 px; el arrastre no lo llama);
   cursor con línea 1x de respaldo y luego `-webkit-image-set` / `image-set`, punto activo (12, 21), también en Diseño (`.rr-dstage img.is-aiming`); `--arrow-x` registrado con `@property` para que la flecha se deslice;
   entrada `.rr-ctx` 160 ms y deslizamiento con `prefers-reduced-motion` desactivados; foco tras arrastrar en `pointerup` con `RR.primeKeyboard`. Contraste del número: 7,36:1.
@@ -181,7 +181,7 @@ Viable y automático. Medido por el orquestador (ffmpeg y lectura de cuadros) co
 - El 4d se parte: **4d-1** (pin enviado: etiqueta, globo editar/eliminar, pulso) y **4d-2** (puntitos con etiquetas y separados de la barra, "Cambios solicitados · N").
 - La etiqueta al pasar el ratón **crece desde el pin** como Figma (~90 ms) y se encoge al salir.
 
-## Paso 4c (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+## Paso 4c (2026-12-20) · aprobado
 - v4.3. Revisión del orquestador (diff + lectura dirigida, sin navegador): `pick` solo actúa si el `pointerdown` empezó sobre la imagen (un arrastre desde la barra no crea pin), llama a `RR.primeKeyboard` dentro del gesto, pausa y llama a `onPlace` con `element` del demo (inerte sin `#demo`).
   Sin restos del modo (`aiming`, `startAim`, `rr-fs-aim`); `.rr-aim-banner` queda solo para Diseño. Pantalla completa = `.rr-reel-col` (`colRef`), con su CSS `:fullscreen` / `:-webkit-full-screen`. `layerPins` oculta los enviados al reproducir.
 - No comprobado por nadie: pantalla completa real (pruebas 11–13), iPad real, Samsung, `#demo` visual. El usuario aún no marcó `drafts/pines-pruebas-paso-4c.md` (ni las vitales del 4b).
@@ -195,7 +195,7 @@ Viable y automático. Medido por el orquestador (ffmpeg y lectura de cuadros) co
 - Videos de Figma medidos cuadro a cuadro: al crear, el pin aparece de golpe y la caja entra en ~160 ms (escala ~0.4 → 1 con opacidad, ease-out, desde el lado del pin).
   Al pasar el ratón sobre un comentario, el pin **crece hasta convertirse en la tarjeta** (~80–100 ms) y se encoge al salir: **referencia para la etiqueta del 4d** (cambio 5).
 
-## Paso 4b (2026-12-20) · aprobado en código; faltan las pruebas a mano del usuario
+## Paso 4b (2026-12-20) · aprobado
 - v4.2. Revisión del orquestador: 6 enganches `PORTFOLIO-DEMO`, todos inertes sin la clave (`RR.demo` indefinido); `placeDesignDraft` / `placeReelDraft` pasan `element` (sin demo, `undefined`).
   Navegador: sin `#demo`, 0 peticiones a `demo-detections.js` ni a `assets/detections/`, sin `RR.DemoLayer`; con `#demo`, se carga el archivo y no hay errores. Copia `../vidao_prototype_v3/` ya no existe.
 - `drafts/pines-pruebas-paso-4b.md` sin marcas ✅/❌ todavía: el usuario debe hacer al menos las vitales (1–4) antes o junto con el 4c.
@@ -444,10 +444,12 @@ Reparto: 3a (Diseño) usa 1, 2, 6, 8 y las dos decisiones añadidas. 3b (Reels) 
 - Reportes de ≤ 60 líneas con secciones fijas: Qué se hizo · Archivos · Decisiones/desviaciones · Verificación · No comprobado · Preguntas.
 - **Pruebas manuales (desde el paso 3c)**: para gastar menos, el implementador hace solo una comprobación automática mínima
   (lo que el usuario no puede hacer a mano: medidas, teclado simulado, `PC.check()`, consola) y deja una lista de pruebas en
-  lenguaje sencillo en `drafts/pines-pruebas-paso-N.md`, **en tabla** numerada (#, Prioridad, Qué hacer, Qué debe pasar; sin columna ✅/❌). El usuario las hace y
-  anota ✅ / ❌ en ese archivo; el orquestador lee esas marcas al verificar y solo repite en el navegador lo marcado ❌ o dudoso.
+  lenguaje sencillo en `drafts/pines-pruebas-paso-N.md`, **en tabla** numerada (#, Prioridad, Qué hacer, Qué debe pasar; sin columna ✅/❌). El usuario las hace
+  antes de volver con el orquestador, que solo repite en el navegador lo que el usuario diga que falló.
+- **Pruebas del usuario (regla suya, 2026-12-21)**: el usuario no abre un chat de orquestador hasta haber aprobado todas las pruebas del paso. **Da por hecho que salieron bien** y no preguntes por ellas ni las pongas como pendientes;
+  si algo falló, lo dice al abrir el chat. No esperes marcas en los archivos de pruebas.
 - **Entrega de archivos al usuario**: cuando el usuario tenga que abrir un archivo (pruebas, reportes), se le da siempre como **enlace clicable** en markdown (ruta relativa, p. ej. `[pruebas](drafts/pines-pruebas-paso-4c.md)`), nunca solo el nombre o la ruta en texto.
 - **El orquestador tampoco prueba en el navegador** (regla del usuario, 2026-12-18): verifica con `git diff --stat`, lectura
-  dirigida de los cambios clave y las marcas del usuario. Solo usa el navegador si algo es crítico y el usuario no puede
+  dirigida de los cambios clave y lo que el usuario diga que falló. Solo usa el navegador si algo es crítico y el usuario no puede
   comprobarlo a mano; si puede, se lo deja en la lista. Los planes se explican en lenguaje sencillo (qué se agrega, qué cambia,
   qué se queda igual) y se espera su aprobación antes de programar.
