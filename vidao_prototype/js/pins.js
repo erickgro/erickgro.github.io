@@ -20,7 +20,7 @@
    - RR.usePinFocus()       which pin is highlighted (hover / click on a card or a pin)
    - RR.reelPinDrafts …     the reel point not sent yet, shared by the desktop player and the phone "Pedir cambios"
    - RR.designPinDrafts …   the same for a design (desktop box next to the point + phone chip)
-   - RR.PointBox / RR.AimButton   the box next to a point and the "Señalar en…" button (desktop, reels and designs)
+   - RR.PointBox   the box next to a point (desktop, reels and designs); RR.usePinTip / RR.usePinPulse: hover label and pulse of a sent pin
    - RR.exportPins()        console helper: the JSON the admin app would receive
    The pin number rule (stable, never reused) lives in js/store.js (RR.nextPinN), next to the reducer that applies it.
    ===================================================================== */
@@ -259,6 +259,45 @@
       jumpTo: (n, pulse = false) => { setSelN(n); setJump({ n, t: Date.now(), pulse }); },   // pulse: the pin makes a wave (a click on its card)
       clear: () => { setSelN(null); setHoverN(null); setHoverKeys(null); },
     };
+  };
+
+  /* ---------- A sent pin on the desktop layout (reels and designs, DECISIONS §8 "A sent pin") ---------- */
+  /* The label over the hovered sent pin (mouse only): { n, out }; `out` plays the shrinking before it goes. It stays while that pin is pressed and dragged
+     (the label follows it) and until the mouse leaves. onPress: a press on any pin (it closes an open globe). Returns [tip, hover(n | null), clear]. */
+  RR.usePinTip = (onPress) => {
+    const [tip, setTip] = useState(null);
+    const press = useRef(onPress);
+    press.current = onPress;
+    useEffect(() => { if (!tip || !tip.out) return undefined; const id = setTimeout(() => setTip(null), 110); return () => clearTimeout(id); }, [tip]);
+    useEffect(() => {
+      const h = (e) => { if (press.current && e.target && e.target.closest && e.target.closest('.rr-pin-drop')) press.current(); };
+      document.addEventListener('pointerdown', h, true);
+      return () => document.removeEventListener('pointerdown', h, true);
+    }, []);
+    return [tip, (n) => setTip((o) => (n != null ? { n, out: false } : o && { ...o, out: true })), () => setTip(null)];
+  };
+  // the label's anchor: the pin's own element (while it is dragged it is drawn from a local copy, not from the saved point), or null while it is not drawn
+  RR.pinTipPoint = (wrap, n) => {
+    const pe = wrap && wrap.querySelector(`.rr-pin[data-pin-state="sent"][data-pin-n="${n}"]`);
+    if (!pe || pe.style.visibility === 'hidden') return null;
+    const r = pe.getBoundingClientRect();
+    return { x: r.left, y: r.top };
+  };
+  // a click on a card (jump.pulse): once the pin is drawn it makes one wave (.is-pulse in css/theme.css; a class on the existing element, no remount)
+  RR.usePinPulse = (wrapRef, jump) => {
+    useEffect(() => {
+      if (!jump || !jump.pulse || typeof jump.n !== 'number') return undefined;
+      let tries = 12, tm = 0, off = 0;
+      const go = () => {
+        const pe = wrapRef.current && wrapRef.current.querySelector(`.rr-pin[data-pin-n="${jump.n}"][data-pin-state="sent"]`);
+        if (pe && pe.style.visibility !== 'hidden') {
+          pe.classList.remove('is-pulse'); void pe.offsetWidth; pe.classList.add('is-pulse');
+          off = setTimeout(() => pe.classList.remove('is-pulse'), 700);
+        } else if (tries-- > 0) tm = setTimeout(go, 60);
+      };
+      tm = setTimeout(go, 80);
+      return () => { clearTimeout(tm); clearTimeout(off); };
+    }, [jump]);
   };
 
   /* ---------- Visuals ---------- */
@@ -677,15 +716,6 @@
      RR.pendingDraft (Reels: js/screens/changes.js, Diseño: RR.DesignReview) and this asks first. True = the question was shown, `proceed` runs later. */
   RR.askLeave = (proceed) => { const g = RR.pendingDraft; return !!(g && g.active && g.askLeave && g.askLeave(proceed)); };
 
-  /* "Señalar en el diseño" button under the general box (desktop, designs only: on a reel a click on the video always marks a point).
-     words = { aimButton, aimIcon, aimExit }. */
-  RR.AimButton = function AimButton({ aim, words }) {
-    return html`<button type="button" ref=${aim.btnRef} data-space-plays aria-pressed=${aim.on} aria-label=${aim.on ? words.aimExit : null}
-      onClick=${aim.on ? aim.stop : aim.start} class=${cx('rr-aim-btn mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-border text-[14px] font-medium', aim.on && 'is-on')}>
-      <${Icon} name=${words.aimIcon} class="text-[13px]" />${words.aimButton}${aim.on && html`<${Icon} name="xmark" class="ml-auto text-[13px]" />`}
-    </button>`;
-  };
-
   /* The box next to a point (desktop; reels and designs): number N (+ " · 0:04" on a reel) + ✕ (discards the point), optional library tags, a text box (the cursor goes
      there by itself) and "Enviar cambio". Text and tags live in the draft (RR.reelPinDrafts / RR.designPinDrafts), the sending rules
      with whoever owns the box. It opens below the point when the point is in the top half of the picture and above it otherwise, with an arrow to
@@ -763,6 +793,27 @@
         if (Math.abs(ex) >= Math.abs(ey)) { left = ex < 0 ? 8 : Math.max(8, W - bw - 8); top = clamp(py - bh / 2, ex < 0 ? 8 : 60, Math.max(8, H - bh - 8)); }
         else { top = ey < 0 ? 60 : Math.max(8, H - bh - 8); left = clamp(px - bw / 2, 8, Math.max(8, W - bw - 8)); }
       }
+      /* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md). A point tied to an element: the box of a point being added or of a selected pin goes above
+         or below the whole element (the roomier side, kept while it fits); with no room on either, over it, along its top or bottom edge, away from the pin. */
+      const ar = RR.demo && !pt.out && mode !== 'tip' ? RR.demo.around(wrap, pin) : null;
+      if (ar) {
+        const pinTop = py - (inverted ? 0 : 34), pinBottom = py + (inverted ? DROP_H : 0);
+        const elTop = ar.t - wr.top, elBottom = ar.b - wr.top;
+        const above = Math.min(elTop, pinTop), under = Math.max(elBottom, pinBottom);
+        const upOk = above - 10 - bh >= 8, downOk = under + 10 + bh <= H - 8;
+        if (upOk || downOk) {
+          down = upOk && downOk ? (el.dataset.around ? el.dataset.around === 'down' : H - under >= above) : downOk;
+          el.dataset.around = down ? 'down' : 'up';
+          top = down ? under + 10 : above - 10 - bh;
+        } else {
+          delete el.dataset.around;
+          const fit = (v) => clamp(v, 8, Math.max(8, H - bh - 8));
+          const edges = [fit(elTop + 8), fit(elBottom - 8 - bh)];
+          const free = edges.filter((v) => v > pinBottom || v + bh < pinTop);
+          const far = (v) => Math.abs(v + bh / 2 - (pinTop + pinBottom) / 2);
+          top = (free.length ? free : edges).sort((a, b) => far(b) - far(a))[0];
+        }
+      }
       let top2 = top;
       // iPad keyboard: the layout does not shrink on this width, only the visual viewport does; lift the box so it stays above the keys
       const vv = window.visualViewport;
@@ -775,7 +826,8 @@
       const ax = clamp(px - left, 14, bw - 14);
       el.style.setProperty('--arrow-x', ax + 'px');
       el.style.transformOrigin = ax + 'px ' + (down ? '0' : '100%');   // the opening animation grows from the arrow
-      el.dataset.side = pt.out || top2 !== top ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard: no arrow
+      const apart = ar && Math.abs(down ? top2 - py - below : py - 34 - 12 - top2 - bh) > 6;
+      el.dataset.side = pt.out || top2 !== top || apart ? 'none' : down ? 'down' : 'up';   // lifted above the keyboard, or away from the point: no arrow
       el.style.visibility = '';
     };
     liveRef.current = place;
@@ -804,7 +856,7 @@
         clearTimeout(tail); tail = setTimeout(now, until - performance.now() + 20);
       };
       const mo = new MutationObserver((records) => {
-        const own = (n) => n.closest && n.closest('.rr-ctx, .rr-pin-layer');   // any box (this one, the tip, the sent pin's) and the pins
+        const own = (n) => n.closest && n.closest('.rr-ctx, .rr-pin-layer, .rr-demo-layer, .rr-demo-tip');   // any box (this one, the tip, the sent pin's), the pins and the #demo marks
         if (records.some((r) => !own(r.target))) burst(260);
       });
       mo.observe(wrap, { subtree: true, attributes: true, attributeFilter: ['style', 'class', 'src'] });
@@ -818,7 +870,7 @@
       };
     }, []);
     RR.useAutosize(taRef, text, 96);
-    // a point was just placed (or "Señalar" was pressed with this box open): the cursor goes to the text box
+    // a point was just placed or moved: the cursor goes to the text box
     useEffect(() => { if (box.focusTick) RR.takeKeyboard(taRef.current); }, [box.focusTick]);
     useEffect(() => { if (edit != null && taRef.current && document.activeElement !== taRef.current) RR.takeKeyboard(taRef.current); }, [edit == null]);
     if (mode === 'tip') {

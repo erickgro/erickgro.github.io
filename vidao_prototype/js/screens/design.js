@@ -37,13 +37,14 @@
   const Z_TAP = 2.5, Z_MAX = 4;
   const NO_ZOOM = { s: 1, x: 0, y: 0 };
   /* Desktop "Por aprobar" while the panel accepts changes (onPick / onBlank set; zoom stays on the +/− button, zoomed in a drag still moves the image):
-     a click without dragging calls onPick(clientX, clientY) while `aiming` ("Señalar en el diseño": a white frame and a crosshair), and otherwise
-     onBlank() (it only lets go of the selection). Without them a click zooms, as on the phone. The <img> carries data-rr-media so the pin layer
-     (js/pins.js) can find it; --zs lets the aiming frame keep its width at any zoom. */
-  function SwipeImage({ src, alt, onPrev, onNext, zoomed, setZoomed, onPick = null, onBlank = null, aiming = false }) {
+     with onPick, a click without dragging (any length) calls onPick(clientX, clientY) and the picture wears the pin cursor (.is-pinning); with only
+     onBlank() it lets go of the selection; with neither it zooms, as on the phone. The <img> carries data-rr-media so the pin layer (js/pins.js)
+     can find it. */
+  function SwipeImage({ src, alt, onPrev, onNext, zoomed, setZoomed, onPick = null, onBlank = null }) {
     const [view, setViewRaw] = useState(NO_ZOOM);   // scale + offset from the centre, in px
     const [drag, setDrag] = useState(null);         // swipe to the next design: { dx }
     const [live, setLive] = useState(false);        // a finger is moving the image: no easing
+    const [grabbing, setGrabbing] = useState(false);   // past the drag threshold: the closed-hand cursor
     const boxRef = useRef(null);
     const g = useRef({ pts: new Map(), start: null });   // gesture bookkeeping (not drawn)
 
@@ -91,7 +92,7 @@
       }
       if (st.pinch) return;
       const dx = e.clientX - st.x, dy = e.clientY - st.y;
-      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) st.moved = true;
+      if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { st.moved = true; setGrabbing(true); }
       if (st.view.s > 1) { setView({ ...st.view, x: st.view.x + dx, y: st.view.y + dy }); return; }   // pan
       if (!st.axis && st.moved) st.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
       // No design on that side: the image only moves a little (rubber band)
@@ -101,6 +102,7 @@
     const onUp = (e) => {
       const pts = g.current.pts, st = g.current.start;
       pts.delete(e.pointerId);
+      setGrabbing(false);
       if (!st) return;
       if (st.pinch) {
         // One finger left after a pinch: wait for it to lift; then snap back if it ended close to 1×
@@ -110,14 +112,14 @@
       g.current.start = null; setLive(false);
       if (drag && drag.dx < -60 && onNext) onNext();
       else if (drag && drag.dx > 60 && onPrev) onPrev();
-      else if (!st.moved && aiming && onPick) onPick(e.clientX, e.clientY);   // any click length (a mouse click can be slow)
+      else if (!st.moved && onPick) onPick(e.clientX, e.clientY);   // any click length (a mouse click can be slow)
       else if (!st.moved && onBlank) onBlank();
       else if (!st.moved && Date.now() - st.t < 400) {
         if (view.s > 1) setView(NO_ZOOM); else zoomAt({ x: e.clientX, y: e.clientY }, Z_TAP);
       }
       setDrag(null);
     };
-    const onCancel = () => { g.current.pts.clear(); g.current.start = null; setLive(false); setDrag(null); };
+    const onCancel = () => { g.current.pts.clear(); g.current.start = null; setLive(false); setDrag(null); setGrabbing(false); };
     const onButton = () => {
       if (view.s > 1) { setView(NO_ZOOM); return; }
       const r = boxRef.current.getBoundingClientRect();
@@ -126,12 +128,12 @@
 
     const tx = view.x + (drag ? drag.dx : 0);
     return html`<div class="absolute inset-0 overflow-hidden">
-      ${/* aiming: crosshair and a white frame on the design itself, plain arrow on the empty bands (a click there does nothing) */''}
-      <div ref=${boxRef} class="absolute inset-0 flex items-center justify-center p-4" style=${{ touchAction: 'none', cursor: view.s > 1 ? 'grab' : onBlank ? 'default' : 'zoom-in' }}
+      ${/* onPick: the pin cursor on the design itself, plain arrow on the empty bands (a click there only lets go) */''}
+      <div ref=${boxRef} class=${cx('absolute inset-0 flex items-center justify-center p-4', grabbing && 'rr-grabbing')} style=${{ touchAction: 'none', cursor: view.s > 1 ? 'grab' : onPick || onBlank ? 'default' : 'zoom-in' }}
         onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${onCancel}>
         <img src=${RR.src(src)} alt=${alt} draggable="false" data-rr-media=""
-          style=${{ transform: `translate(${tx}px, ${view.y}px) scale(${view.s})`, transition: live ? 'none' : 'transform 220ms ease-out', '--zs': view.s }}
-          class=${cx('max-h-full max-w-full select-none rounded-lg object-contain', aiming && 'is-aiming')} />
+          style=${{ transform: `translate(${tx}px, ${view.y}px) scale(${view.s})`, transition: live ? 'none' : 'transform 220ms ease-out' }}
+          class=${cx('max-h-full max-w-full select-none rounded-lg object-contain', onPick && 'is-pinning')} />
       </div>
       ${/* A real button, "+" to zoom in and "−" to zoom out. Dark fill with a
            thin light outline and a shadow, so it stays visible over white and black designs alike. */''}
@@ -233,10 +235,11 @@
   function ReviewBar({ d, approving, onApprove, onUndoApprove, onDiscard, onRestore, onOpenChanges, onNext, onOpenReason, onDownload, desk = false }) {
     const n = d.comments.length;
     const wrap = (children) => html`<div class=${desk ? 'rr-dreview-actions' : 'rr-bottom-bar flex shrink-0 items-center gap-2 border-t border-border bg-background px-4 py-3'}>${children}</div>`;
-    // desktop: only "Aprobar diseño" + trash sit under the picture; the other states are shown in the side panel (see DesignReview)
+    // desktop (the header): "Aprobar diseño" + trash, or "Con cambios · N" (information only); the other states are shown in the side panel (see DesignReview)
     if (desk) {
       // The download button sits in the stage's top-right corner (see DesignReview). No "regular" download icon exists in the free Font Awesome (it showed an exclamation mark): use the solid one.
-      if (d.status === 'discarded' || d.status === 'approved' || n > 0) return null;
+      if (d.status === 'discarded' || d.status === 'approved') return null;
+      if (n > 0) return wrap(html`<p class="rr-desk-requested">${RR.REEL_PIN_WORDS.changesRequested(n)}</p>`);
       return wrap(html`
         <${Button} variant=${approving ? 'success' : 'primary'} onClick=${approving ? undefined : onApprove} class="rr-approve-desk">
           <${Icon} name="check" />${approving ? 'Aprobado' : 'Aprobar diseño'}
@@ -297,7 +300,7 @@
     const slide = useSlide(index);
     const d = RR.getDesign(state, list[index].id);
     /* Pins (desktop). The point not sent yet is the open box next to it: one per design in RR.designPinDrafts (js/pins.js, shared with the phone's
-       "Pedir cambios", so turning an iPad keeps it), { pin, text }. It is placed here (stage) after "Señalar en el diseño" and sent from here.
+       "Pedir cambios", so turning an iPad keeps it), { pin, text }. A click on the design places it, here on the stage, and it is sent from here.
        Placing it is NOT a decision: nothing in the store changes, so no dot or count can move (DECISIONS.md §1, §8). */
     const drafts = RR.useDesignPinDrafts();
     const general = RR.useDesignGeneral()[d.id] || '';   // the general box's text (it lives in RR.designDrafts, js/pins.js)
@@ -308,10 +311,12 @@
     const newPin = boxDraft ? boxDraft.pin : null;
     // + the numbers that exist, so deleting the highlighted change lets go of the highlight
     const pinFocus = RR.usePinFocus(d.comments.filter((c) => c.pin).map((c) => c.pin.n));
-    const [aiming, setAiming] = useState(false);   // the "Señalar en el diseño" mode
+    /* the sent pin whose globe (text, Editar / Eliminar) was opened by a click on it; only while it stays the selected one and no point box is open */
+    const [globeN, setGlobeN] = useState(null);
+    const globeOpen = globeN != null && pinFocus.selN === globeN && !boxDraft;
+    useEffect(() => { if (globeN != null && pinFocus.selN !== globeN) setGlobeN(null); }, [pinFocus.selN, globeN]);
     const [boxTick, setBoxTick] = useState(0);     // +1 = the cursor goes into the box (a point was just placed)
     const [leave, setLeave] = useState(null);      // the "¿Salir sin enviar tu cambio?" sheet: { mode: 'leave' | 'approve', proceed }
-    const aimBtnRef = useRef(null);                // the panel's button: the focus goes back to it when a box closes
     const stageRef = useRef(null);
     const clipRef = useRef(null);
     const stageMedia = () => (stageRef.current ? stageRef.current.querySelector('img[data-rr-media]') : null);
@@ -319,52 +324,37 @@
     const hasBoxContent = RR.reelDraftHasContent(boxDraft);
     const hasGeneral = general.trim().length > 0;
     const hasUnsent = takes && (hasBoxContent || hasGeneral);   // something typed in either box: leaving or approving asks first
-    // "Mostrar puntos": the sent pins on the picture (the point not sent yet always shows; so do the sent ones while aiming)
+    // "Mostrar puntos": the sent pins on the picture (the point not sent yet always shows)
     const [showPins, setShowPinsRaw] = useState(RR.designPrefs.showPins !== false);
     const setShowPins = (v) => { RR.designPrefs.showPins = v; setShowPinsRaw(v); };
-    useEffect(() => { pinFocus.clear(); setAiming(false); }, [d.id]);
-    useEffect(() => { if (!takes) setAiming(false); }, [takes]);
+    useEffect(() => { pinFocus.clear(); setGlobeN(null); }, [d.id]);
     /* no box survives leaving the design or the screen on a desktop layout (a box with something in it asked first, see askLeave). Turning an
        iPad to portrait also unmounts this: the point is kept then (the cleanup reads the width itself, because the render-time layout is the old one). */
     useEffect(() => () => {
       if (inline && RR.designPinDrafts[d.id] && window.matchMedia('(min-width: 900px)').matches) RR.setDesignPinDraft(d.id, null);
     }, [d.id]);
-    const closeBox = (refocus) => {
-      RR.setDesignPinDraft(d.id, null);
-      if (refocus && aimBtnRef.current) aimBtnRef.current.focus({ preventScroll: true });
-    };
-    const startAim = () => {
-      if (!takes) return;
-      const dr = RR.designPinDrafts[d.id];
-      if (dr && RR.reelDraftHasContent(dr)) { setAiming(true); return; }   // a box with text stays: the next click moves it with its text
-      if (dr) RR.setDesignPinDraft(d.id, null);   // an empty box closes (and its point goes)
-      setAiming(true);
-    };
-    const stopAim = (refocus) => {
-      setAiming(false);
-      if (refocus && aimBtnRef.current) aimBtnRef.current.focus({ preventScroll: true });
-    };
-    /* While aiming, a click (or tap) on the design: mark the point there (the empty bands do nothing: the mode stays on) and end the mode.
+    const closeBox = () => RR.setDesignPinDraft(d.id, null);
+    /* A click (or tap) on the design marks the point there, or moves the open one with its text. On the empty bands it only lets go of the selection.
        In step 4 ("Seleccionar elemento") this is where the click picks the element under the cursor instead. */
     const pick = (clientX, clientY) => {
       const img = stageMedia();
       const map = img && RR.mediaMap(img);
       const at = map && map.toMedia(clientX, clientY);
-      if (!at) return;
+      if (!at) { pinFocus.deselect(); return; }
       RR.primeKeyboard();   // iPad: still inside the tap (SwipeImage calls pick from pointerup), see js/ui.js
       const element = RR.demo ? RR.demo.pick(d.img, 0, at) : null;   // PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md)
       RR.placeDesignDraft(d, { x: at.x, y: at.y, w: map.natural.w, h: map.natural.h, element });
       pinFocus.clear();
-      setAiming(false);   // the cursor goes to the point's box, not back to the button
       setBoxTick((k) => k + 1);
     };
-    // Esc: leaves the mode, or closes the box (discarding its point); with neither, lets go of the selection (so with a box open it takes two).
+    // Esc: closes the box (discarding its point); with none open, the globe and then the selection, one step each (the globe's own edit takes the Esc first).
     // A dialog / menu / sheet open on top handles Esc first (RR.backStack marks it handled).
     useEffect(() => {
-      if (!aiming && !boxDraft && pinFocus.selN == null) return undefined;
+      if (!boxDraft && pinFocus.selN == null) return undefined;
       const h = (e) => {
         if (e.key !== 'Escape' || e.defaultPrevented) return;
-        if (aiming) stopAim(true); else if (boxDraft) closeBox(true);
+        if (boxDraft) closeBox();
+        else if (globeOpen) setGlobeN(null);
         else {
           pinFocus.deselect();
           // the pin / label that was clicked keeps the focus, and after a key press the browser draws its focus ring: it would look still selected
@@ -374,12 +364,12 @@
       };
       window.addEventListener('keydown', h);
       return () => window.removeEventListener('keydown', h);
-    }, [aiming, !!boxDraft, d.id, pinFocus.selN != null]);
-    // an empty box closes with any click outside it (also the zoom button); one with content never closes by itself
+    }, [!!boxDraft, d.id, pinFocus.selN != null, globeOpen]);
+    // an empty box closes with any click outside it (also the zoom button; not the design, where a click moves it); one with content never closes by itself
     useEffect(() => {
       if (!boxDraft) return undefined;
       const h = (e) => {
-        if (e.target && e.target.closest && e.target.closest('.rr-ctx, [data-keep-ctx], [data-pin-state="new"]')) return;
+        if (e.target && e.target.closest && e.target.closest('.rr-ctx, [data-keep-ctx], [data-pin-state="new"], .rr-dstage img.is-pinning')) return;
         const dr = RR.designPinDrafts[d.id];
         if (dr && !RR.reelDraftHasContent(dr)) RR.setDesignPinDraft(d.id, null);
       };
@@ -392,7 +382,6 @@
       if (!RR.reelDraftCanSend(dr)) return;
       dispatch({ type: 'D_ADD_COMMENT', id: d.id, text: dr.text.trim(), pin: dr.pin });
       RR.setDesignPinDraft(d.id, null);
-      if (aimBtnRef.current) aimBtnRef.current.focus({ preventScroll: true });
     };
     // leaving (another design, tab or section) with something typed in the box: asks first (RR.pendingDraft, RR.askLeave); approving does too
     const sendBoxRef = useRef(null);
@@ -405,42 +394,90 @@
       return () => { if (RR.pendingDraft === mine) { RR.pendingDraft = null; window.dispatchEvent(new Event('rr-pending')); } };
     }, [hasUnsent, d.id, inline]);
     const sentPins = d.comments.filter((c) => c.pin).map((c) => ({ key: c.id, n: c.pin.n, x: c.pin.x, y: c.pin.y, state: 'sent' }));
-    const shownSent = showPins || aiming ? sentPins : [];
+    const shownSent = showPins ? sentPins : [];
     const layerPins = !inline || !editable ? [] : newPin ? [...shownSent, { key: 'new', n: newPin.n, x: newPin.x, y: newPin.y, state: 'new' }] : shownSent;
     // a change just sent, or a card's pin label picked, turns the switch back on (a pin must never vanish the moment it is added or asked for)
     const prevSent = useRef(sentPins.length);
     useEffect(() => { if (sentPins.length > prevSent.current && !showPins) setShowPins(true); prevSent.current = sentPins.length; }, [sentPins.length]);
     useEffect(() => { if (pinFocus.jump && !showPins) setShowPins(true); }, [pinFocus.jump]);
+    /* Over a sent pin, as on the reels (DECISIONS §8 "A sent pin"): the hover label and the globe are RR.PointBox 'tip' / 'sent'. Deleting goes through
+       the panel's own dialog (RR.panelApi, registered by DesignChanges); editing saves like the panel's "Editar". */
+    const [tip, hoverTip, clearTip] = RR.usePinTip(() => setGlobeN(null));
+    const hoverPin = (n) => { pinFocus.setHoverN(n); hoverTip(n); };
+    RR.usePinPulse(stageRef, pinFocus.jump);
+    const sentBoxFor = (n, mode) => {
+      const c = d.comments.find((x) => x.pin && x.pin.n === n);
+      if (!c) return null;
+      return {
+        mode, pin: c.pin, badge: { n }, body: c.text || '', tags: [],
+        ariaLabel: RR.DESIGN_WORDS.pinLabel(n), width: mode === 'tip' ? 248 : 296, editable,
+        onSave: (v) => dispatch({ type: 'D_UPDATE_COMMENT', id: d.id, commentId: c.id, text: v }),
+        onDelete: () => { const api = RR.panelApi['design:' + d.id]; if (api) api.remove(c.id); },
+        onClose: () => setGlobeN(null),
+      };
+    };
+    const clickPin = (n) => {
+      if (pinFocus.selN === n) { pinFocus.deselect(); return; }
+      pinFocus.jumpTo(n);
+      const dr = RR.designPinDrafts[d.id];
+      if (!(dr && RR.reelDraftHasContent(dr))) setGlobeN(n);   // a point with text keeps its box: the globe does not open over it
+    };
+    // the eye button and P: hiding also closes the label and the globe
+    const canTogglePins = inline && editable && (sentPins.length > 0 || !!newPin);
+    const togglePins = () => { if (showPins) { setGlobeN(null); clearTip(); } setShowPins(!showPins); };
+    /* P = the eye button. Its own listener, not the player's: Diseño has nothing to play, so Space, K, M and F stay as they are. */
+    const toggleRef = useRef(null);
+    toggleRef.current = canTogglePins ? togglePins : null;
+    useEffect(() => {
+      if (!inline) return undefined;
+      const h = (e) => {
+        if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || String(e.key).toLowerCase() !== 'p' || !toggleRef.current) return;
+        const el = e.target;
+        if (el && el.closest && (el.isContentEditable || el.closest('textarea, select, input, [contenteditable]:not([contenteditable="false"]), [role="dialog"]'))) return;
+        if (document.querySelector('[aria-modal="true"]')) return;
+        e.preventDefault();
+        toggleRef.current();
+        // a pressed key makes the browser draw the focus ring on the clicked pin / label: it would look still selected
+        if (el && el.blur && el.closest && el.closest('.rr-pin-layer, .rr-pin-badge')) el.blur();
+      };
+      window.addEventListener('keydown', h);
+      return () => window.removeEventListener('keydown', h);
+    }, [inline]);
+
     /* The pins' pointer / keyboard model (RR.PinLayer `api`): drag or arrow keys move a point (1 %, Shift 5 %). Only x / y change. The open box's point
        lives in the draft and its box follows; a sent pin is saved once, on release (or on each arrow key), while its change can still be edited
-       (same rule as the comments) and never while "Señalar en el diseño" is on. Moving is not a decision (§1). */
+       (same rule as the comments). Moving is not a decision (§1). */
     const pinApi = inline ? {
-      movable: () => editable && !aiming,
+      movable: () => editable,
       onMove: (p, at, final) => {
         if (p.state === 'new') { RR.setDesignPinDraft(d.id, (old) => (old ? { ...old, pin: { ...old.pin, x: at.x, y: at.y } } : old)); return; }
         if (final) dispatch({ type: 'D_UPDATE_COMMENT', id: d.id, commentId: p.key, pin: at });
       },
       onOpen: () => setBoxTick((k) => k + 1),
       focusAfterDrag: true,
-      onHover: pinFocus.setHoverN,
+      onHover: hoverPin,
       loupe: () => ({ src: RR.src(d.img) }),
     } : null;
     const box = boxDraft ? {
       draft: boxDraft, focusTick: boxTick, canSend: RR.reelDraftCanSend(boxDraft),
       badge: { n: boxDraft.pin.n }, placeholder: RR.DESIGN_WORDS.boxPlaceholder, closeLabel: RR.DESIGN_WORDS.boxClose,
       ariaLabel: RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n), textLabel: 'Comentario del ' + RR.DESIGN_WORDS.pinLabel(boxDraft.pin.n),
-      onText: (v) => RR.patchDesignDraft(d.id, { text: v }), onSend: sendBox, onDiscard: () => closeBox(true),
+      onText: (v) => RR.patchDesignDraft(d.id, { text: v }), onSend: sendBox, onDiscard: closeBox,
     } : null;
-    // the tip of the open box's point on screen ({ out: true } while it is outside the visible part of the design, zoomed in), or null while there is nothing to measure
-    const boxPoint = () => {
-      const img = stageMedia(), cur = RR.designPinDrafts[d.id], clip = clipRef.current;
-      const m = img && cur && RR.mediaMap(img);
-      const s = m && m.fromMedia(cur.pin);
+    // the tip of a point on screen ({ out: true } while it is outside the visible part of the design, zoomed in), or null while there is nothing to measure
+    const screenPoint = (pin) => {
+      const img = stageMedia(), clip = clipRef.current;
+      const m = img && pin && RR.mediaMap(img);
+      const s = m && m.fromMedia(pin);
       if (!s || !clip) return null;
       const r = clip.getBoundingClientRect(), v = m.visible;
       const inside = s.x >= Math.max(r.left, v.left) - 0.5 && s.x <= Math.min(r.right, v.right) + 0.5 && s.y >= Math.max(r.top, v.top) - 0.5 && s.y <= Math.min(r.bottom, v.bottom) + 0.5;
       return inside ? s : { x: s.x, y: s.y, out: true };   // off the visible part (zoomed in): the box stays against the nearest edge, without its arrow
     };
+    const boxPoint = () => { const cur = RR.designPinDrafts[d.id]; return cur ? screenPoint(cur.pin) : null; };
+    const sentShown = (n) => layerPins.some((p) => p.n === n && p.state === 'sent');
+    const tipBox = tip && sentShown(tip.n) && !(globeOpen && globeN === tip.n) ? sentBoxFor(tip.n, 'tip') : null;
+    const globeBox = globeOpen && sentShown(globeN) ? sentBoxFor(globeN, 'sent') : null;
     const stripRef = useRef(null);
     // inline: keep the open design's thumbnail in view
     useEffect(() => {
@@ -574,25 +611,27 @@
           </div>
           <div ref=${stageRef} style=${{ margin: '16px 8px 24px' }} class="rr-dstage relative flex min-h-0 flex-1 flex-col items-center rounded-2xl bg-player px-6 pb-5 pt-4">
             ${/* download: top-right corner of the stage, same look as the library page's actions (solid icon) */''}
-            ${inline && editable && (sentPins.length > 0 || newPin) && html`<button type="button" onClick=${() => setShowPins(!showPins)} aria-pressed=${showPins} onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${RR.REEL_PIN_WORDS.showPoints} data-tip=${showPins ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints}
-              class=${cx('rr-zoom-btn rr-stage-pins rr-pins-toggle inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${RR.REEL_PIN_WORDS.showIcon} class="text-[16px]" /></button>`}
+            ${canTogglePins && html`<button type="button" onClick=${togglePins} aria-pressed=${showPins} aria-keyshortcuts="P" onPointerDown=${RR.keepKeyboard} onMouseDown=${(e) => e.preventDefault()} aria-label=${RR.REEL_PIN_WORDS.showPoints} data-tip=${showPins ? RR.REEL_PIN_WORDS.hidePoints : RR.REEL_PIN_WORDS.showPoints} data-tip-keys="P"
+              class=${cx('rr-zoom-btn rr-stage-pins rr-pins-toggle inline-flex h-11 w-11 items-center justify-center rounded-full text-white', showPins && 'is-on')}><${Icon} name=${showPins ? RR.REEL_PIN_WORDS.pinsOnIcon : RR.REEL_PIN_WORDS.pinsOffIcon} class="text-[16px]" /></button>`}
             <button type="button" onClick=${share} aria-label="Compartir" data-tip="Compartir"
               class="rr-zoom-btn rr-stage-share inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="share-nodes" class="text-[16px]" /></button>
             <button type="button" onClick=${download} aria-label="Descargar" data-tip="Descargar"
               class="rr-zoom-btn rr-stage-dl inline-flex h-11 w-11 items-center justify-center rounded-full text-white"><${Icon} name="download" class="text-[16px]" /></button>
             <div ref=${clipRef} class="relative min-h-0 w-full flex-1 overflow-hidden">
               <div key=${index} class=${cx('absolute inset-0', slide)}>
-                <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed} aiming=${aiming} onPick=${editable ? pick : null} onBlank=${editable ? pinFocus.deselect : null}
+                <${SwipeImage} src=${d.img} alt=${d.name} zoomed=${zoomed} setZoomed=${setZoomed} onPick=${editable ? pick : null}
                   onPrev=${index > 0 ? () => goUser(index - 1) : null} onNext=${index < list.length - 1 ? () => goUser(index + 1) : null} />
               </div>
             </div>
             ${/* the pins sit on the stage (not inside the clipped picture), so a point at the top edge still shows its whole drop. One layer per design, so a
                  pin of the design left behind never fades out over the next one. */''}
             <${RR.PinLayer} key=${d.id} pins=${layerPins} focusN=${pinFocus.on} selN=${pinFocus.selN} hoverN=${pinFocus.hoverN} getMedia=${stageMedia} clipRef=${clipRef}
-              onPinClick=${(n) => (pinFocus.selN === n ? pinFocus.deselect() : pinFocus.jumpTo(n))} api=${pinApi} />
-            ${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ inline && RR.DemoLayer && html`<${RR.DemoLayer} src=${d.img} getMedia=${stageMedia} clipRef=${clipRef} aiming=${aiming} selN=${pinFocus.selN} hoverN=${pinFocus.hoverN} sent=${d.comments} draft=${boxDraft} />`}
-            ${aiming && html`<span role="status" class="rr-aim-banner"><${Icon} name=${RR.DESIGN_WORDS.aimIcon} />${RR.isTouch ? RR.DESIGN_WORDS.aimBannerTouch : RR.DESIGN_WORDS.aimBanner}</span>`}
+              onPinClick=${clickPin} api=${pinApi} />
+            ${/* PORTFOLIO-DEMO hook: inert unless #demo (see AGENTS.md) */ inline && RR.DemoLayer && html`<${RR.DemoLayer} src=${d.img} getMedia=${stageMedia} clipRef=${clipRef} hover=${takes} selN=${pinFocus.selN} hoverN=${pinFocus.hoverN} sent=${d.comments} draft=${boxDraft} />`}
             ${box && html`<${RR.PointBox} box=${box} pin=${box.draft.pin} wrapRef=${stageRef} getPoint=${boxPoint} />`}
+            ${tipBox && html`<${RR.PointBox} key="tip" box=${{ ...tipBox, out: tip.out }} pin=${tipBox.pin} wrapRef=${stageRef}
+              getPoint=${() => RR.pinTipPoint(stageRef.current, tip.n) || screenPoint(tipBox.pin)} />`}
+            ${globeBox && html`<${RR.PointBox} key=${'globe' + globeN} box=${globeBox} pin=${globeBox.pin} wrapRef=${stageRef} getPoint=${() => screenPoint(globeBox.pin)} />`}
           </div>
         </div>
         ${/* same rules as the reels' panel; the status and its buttons live here */''}
@@ -604,7 +643,7 @@
             ? html`<${RR.PanelEmpty} icon="check" tone="ok" title=${RR.DESIGN_WORDS.approved} body="Deshaz la aprobación para pedir cambios.">
                 <${Button} variant="secondary" onClick=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })}><${Icon} name="rotate-left" />Deshacer<//><//>`
             : html`<${DesignChanges} key=${d.id} panel=${true} d=${d} dispatch=${dispatch} onClose=${() => {}}
-                pinFocus=${pinFocus} aim=${takes ? { on: aiming, start: startAim, stop: () => stopAim(true), btnRef: aimBtnRef } : null}
+                pinFocus=${pinFocus}
                 headerAction=${d.status === 'approved'
                   ? html`<${RR.PanelApproved} label=${RR.DESIGN_WORDS.approved} onUndo=${() => dispatch({ type: 'D_UNAPPROVE', id: d.id })} />`
                   : null} />`}<//>
@@ -679,10 +718,10 @@
   }
 
   /* Pins. Desktop panel: the point has its own box next to it on the stage (RR.DesignReview owns it, see RR.designPinDrafts in js/pins.js) and is
-     independent of this general box; `aim` = { on, start, stop, btnRef } is the "Señalar en el diseño" button under the box, `pinFocus` = the highlight
+     independent of this general box; `pinFocus` = the highlight
      shared with the stage. Phone: this screen keeps its own highlight and places the point with "Marcar punto"; the point is a chip in the one composer.
      Cards of changes with a pin show its number; on the desktop panel only that label is a button (it selects the pin, which lights up on the stage). */
-  function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false, headerAction = null, pinFocus = null, aim = null }) {
+  function DesignChanges({ d, dispatch, onClose, typeNow = false, panel = false, headerAction = null, pinFocus = null }) {
     const [menu, setMenu] = useState(null);       // { id, replyId?, top, left }: the change (or answer) whose "⋮" menu is open, and where
     const composerRef = useRef(null);
     const [edit, setEdit] = useState(null);       // { mode: 'edit' | 'reply' | 'editReply', c, r? }
@@ -823,6 +862,14 @@
       });
     };
 
+    // desktop: the globe over a sent pin deletes through this panel's own dialog (the 'design:' prefix keeps the key apart from a reel's)
+    useEffect(() => {
+      if (!panel) return undefined;
+      const key = 'design:' + d.id;
+      RR.panelApi[key] = { remove: (id) => { const c = d.comments.find((x) => x.id === id); if (c) confirmDelete(c); } };
+      return () => { delete RR.panelApi[key]; };
+    });
+
     /* The "⋮" menu of a change has Responder / Editar / Eliminar, like a reel's change; answers show
        under the change with a gray line on the left and their own Editar / Eliminar menu (same look as js/screens/changes.js) */
     const menuList = (items) => html`<div role="menu" style=${{ top: menu.top, left: menu.left }} class="fixed z-20 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 shadow-xl shadow-black/50 fade-in">
@@ -842,12 +889,12 @@
         onPointerLeave: (e) => { if (e.pointerType === 'mouse') pf.setHoverN(null); },
         onClick: (e) => { if (e.target.closest('button')) return; if (!showPins) { setShowPins(true); pf.jumpTo(pn); } else pf.toggle(pn); },
       };
-      return html`<div key=${c.id} data-pin-n=${panel && pn != null ? pn : undefined} ...${pinProps} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop', pn != null && !panel && 'has-pin', pinCls)}>
+      return html`<div key=${c.id} data-pin-n=${panel && pn != null ? pn : undefined} ...${pinProps} class=${cx('rr-cm relative min-w-0 rounded-2xl bg-surface px-3.5 py-3 shadow-sm shadow-black/30', flashId === c.id && 'flash-pop', pn != null && !panel && 'has-pin', pinCls, panel && pn != null && pf.hoverN === pn && 'is-hl')}>
       <div class="rr-cm-row flex items-start gap-2">
         ${pn != null
           ? html`<div class="rr-cm-head flex min-w-0 flex-1 flex-wrap items-center gap-1.5">${panel
             ? html`<${RR.PinBadge} n=${pn} state=${pf.selN === pn ? 'on' : pf.hoverN === pn ? 'hover' : null}
-                onClick=${() => (pf.selN === pn && RR.designPrefs.showPins !== false ? pf.deselect() : pf.jumpTo(pn))} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`
+                onClick=${() => (pf.selN === pn && RR.designPrefs.showPins !== false ? pf.deselect() : pf.jumpTo(pn, true))} onHover=${(on) => pf.setHoverN(on ? pn : null)} />`
             : html`<${RR.PinBadge} n=${pn} />`}</div>`
           : html`<p class="wrap-any whitespace-pre-line min-w-0 flex-1 text-[15px] leading-relaxed">${c.text}</p>`}
         <span class="rr-cm-time mt-0.5 whitespace-nowrap text-[13px] text-muted">${RR.timeAgo(c.createdAt)}</span>
@@ -908,8 +955,6 @@
               data-tip=${RR.SAVE_LABEL} data-tip-keys=${RR.SEND_KEYS} variant="primary" size="sm">${RR.SAVE_LABEL}<//>
           </div>
         </div>
-        ${/* desktop: the "Señalar en el diseño" mode (RR.DesignReview owns it). Space has no job here, so no data-space-plays needed beyond the shared button */''}
-        ${aim && html`<${RR.AimButton} aim=${aim} words=${RR.DESIGN_WORDS} />`}
       </div>
       <div ref=${listRef} onScroll=${() => { if (menu) setMenu(null); }} class="min-h-0 flex-1 overflow-y-auto overscroll-contain">   ${/* no "Aún no hay cambios" text while there are no changes */''}
         ${d.comments.length > 0

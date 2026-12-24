@@ -18,7 +18,7 @@
      PC.reel()        paso 3b: estado de "Pedir cambios" de un reel en el teléfono (modo marcar, object-fit, tamaño, qué partes se ven)
      PC.quota(extra)  paso 3b (desde la v3.157 ya no hay imagen de fotograma; sirve para probar el aviso de almacenamiento lleno): hace fallar localStorage.setItem cuando el valor crece más de `extra` caracteres; PC.quota(null) lo devuelve
      PC.layout()      paso 3c: lista (px o "cajón abierto/cerrado"), botón y punto del cajón, medio, panel, --app-h, innerHeight, foco
-     PC.dstage()      paso 3d-3: estado de Diseño en escritorio: modo "Señalar" (marco blanco / aviso / botón), caja junto al punto (visible, texto, lado),
+     PC.dstage()      paso 3d-3: estado de Diseño en escritorio: cursor de pin, etiqueta, caja junto al punto (visible, texto, lado),
                       zoom (--zs), pines { n, estado, clases, anillo } y puntos del panel; todo en un objeto corto
      PC.boxes(on)     paso 4a: dibuja los recuadros de las etiquetas (assets/detections/*.json) sobre el diseño o el reel que se ve, con RR.mediaMap (así prueba de paso que
                       contain / cover / zoom / modo #canvas casan con el archivo original). Se redibuja solo (zoom, arrastre, reproducción: en un reel usa la muestra más
@@ -286,12 +286,11 @@
     dstage() {
       const img = document.querySelector('.rr-dstage img[data-rr-media]');
       const box = document.querySelector('.rr-dstage .rr-ctx');
-      const btn = document.querySelector('.rr-aim-btn');
       const pins = [...document.querySelectorAll('.rr-dstage .rr-pin')].map((a) => ({ n: +a.dataset.pinN, st: a.dataset.pinState, cls: a.className.replace(/rr-pin\s?/, ''), vis: a.style.visibility !== 'hidden',
         ring: getComputedStyle(a.querySelector('.rr-pin-drop')).boxShadow !== 'none' }));
       const badges = [...document.querySelectorAll('.rr-panel .rr-pin-badge')].map((b) => b.className.replace(/.*(is-on|is-hover).*/, '$1').replace(/^rr-.*$/, ''));
-      return { aiming: !!(img && img.classList.contains('is-aiming')), banner: !!document.querySelector('.rr-dstage .rr-aim-banner'), btn: btn ? btn.getAttribute('aria-pressed') : null,
-        zs: img ? img.style.getPropertyValue('--zs') : null, box: box ? { vis: getComputedStyle(box).visibility !== 'hidden', side: box.dataset.side, text: box.querySelector('textarea').value, w: box.offsetWidth } : null,
+      return { pinning: !!(img && img.classList.contains('is-pinning')), tip: !!document.querySelector('.rr-dstage .rr-tip'),
+        zs: img ? +(new DOMMatrix(getComputedStyle(img).transform).a).toFixed(2) : null, box: box ? { vis: getComputedStyle(box).visibility !== 'hidden', side: box.dataset.side, text: (box.querySelector('textarea') || {}).value, role: box.getAttribute('role'), w: box.offsetWidth } : null,
         pins, badges, hint: !!document.querySelector('.rr-pin-hint') };
     },
     mounts(on) {

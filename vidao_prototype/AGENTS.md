@@ -40,14 +40,14 @@ The reel point not sent yet lives in `RR.reelPinDrafts` (`js/pins.js`), shared b
 "Pedir cambios" (`RR.ChangesScreen`, "Marcar punto"); change it only through `RR.setReelPinDraft` / `RR.patchReelDraft` / `RR.placeReelDraft` so both layouts follow.
 On desktop (v3.145) the draft is also the open box next to the point (`{ pin, text, tags }`, drawn by `RR.PointBox` in `js/pins.js`, sent through
 `RR.panelApi`); a click on the video places a point (pause + pin; it never plays / pauses) where the reel takes changes (v4.3: no "Señalar en el video" mode; fullscreen is the whole `.rr-reel-col`; sent pins are hidden while playing, the eye toggles them; `DECISIONS.md` §8). The point's box has no "Eliminar" (also on Diseño).
-A sent pin (v4.5, `DECISIONS.md` §8 "A sent pin"): hover label and click globe are `RR.PointBox` modes `'tip'` / `'sent'` (no second component); edit / delete go through `RR.panelApi[key]` (`edit`, `remove`) so they are the panel's own actions;
+A sent pin (`DECISIONS.md` §8 "A sent pin"; reels and designs on desktop, shared hooks `RR.usePinTip` / `RR.usePinPulse`): hover label and click globe are `RR.PointBox` modes `'tip'` / `'sent'` (no second component); edit / delete go through `RR.panelApi[key]` (`edit`, `remove`; designs: key `'design:' + id`, only `remove`) so they are the panel's own actions;
 the pulse is a class added to the existing `.rr-pin`. Don't make any of them remount a pin (`PC.mounts()`), and keep `PointBox`'s observer ignoring every `.rr-ctx`.
 Marks row and labels (v4.6, `DECISIONS.md` §8): marks live in their own 28 px row (`.rr-marks`) that never overlaps the scrubber; the label over a mark is `RR.PointBox` `'tip'` with `anchor: 'mark'` (no second component);
 a paused reel seeks to 0.001 on `loadedmetadata` so the real first frame shows instead of the `poster`. "Con cambios · N" is information only and must not change dots or counts.
 Look and motion of pins (v4.4, `DECISIONS.md` §8 "Pin look, cursor and motion"): pins are drawn only in `css/theme.css` (shadow on the unturned `.rr-pin`, ring/line as `box-shadow`, active scale with a compensating `translate` so the tip stays put);
 the cursor is a native CSS cursor, never an element following the mouse. A click that moves an open box with text is the normal case now (no flash): `RR.glide` makes the pin and its box glide 180 ms, a drag never does.
 
-Designs on desktop (v3.156) use the same pieces: the design point not sent yet lives in `RR.designPinDrafts` (`{ pin, text }`, `js/pins.js`; change it only through
+Designs on desktop use the same pieces (a click on the design places or moves the point; there is no aiming mode): the design point not sent yet lives in `RR.designPinDrafts` (`{ pin, text }`, `js/pins.js`; change it only through
 `RR.setDesignPinDraft` / `RR.patchDesignDraft` / `RR.placeDesignDraft`), read by `RR.DesignReview` (desktop box) and the phone's `DesignChanges` (chip). `RR.PointBox` follows
 a zoomed image by watching the stage's style changes (ignoring its own and the pins' writes: otherwise the two layers wake each other up forever). Turning an iPad rebuilds
 `RR.DesignScreen`: `RR.designTurn` and `RR.designReviewId` carry the person back to the same design (`DECISIONS.md` §8, "Designs on desktop").
@@ -87,7 +87,7 @@ The phone reel's timeline (v3.163) is `.rr-scrub-hit`, our own touch layer over 
 
 ## Portfolio demo (not a product feature)
 
-`#demo` in the address turns on a small demo the designer records for their portfolio: hovering an element in "Señalar en el diseño" (or, on a paused reel, over the video) draws its box and name,
+`#demo` in the address turns on a small demo the designer records for their portfolio: hovering an element of a design (or of a paused reel) that takes changes draws its box and name,
 and the click places the usual pin tied to that element. **It is not part of the product. When porting features from this prototype, skip it, and do not use it as a reference.**
 - `#demo` also swaps two more reels into Monday and Tuesday of the week to review (`js/demo-detections.js`: `assets/video/PB-01-v9.mp4`, `STN-1207-v2.mp4`, with their posters, detections, thumbnails and `assets/guiones/`), and saves progress under its own key (hook in `js/store.js`).
 - Files: `js/demo-detections.js` (all its code), the CSS block "PORTFOLIO DEMO" at the end of `css/theme.css`, and the data in `assets/detections/` (format: `DECISIONS.md` §9).

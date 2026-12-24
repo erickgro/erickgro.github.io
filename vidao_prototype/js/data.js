@@ -6,7 +6,7 @@
 window.RR = window.RR || {};
 
 /* Prototype version, shown in Menu → "Reiniciar prototipo". Raise it by 0.1 with every iteration (e.g. v3.141 → v3.142). */
-RR.VERSION = 'v4.23';
+RR.VERSION = 'v4.25';
 
 /* Turns a file path into a playable source.
    On your server it returns the path as-is. In the single-file test page
@@ -357,13 +357,7 @@ RR.DESIGN_WORDS = {
   pinLabel: (n) => `Punto ${n}`,
   pinRemove: 'Quitar punto',
   pinPlaceholder: '¿Qué quieres cambiar en este punto?',
-  /* desktop: the "Señalar en el diseño" mode (button + banner) and the box next to the point. In step 4 ("Seleccionar elemento") change the words and
-     the icon here, and what the click does in `pick` (RR.DesignReview, js/screens/design.js), as for RR.REEL_PIN_WORDS. */
-  aimButton: 'Señalar en el diseño',
-  aimIcon: 'location-dot',
-  aimExit: 'Salir de Señalar en el diseño',
-  aimBanner: 'Haz clic sobre lo que quieres cambiar · Esc para salir',
-  aimBannerTouch: 'Toca sobre lo que quieres cambiar',
+  /* desktop: the box next to the point (a click on the design places it, `pick` in RR.DesignReview, js/screens/design.js). */
   boxPlaceholder: '¿Qué quieres cambiar aquí?',
   boxClose: 'Cerrar y descartar el punto',
 };

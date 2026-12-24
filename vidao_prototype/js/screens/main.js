@@ -934,25 +934,17 @@
     const sentCount = pinMode ? pinMode.pins.filter((p) => p.state === 'sent').length : 0;
     const prevSent = useRef(sentCount);
     useEffect(() => { if (sentCount > prevSent.current && !showPins) { prefs.showPins = true; setShowPins(true); } prevSent.current = sentCount; }, [sentCount]);
-    /* the label over the hovered sent pin (mouse only): { n, out }; `out` plays the shrinking before it goes. It stays while that pin is pressed and dragged (the label follows it)
-       and until the mouse leaves; a press on a pin closes an open globe. */
-    const [tip, setTip] = useState(null);
+    // the label over the hovered sent pin (RR.usePinTip); a press on a pin closes an open globe
+    const [tip, hoverTip, clearTip] = RR.usePinTip(pinMode ? pinMode.closeGlobe : null);
     const [markTip, setMarkTip] = useState(null);   // the label over a hovered mark of the strip: { g: the sent marks there, el: its button, out }; never together with the pin's
-    const hoverPin = (n) => { pinMode.setHoverN(n); if (n != null) setMarkTip(null); setTip((o) => (n != null ? { n, out: false } : o && { ...o, out: true })); };
+    const hoverPin = (n) => { pinMode.setHoverN(n); if (n != null) setMarkTip(null); hoverTip(n); };
     const hoverMark = (g, el) => {
       const sent = g ? g.filter((m) => m.state !== 'new') : [];
-      if (sent.length) { setTip(null); setMarkTip({ g: sent, el, out: false }); pinMode.setHoverKeys(sent.length > 1 ? sent.map((m) => m.sel) : null); }
+      if (sent.length) { clearTip(); setMarkTip({ g: sent, el, out: false }); pinMode.setHoverKeys(sent.length > 1 ? sent.map((m) => m.sel) : null); }
       else { setMarkTip((o) => o && { ...o, out: true }); pinMode.setHoverKeys(null); }
     };
-    useEffect(() => { if (!tip || !tip.out) return undefined; const id = setTimeout(() => setTip(null), 110); return () => clearTimeout(id); }, [tip]);
     useEffect(() => { if (!markTip || !markTip.out) return undefined; const id = setTimeout(() => setMarkTip(null), 110); return () => clearTimeout(id); }, [markTip]);
-    useEffect(() => {
-      if (!pinMode) return undefined;
-      const h = (e) => { if (e.target && e.target.closest && e.target.closest('.rr-pin-drop')) pinMode.closeGlobe(); };   // the hover label stays through a press and a drag
-      document.addEventListener('pointerdown', h, true);
-      return () => document.removeEventListener('pointerdown', h, true);
-    }, [!!pinMode]);
-    useEffect(() => { if (playing && pinMode) { setTip(null); setMarkTip(null); pinMode.closeGlobe(); pinMode.onDeselect(); pinMode.setHoverN(null); } }, [playing]);   // Play also lets go of the selected pin / mark
+    useEffect(() => { if (playing && pinMode) { clearTip(); setMarkTip(null); pinMode.closeGlobe(); pinMode.onDeselect(); pinMode.setHoverN(null); } }, [playing]);   // Play also lets go of the selected pin / mark
     const pinApi = pinMode ? { playing, movable: (p) => !!pinMode.movable && pinMode.movable(p), onMove: pinMode.onMove, onOpen: pinMode.onOpen, focusAfterDrag: true, onHover: hoverPin } : null;
     // a mark: the reel jumps to the pin's second, paused, and the pin and its card light up (the box's own mark just takes the cursor to the box)
     const goMark = (m, byKey) => {
@@ -991,20 +983,7 @@
     // a pin picked from its card (or from the video) turns "Mostrar puntos" back on, as a mark does; comment keys ('c:…') do not
     const jumpTick = pinMode ? pinMode.jump : null;
     useEffect(() => { if (jumpTick && typeof jumpTick.n === 'number' && !showPins) { prefs.showPins = true; setShowPins(true); } }, [jumpTick]);
-    // a click on a card: once the pin is drawn at its moment it makes one wave (.is-pulse in css/theme.css; a class on the existing element, no remount)
-    useEffect(() => {
-      if (!jumpTick || !jumpTick.pulse || typeof jumpTick.n !== 'number') return undefined;
-      let tries = 12, tm = 0, off = 0;
-      const go = () => {
-        const pe = wrapRef.current && wrapRef.current.querySelector(`.rr-pin[data-pin-n="${jumpTick.n}"][data-pin-state="sent"]`);
-        if (pe && pe.style.visibility !== 'hidden') {
-          pe.classList.remove('is-pulse'); void pe.offsetWidth; pe.classList.add('is-pulse');
-          off = setTimeout(() => pe.classList.remove('is-pulse'), 700);
-        } else if (tries-- > 0) tm = setTimeout(go, 60);
-      };
-      tm = setTimeout(go, 80);
-      return () => { clearTimeout(tm); clearTimeout(off); };
-    }, [jumpTick]);
+    RR.usePinPulse(wrapRef, jumpTick);   // a click on a card
     const tipBox = desk && pinMode && tip && layerPins.some((p) => p.n === tip.n && p.state === 'sent') && pinMode.globeN !== tip.n ? pinMode.sentBoxFor(tip.n, 'tip') : null;
     const markBox = desk && pinMode && markTip ? pinMode.markTipFor(markTip.g) : null;
     const globeBox = desk && pinMode && pinMode.globeN != null && layerPins.some((p) => p.n === pinMode.globeN && p.state === 'sent') ? pinMode.sentBoxFor(pinMode.globeN, 'sent') : null;
@@ -1067,9 +1046,8 @@
           ${aims && pinMode.box && html`<${RR.PointBox} box=${pinMode.box} pin=${pinMode.box.draft.pin} wrapRef=${wrapRef}
             getPoint=${() => { const m = mapNow(); return m ? m.fromMedia(pinMode.box.draft.pin) : null; }} />`}
           ${tipBox && html`<${RR.PointBox} key="tip" box=${{ ...tipBox, out: tip.out }} pin=${tipBox.pin} wrapRef=${wrapRef} getPoint=${() => {
-            // the pin's own element: while it is dragged it is drawn from a local copy, not from the saved point
-            const pe = wrapRef.current && wrapRef.current.querySelector(`.rr-pin[data-pin-state="sent"][data-pin-n="${tipBox.pin.n}"]`);
-            if (pe && pe.style.visibility !== 'hidden') { const r = pe.getBoundingClientRect(); return { x: r.left, y: r.top }; }
+            const at = RR.pinTipPoint(wrapRef.current, tipBox.pin.n);
+            if (at) return at;
             const m = mapNow(); return m ? m.fromMedia(tipBox.pin) : null;
           }} />`}
           ${markBox && html`<${RR.PointBox} key="mark-tip" box=${{ ...markBox, out: markTip.out }} pin=${{ n: -1, y: 1 }} wrapRef=${wrapRef} getPoint=${() => {

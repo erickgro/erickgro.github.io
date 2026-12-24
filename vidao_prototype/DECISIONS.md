@@ -57,7 +57,7 @@ Read this before changing behaviour (logic, copy rules, calendar, notifications)
   the app keeps the window height and the keyboard covers its lower part, so placing a pin (which opens the keyboard on purpose) no longer
   shrinks the reel. Decided by width, not `RR.isTouch`. The text boxes of "Pedir cambios" and the design comments sit at the top of the panel.
 - **Focus after removing a pin** (desktop): the chip ✕ or Esc on a point not sent yet lets go of the text box if it is empty
-  (`RR.releaseEmptyField`, `js/pins.js`), so Space plays / pauses the reel again (§8); with text in it the focus stays. Same rule in Diseño. (Reels, v3.145: the box next to the point closes and the focus goes back to "Señalar en el video", §8.)
+  (`RR.releaseEmptyField`, `js/pins.js`), so Space plays / pauses the reel again (§8); with text in it the focus stays. Same rule in Diseño. (Reels, v3.145: the box next to the point closes and and nothing takes the focus, §8.)
 
 ## 4. Components and libraries
 
@@ -110,10 +110,9 @@ on **exactly** the same spot on another screen, window size or copy of the file.
 - **The stored point is the TIP of the drop**, not its centre (the pin hangs above the point, like a map pin).
 - **The number is stable**: the highest number ever given on that design + 1 (`RR.nextPinN`; the design keeps `pinSeq`). It is stored on the pin and
   a deleted change never frees its number. A change without a pin is a "cambio general", as before.
-- **Desktop (≥ 900px), Diseño › Por aprobar, while the panel accepts changes** (v3.156, same model as Reels, see "Designs on desktop" below): a **"Señalar en el diseño"**
-  button under the general box turns on the aiming mode; a click on the design places the point and ends the mode. Without the mode a click on the design only lets go
-  of the selection. **Zoom is on the +/− button**; zoomed in, dragging pans. When the design does not accept changes (discarded, or approved without changes) the
-  click zooms, as before.
+- **Desktop (≥ 900px), Diseño › Por aprobar, while the panel accepts changes** (same model as Reels, see "Designs on desktop" below): a click on the design places the
+  point, or moves the one not sent yet. **Zoom is on the +/− button** (and two fingers on iPad); zoomed in, dragging pans. When the design does not accept changes (discarded,
+  or approved without changes) the click zooms.
 - The point not sent yet is UI state (one per design, `RR.designPinDrafts`, see below); it is not saved in progress.
 - **Marking a point is never a decision** (§1): placing it changes nothing in the store, so no red dot or count can move. Sending a change with a pin
   counts exactly like sending any change.
@@ -123,26 +122,32 @@ on **exactly** the same spot on another screen, window size or copy of the file.
   nothing stays dimmed.
 
 ### Designs on desktop (v3.156 step 3d-3)
-Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desktop, minus everything about time. Code: `RR.DesignReview` (stage, mode, box, pins) and
-`DesignChanges` (panel) in `js/screens/design.js`; shared pieces in `js/pins.js` (`RR.PointBox`, `RR.AimButton`, `RR.PinLayer` `api`, `RR.designPinDrafts`).
-- **"Señalar en el diseño"** (words in `RR.DESIGN_WORDS`, click in `pick` of `RR.DesignReview`; these are what step 4 "Seleccionar elemento" swaps): button under the general box, only
-  while the design accepts changes (`editable`). On: white frame around the picture (`.rr-dstage img.is-aiming`, 3 px at any zoom), the pin cursor (below), a fixed banner "Haz clic sobre
-  lo que quieres cambiar · Esc para salir", the button looks active with a ✕. A click on the picture places the point and **turns the mode off**; a click on the empty bands
-  does nothing; Esc or the button leave it. With the mode on, a click (without dragging) places the point also when zoomed; dragging pans.
-- **A loose click** on the design (no mode) only lets go of the selection: it never places a point and never zooms (`SwipeImage` `onBlank`).
+Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desktop, minus everything about time. Code: `RR.DesignReview` (stage, box, globe, pins) and
+`DesignChanges` (panel) in `js/screens/design.js`; shared pieces in `js/pins.js` (`RR.PointBox`, `RR.PinLayer` `api`, `RR.usePinTip`, `RR.usePinPulse`, `RR.designPinDrafts`).
+- **A click on the design means "comment here"** while the design accepts changes (`editable`): a click without dragging places the point, also zoomed, and there is no
+  mode to turn on (click in `pick` of `RR.DesignReview`, which step 4 "Seleccionar elemento" swaps). The pin cursor (below) is over the picture (`img.is-pinning`), the plain arrow (or
+  the hand, zoomed) on the empty bands, the closed hand while dragging. With a box open another click moves the point and keeps its text. **A click on the empty bands** places
+  nothing: it lets go of the selection and closes the globe and an empty box. **Dragging** goes to the next / previous design or pans; the +/− button and two fingers zoom; none
+  of them places a point.
 - **The box next to the point** is the Reels one (`RR.PointBox`): "Punto N" + ✕, text, "Enviar cambio", arrow, below or above by halves, inside the stage, one at a time,
   independent of the general box, Ctrl / ⌘ + Enter sends. Diseño has no library, so no tags. It follows the point while the image is zoomed
   or dragged (`PointBox` watches the stage). **While the point is outside the visible part (zoomed in) the box stays on screen, against the edge of the stage nearest to the point, with no arrow**
   (`boxPoint` returns `{ out: true }`, `RR.PointBox`); when the point is back in view the box returns next to it, with its arrow. Typing, sending, ✕ and discarding work the same.
-  Closing: **empty** → click outside (the +/− button counts as outside), Esc or ✕; **with text** → only sending or discarding. The focus goes back to the button.
+  Closing: **empty** → click outside (the empty bands and the +/− button count as outside; the picture does not, a click there moves the point), Esc or ✕; **with text** → only sending or discarding.
 - **Leaving with something typed in either box** ("¿Salir sin enviar tu cambio?", `RR.DesignLeaveSheet`, same sheet as Reels, each box drawn as the change it will become: the point's with
   "Punto 2" and the text, the general one with just the text; both when both have text): another design (list, arrows), another tab, search, another section (`RR.askLeave` /
   `RR.pendingDraft`, registered by `RR.DesignReview`). Approving the design with text in either box asks too ("¿Aprobar el diseño sin enviar tu cambio?"). "Enviar y salir" sends the
   point's change first, then the general one; "Salir sin enviar" drops both (and the point). No box survives leaving the design or the screen on a desktop layout.
   **Phones** ask the same sheet when closing "Pedir cambios" with text (before: "¿Descartar tu comentario?"), exactly as the reels' phone does.
-- **"Mostrar puntos"** (v3.157): the reels' button (same icon, words and `aria-pressed`, `RR.REEL_PIN_WORDS`) in the stage's corner, left of share / download (`.rr-stage-pins`), only on a
-  design with at least one pin (sent or not sent). Off: the sent pins are not drawn; the point not sent yet and its box always are, and the sent pins show while "Señalar en el diseño" is on. A change just
-  sent, or a card's "Punto N" label picked, turns it back on. One choice for every design while the app is open (`RR.designPrefs.showPins`, not saved on reload), apart from the reels' one. Never touches dots or counts.
+- **"Mostrar puntos"**: the reels' button (same icons, struck while off, words and `aria-pressed`, `RR.REEL_PIN_WORDS`) in the stage's corner, left of share / download (`.rr-stage-pins`), only on a
+  design with at least one pin (sent or not sent). **P** does the same under the same conditions (never while typing, with a dialog open or with Cmd / Ctrl / Alt / Shift); its listener is
+  Diseño's own, so Space, K, M and F are untouched. Off: the sent pins are not drawn and the label and globe close; the point not sent yet and its box always show. A change just
+  sent, or a card's number picked, turns it back on. One choice for every design while the app is open (`RR.designPrefs.showPins`, not saved on reload), apart from the reels' one. Never touches dots or counts.
+- **A sent pin** behaves as on the reels ("A sent pin" below), without time: label over it, globe on click with **Editar** (`D_UPDATE_COMMENT`, which keeps the pin and the replies) and
+  **Eliminar** (the panel's dialog, `RR.panelApi['design:' + id].remove`) while `editable`, and one wave when its card's number is picked. No globe over a box with text. Zoomed, the globe
+  follows the pin and stays against the edge without an arrow while the point is out of view. Esc: edit → globe → selection (with a point's box open: the box first).
+- **The card** of the pin under the mouse lights up whole (`.rr-cm.is-hl`). **"Con cambios · N"** (same words and style as the reels) sits in the header where "Aprobar diseño" was, when the
+  design has changes and is neither approved nor "se rehará"; information only, it does not touch dots or counts (§1), and the trash stays hidden there.
 - **The draft** is `RR.designPinDrafts[designId] = { pin, text }` (`js/pins.js`: `RR.setDesignPinDraft`, `RR.patchDesignDraft`, `RR.useDesignPinDrafts`, `RR.placeDesignDraft`),
   read by both layouts. The phone's "Marcar punto" writes the same `pin` and keeps the `text`; its chip is that point.
 - **iPad**: the tap that places the point calls `RR.primeKeyboard()` synchronously and the box's text takes the focus with `RR.takeKeyboard`. **Turning the screen** follows "iPad:
@@ -151,11 +156,11 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
   The unmounting screen leaves `RR.designTurn` (id + time) and the new one reads it (`RR.DesignScreen`); the design id is read when the screen unmounts (`RR.designReviewId` is written by
   `RR.DesignReview`, after the screen's own render: reading it while rendering made the first turn after opening "Por aprobar" lose the design). Both texts follow rule 1b.
 - **Moving a pin**: drag (4 px threshold, pointer capture, the box follows) or arrow keys (1 %, Shift 5 %), through `RR.PinLayer` `api`. A sent pin is saved **once**, on release or on each
-  key (`D_UPDATE_COMMENT` with `pin: { x, y }`, which changes only x / y); the unsent pin lives in the draft. Same lock as the comments (`editable`), never with the mode on.
+  key (`D_UPDATE_COMMENT` with `pin: { x, y }`, which changes only x / y); the unsent pin lives in the draft. Same lock as the comments (`editable`).
   A drag on a pin never moves the image, zoomed or not. The point never leaves the file's content; coordinates are the file's (`RR.mediaMap` resolves the zoom).
 - **Selection and hover** (as Reels on desktop, `RR.PinLayer` `selN` / `hoverN`, no dimming of the neighbours): click a pin = selected, its card scrolls into view; the pin again, the
-  card's "Punto N" label, Esc (after the box / mode is closed) or a loose click on the design let go. Mouse over a pin lights its card's label and the other way round (fainter ring).
-  On desktop a card with a pin is not clickable as a whole (only the label); the phone keeps the old card click and dimming. `aria-pressed` on pins and labels.
+  card's number, Esc or a click on the empty bands let go. Mouse over a pin lights its whole card and the other way round (fainter ring on the pin).
+  On desktop a card with a pin is not clickable as a whole (only the number); the phone keeps the old card click and dimming. `aria-pressed` on pins and numbers.
 - Placing, moving or selecting never changes dots or counts (§1); only sending does. No time line: no marks and no fades.
 
 ### Reels on desktop (v3.139 step 2, redesigned in v3.145 step 3d-1)
@@ -260,7 +265,7 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 - **Pins fade** (v3.150): entering and leaving the picture takes 180 ms (`.rr-pin-layer.is-fade`; `RR.PinLayer` keeps a leaving pin for that long with `.is-leaving`).
 - **Letting go of the selection** (v3.152): clicking the selected thing again deselects it, without moving the video: the same pin, its "Punto N · 0:04" label,
   its mark (a mark that groups several keeps stepping through them) or, for a comment, its mark / its "0:12" label. Esc deselects too, but first closes the
-  open box / leaves "Señalar" as before (a second Esc then deselects). Nothing else does (not playing, not clicking the video). Selectable buttons carry `aria-pressed`.
+  open box (a second Esc then deselects). Nothing else does (not playing, not clicking the video). Selectable buttons carry `aria-pressed`.
   Selection is one key for pins and comments (`RR.usePinFocus`): a pin's number, or `'c:' + id` for a comment with a second and no pin. Picking a pin's label on a card
   with "Mostrar puntos" off turns it on (as a mark does); picking a comment never does. Phones keep the old toggle.
 - **Marks for comments with a second** (v3.152): a sent comment with `time` and no pin has a hollow ring on the timeline (same grey, size, hit area, "nearest wins" and
@@ -394,7 +399,7 @@ Diseño › Por aprobar (≥ 900 px: computer and iPad) works like Reels on desk
 
 ### Pin look, cursor and motion (v4.4, step 4c-2)
 Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one component (`RR.PinLayer`) styled in `css/theme.css`:
-- **Cursor** (`.rr-reel-box.is-pinning`, `.rr-dstage img.is-aiming`): a native CSS cursor, a plain white drop with no hole or number (visible ≈ 17×20 px on a 24×24 canvas; 1 px dark outline; macOS-like shadow
+- **Cursor** (`.rr-reel-box.is-pinning`, `.rr-dstage img.is-pinning`): a native CSS cursor, a plain white drop with no hole or number (visible ≈ 17×20 px on a 24×24 canvas; 1 px dark outline; macOS-like shadow
   drawn inside the image). Hot spot (12, 21) = the bottom tip, so the point lands where the tip is (`PC.check()` maxPx 0). Never an element that follows the mouse. Three declarations: plain 1x first, then
   `-webkit-image-set` / `image-set` (1x + 48×48 2x), `crosshair` as fallback; a browser that does not understand `image-set` in `cursor` keeps the 1x line.
 - **Inactive pin**: white, number `#111`, 1 px line `rgba(0,0,0,.55)`. **Active** (the point being added and the selected sent pin): brand green (`--selected`) with a dark number (`--primary-fg`: 7.4:1; white on it is 2.4:1),
@@ -404,11 +409,11 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
 - **Cursor on pins**: `grab` on a movable pin, `grabbing` for the whole drag (`data-drag` on the layer, not `:active`). Releasing a drag of the open box's pin gives the cursor back to its box (`focusAfterDrag` → `onOpen`;
   `RR.primeKeyboard()` first so the iPad keyboard opens).
 - **Moving by click**: the pin and its box go from the old to the new place in 180 ms ease-out (`RR.glide` / `RR.glideNow`, only on the desktop layout; the arrow's `--arrow-x` is a registered property so it glides too).
-  Dragging and arrow keys never glide. Same in Diseño: with a box holding text, "Señalar en el diseño" turns on again and the next click moves the box with its text (an empty box still closes).
+  Dragging and arrow keys never glide. Same in Diseño: a click on the design moves the box with its text.
 - **Box**: opens in 160 ms ease-out from `opacity 0 / scale .4`, growing from the arrow (`transform-origin` set by `RR.PointBox`); not on move or typing; none with `prefers-reduced-motion`.
   The ✕ is a 44 px round icon button like `RR.IconButton` (17 px icon, foreground colour), centred on the title's line.
 
-### A sent pin: label, globe and pulse (v4.5, step 4d-1; Reels on desktop only)
+### A sent pin: label, globe and pulse (v4.5, step 4d-1; desktop, Reels and Diseño)
 - **Label** (mouse only; `RR.PointBox` mode `'tip'`, `.rr-ctx.rr-tip`): over a sent pin the label grows from the pin (90 ms ease-out, shrinks when the mouse leaves) with "Punto 3 · 0:04" and the text in at most 2 lines ending in "…".
   One at a time, inside the video, above the pins, never catches the mouse. Hidden while a pin is pressed or dragged, while a globe is open for that pin, and while playing. The pin's card is highlighted as before (`hoverN`).
 - **Globe** (`RR.PointBox` mode `'sent'`): a click on a sent pin selects it (and jumps to its second) and opens its globe next to the point: the text, tags, **Editar** and **Eliminar** while `!video.locked` (the panel's own rule); a sent week shows only the text.
@@ -457,6 +462,7 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
 
 ### Frame preview over the scrubber (v4.21, step 4d-5; Reels on desktop only)
 - Mouse over the scrubber shows that moment's frame and time (`ScrubPreview`, `js/screens/main.js`), from one grid image per reel made by `tools/miniaturas.mjs` (run it for every new video). **For the real platform: the server should generate this image when each video is uploaded.**
+- The picture has a 2 px white inner border and a 1 px black outer one (v4.25).
 - Fetched on first hover; missing = only the time. Not over the marks (their label wins), never takes the pointer, moved without React state. Its time uses the marks' count (`X(t)`), so a click lands on it.
 
 ### Scenes on the scrubber (v4.22, step 4d-6; desktop only)
@@ -471,6 +477,8 @@ Everywhere (Reels and Diseño; desktop, iPad, phone), because it is one componen
 > **Only the designer's portfolio demo (`#demo`, see AGENTS.md "Portfolio demo") uses this format and data. It is NOT a product feature and must not be ported.**
 > Automatic detection was dropped for the product: the models tried did not reach the needed quality. The alternative already proposed: the system that composes the videos
 > saves each layer's position (it already knows what it placed and where), so no detection is needed.
+
+How the demo shows them (v4.25): a 2 px white inner border and a shadow on all sides; the name follows the mouse as a tooltip; while the element of the point being added or of the selected pin shows, the mouse outlines no other; its box of text (also the sent pin's globe) goes above or below the whole element, on the roomier side, or, with no room, over it along its top or bottom edge, away from the pin (no arrow when it ends up away from its point).
 
 Each design and each reel has one static JSON in `assets/detections/`, named after its asset (`1.json` for `assets/video/1.mp4`,
 `<hash>.json` for `assets/diseño/<hash>.jpg`). The page only **reads** it (`RR.loadDetections(src)`, `RR.elementsAt(det, t)` in `js/pins.js`).

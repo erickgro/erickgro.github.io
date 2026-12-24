@@ -120,7 +120,7 @@
     const ownFocus = RR.usePinFocus(comments.filter((c) => c.pin).map((c) => c.pin.n));
     const pf = pinFocus || ownFocus;
     const drafts = RR.useReelPinDrafts();
-    const takesPins = RR.reelTakesPins(video);   // the same rule for the phone's "Marcar punto" and the desktop's "Señalar en el video"
+    const takesPins = RR.reelTakesPins(video);   // the same rule for the phone's "Marcar punto" and the desktop's click on the video
     const ownPin = !panel && takesPins && drafts[key] ? drafts[key].pin : null;
     const ctx = panel && takesPins && drafts[key] ? drafts[key] : null;   // the open box next to the point (desktop)
     const pin = ownPin;   // phone: the chip in the composer; on desktop the general box never carries the point
