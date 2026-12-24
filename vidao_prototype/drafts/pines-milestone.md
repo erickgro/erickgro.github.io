@@ -31,6 +31,8 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
   "Personaje" que ya existe; **OCR** del texto de los diseños ("Texto: 81 1234 5678"). Revisión manual del JSON (son 9 archivos).
 
 ## Plan y estado
+**Milestone cerrado con el 4e (v4.25, 2026-12-24).** No hay pasos pendientes: el 5 se descartó, el 6 es solo una idea opcional y al teléfono no se pasa nada por ahora (decisión del usuario).
+
 | Paso | Contenido | Estado |
 |---|---|---|
 | 1 | Base + pines en Diseño (escritorio), lectura en teléfono, exportar | **Hecho y verificado** (v3.138) |
@@ -49,7 +51,7 @@ del archivo. El cliente puede usar móvil o escritorio, o redimensionar la venta
 | 4d-4 | **Botones e insignias**: tamaños y niveles de botón (variables), botones de las cajas iguales a "Enviar cambio", "Eliminar" discreto en el globo, insignias de pin / tiempo de las cajas y etiquetas con el mismo componente que las tarjetas (sin interacción) | **Hecho y verificado** (v4.20, commits `e235e86` y `73954e7`) |
 | 4d-5 | **Vista previa en la barra de tiempo** (miniatura + tiempo, tipo YouTube; reemplaza la vista previa de tarjetas, **descartada**), 2 videos nuevos solo con `#demo`, etiquetas de estado iguales, switch del teléfono, botón de puntos que pausa | **Hecho y verificado** (v4.21, commit `2928878`) |
 | 4d-6 | **Escenas en la barra de tiempo** a partir del guion (.txt), escritorio; "Todo revisado" abre el Resumen; pantalla completa y teclas también en Mes | **Hecho y verificado** (v4.23, commit `c6acd87`) |
-| 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): sin botón "Señalar", clic = comentar, etiqueta y globo del pin enviado… lista completa abajo | **Siguiente y último** (v4.24): prompt en `drafts/pines-prompt-paso-4e.md` |
+| 4e | **Diseño en escritorio igual que Reels** (sin lo del tiempo): clic = comentar, etiqueta y globo del pin enviado, "Con cambios · N", tecla P | **Hecho y verificado** (v4.25, commit `d13d5ee`) |
 | 5 | Recuadros (respaldo para lo no detectado) | **Descartado** (usuario, 2026-12-22) |
 | 6 | IA en el dispositivo (opcional; medir antes en teléfonos reales) | Opcional |
 
@@ -97,6 +99,13 @@ Observaciones:
 - Revisión del orquestador (código, sin navegador): `ScrubPreview` escribe en el elemento una vez por cuadro y limpia sus oyentes; usa la cuenta de `X(t)`; las miniaturas se piden al primer paso del ratón; `statusBadge` es el único cálculo de etiquetas;
   `#demo` cambia los días 0 y 1 de `w48` y guarda en `rr-prototype-v1-demo`. `node --check` sin errores; `validate_detections.js`: 11 archivos, 0 errores, 0 avisos.
 - No comprobado: Safari / Firefox, iPad, `#canvas`, archivo único.
+
+## Paso 4e (2026-12-24) · aprobado
+- v4.25. Commit `d13d5ee` (local, sin push).
+- Revisión del orquestador (diff y `node --check`, sin navegador): no quedan restos del modo "Señalar en el diseño"; la imagen está exenta del cierre de la caja vacía; editar conserva el pin y las respuestas (`D_UPDATE_COMMENT`);
+  eliminar usa el diálogo del panel (`RR.panelApi['design:' + id]`); la P tiene su propia escucha y no toca Espacio, K, M ni F; Reels usa ahora los hooks compartidos `RR.usePinTip` y `RR.usePinPulse` con la misma lógica.
+- Pedido del usuario durante el paso: borde de la miniatura de la barra y nuevo aspecto de `#demo` (tooltip, borde blanco y caja junto al elemento). El cambio en `RR.PointBox` no actúa sin `#demo`.
+- No comprobado: Safari / Firefox, `#canvas`; en el reporte, además, táctil en iPad, zoom y pantalla completa con `#demo`.
 
 ## Paso 4d-6 (2026-12-22) · aprobado
 - v4.23. Commit `c6acd87` (local, sin push).
